@@ -26,6 +26,7 @@ def now() -> float:
 
 LOCK_TTL_SECONDS = int(os.getenv("CURATOR_LOCK_TTL_SECONDS", "900"))
 IN_FLIGHT = {"approved", "publishing", "evaluating", "rolling_back", "rollback_evaluating"}
+OPEN_STATUSES = IN_FLIGHT | {"pending"}
 
 
 class Curator:
@@ -51,7 +52,14 @@ class Curator:
     def propose(self, workspace: str, run: str, actor: str, correlation: str,
                 candidates: list[dict], source: str) -> dict:
         proposal_ids = []
+        open_ids = self._open_proposals(workspace, correlation)
         for candidate in candidates:
+            # An identical proposal still awaiting review (pending or in flight) is reused rather than
+            # duplicated in the queue. Decided proposals may be proposed again.
+            reuse = open_ids.get(self._proposal_key(candidate))
+            if reuse:
+                proposal_ids.append(reuse)
+                continue
             proposal_id = stable(workspace, run, candidate["type"], candidate["key"])
             data = {**candidate, "status": "pending", "source": source, "source_run_id": run,
                     "workspace_id": workspace, "requested_by": actor, "correlation_id": correlation}
@@ -65,6 +73,19 @@ class Curator:
                 "proposal_ids": sorted(proposal_ids), "actor": actor, "correlation_id": correlation,
             })
         return {"run_id": run, "proposal_ids": sorted(proposal_ids)}
+
+    @staticmethod
+    def _proposal_key(proposal: dict) -> tuple:
+        return (proposal.get("type"), proposal.get("key"),
+                json.dumps(proposal.get("definition"), sort_keys=True, separators=(",", ":")))
+
+    def _open_proposals(self, workspace: str, correlation: str) -> dict:
+        latest = {}
+        for version in self.clients.records(workspace, "proposals", correlation, limit=100):
+            if version["version"] >= latest.get(version["id"], {}).get("version", -1):
+                latest[version["id"]] = version
+        return {self._proposal_key(item["data"]): item["id"] for item in latest.values()
+                if item["data"].get("status") in OPEN_STATUSES}
 
     def run(self, workspace: str, run: str, actor: str, correlation: str) -> dict:
         run_key = stable(workspace, "curator_run", run)

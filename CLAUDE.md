@@ -38,7 +38,7 @@ Suites can run back-to-back on one stack; e2e view assertions compare against th
 
 Curator publication holds a per-workspace lock (`curator/service.py` `_lock`). An interrupted approval is resumed when the same reviewer clicks approve again (new decision IDs adopt the in-flight operation); a lock older than `CURATOR_LOCK_TTL_SECONDS` (900) can be taken over. Evaluations back off on per-minute rate limits (`EVAL_RATE_LIMIT_RETRIES`, default 2). The UI submits decisions with `background: true` (queued operation + `progress` polling via `automation/queue.py`); sync callers are unchanged. Publication evaluations are scoped by `eval.run_eval.scope_cases` (`CURATOR_EVAL_SCOPE=full` disables). `/curator/proposals` returns every version of each proposal; the UI keeps the latest per id.
 
-Running several suites within one minute can trip the analyst's 60/min tool limit (429) — that's the guardrail, not a bug.
+Per-minute guardrails: non-evaluators get 60 tool calls and 120 discoveries per minute; one web smoke run uses ~95 reviewer discoveries, so many smoke runs within a few minutes will hit 429 (by design). Eval code (`run_suite`, `policy_suite`) waits out rate-limit windows via `rate_limited_retry`. Curator reuses an identical pending/in-flight proposal instead of duplicating it when a pack is re-staged. Backend, Curator and chat log rejected requests (`request failed ... code=`; backend also `invalid record ... reason=`) — check these first when debugging 4xx.
 
 Fixture mode uses synthetic SQLite data, stub scoring/job adapters, and a deterministic planner, but still exercises services over HTTP and MCP.
 

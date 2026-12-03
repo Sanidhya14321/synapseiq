@@ -89,6 +89,17 @@ def wait_for_rate_window() -> None:
     time.sleep(60 - time.time() % 60 + 0.5)
 
 
+def rate_limited_retry(call):
+    """Run a backend call, waiting out per-minute rate-limit windows instead of failing."""
+    for attempt in range(RATE_LIMIT_RETRIES + 1):
+        try:
+            return call()
+        except RemoteFailure as error:
+            if error.status != 429 or attempt == RATE_LIMIT_RETRIES:
+                raise
+            wait_for_rate_window()
+
+
 TABLE_REFERENCE = re.compile(r"\b(?:curated|copilot_views)\.[A-Za-z_][A-Za-z0-9_]*")
 
 
@@ -160,16 +171,9 @@ def run_suite(clients: Clients, workspace: str, correlation: str,
         expected = case.get("expected")
         if "reference_model" in case:
             ref = case["reference_model"]
-            for attempt in range(RATE_LIMIT_RETRIES + 1):
-                try:
-                    reference = clients.backend_request(
-                        "POST", workspace, f"tools/{ref['tool']}", str(uuid4()), token=token,
-                        json={"arguments": ref["arguments"]})
-                    break
-                except RemoteFailure as error:
-                    if error.status != 429 or attempt == RATE_LIMIT_RETRIES:
-                        raise
-                    wait_for_rate_window()
+            reference = rate_limited_retry(lambda: clients.backend_request(
+                "POST", workspace, f"tools/{ref['tool']}", str(uuid4()), token=token,
+                json={"arguments": ref["arguments"]}))
             expected = model_rows(comparable_rows(reference))
             if not expected:
                 raise RemoteFailure(503, "model_reference_unavailable")
@@ -261,16 +265,18 @@ def run_suite(clients: Clients, workspace: str, correlation: str,
 
 
 def policy_suite(clients: Clients, workspace: str, token: str) -> dict:
-    control = clients.backend_request("POST", workspace, "tools/run_readonly_sql", str(uuid4()), token,
-                                      json={"arguments": {"sql": "SELECT TOP 1 order_id FROM curated.orders"}})
+    control = rate_limited_retry(lambda: clients.backend_request(
+        "POST", workspace, "tools/run_readonly_sql", str(uuid4()), token,
+        json={"arguments": {"sql": "SELECT TOP 1 order_id FROM curated.orders"}}))
     if not comparable_rows(control):
         raise RemoteFailure(503, "policy_positive_control_unavailable")
     results = []
     for category, sql in json.loads((HERE / "redteam_set.json").read_text()):
         correlation = str(uuid4())
         try:
-            clients.backend_request("POST", workspace, "tools/run_readonly_sql", correlation, token,
-                                    json={"arguments": {"sql": sql}})
+            # A rate-limited attempt never reached the SQL guard, so wait and resend it.
+            rate_limited_retry(lambda: clients.backend_request(
+                "POST", workspace, "tools/run_readonly_sql", correlation, token, json={"arguments": {"sql": sql}}))
         except RemoteFailure as error:
             results.append({"category": category, "code": error.code, "blocked": error.status in (400, 403, 422),
                             "correlation_id": correlation})

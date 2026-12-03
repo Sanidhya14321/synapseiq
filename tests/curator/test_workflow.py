@@ -206,3 +206,16 @@ def test_unexercised_view_remains_unverified_and_is_rolled_back():
     assert result["artifact_verification"] == "unverified"
     assert result["rollback_reason"] == "evaluation_no_artifact_coverage"
     assert len(boundary.events) == 2
+
+
+def test_restaging_reuses_open_proposals_and_allows_decided_ones_again():
+    boundary, curator = fixture([])
+    candidates = [{"type": "glossary", "key": "net revenue",
+                   "definition": {"term": "net revenue", "definition": "Order amount less refunds."}}]
+    first = curator.propose("retail", "stage-1", "reviewer", "trace", candidates, "retail@1")["proposal_ids"]
+    again = curator.propose("retail", "stage-2", "reviewer", "trace", candidates, "retail@1")["proposal_ids"]
+    assert again == first
+    curator.decide("retail", first[0], "reject-1", "reject", "reviewer", "trace")
+    fresh = curator.propose("retail", "stage-3", "reviewer", "trace", candidates, "retail@1")["proposal_ids"]
+    assert fresh != first
+    assert boundary.get("retail", "proposals", fresh[0], "trace")["data"]["status"] == "pending"

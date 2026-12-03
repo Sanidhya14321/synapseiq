@@ -1,4 +1,5 @@
 """Application persistence access, input validation and telemetry minimization."""
+import logging
 from datetime import datetime
 import re
 from typing import Any
@@ -228,6 +229,8 @@ def write(store, workspace, principal, kind, record_id, data, expected_version, 
         values = (curator_payload(kind, data, workspace) if kind in CURATOR_RECORDS else
                   SCHEMAS[kind].model_validate(data).model_dump(exclude_none=True))
     except (ValidationError, ValueError, RecursionError) as exc:
+        logging.getLogger("synapseiq").warning("invalid record kind=%s id=%s reason=%s", kind, record_id,
+                                               str(exc).replace("\n", " ")[:300])
         raise PolicyError(422, "invalid_record", "The record does not match its schema.") from exc
     with store.transaction(workspace) as conn:
         previous = store.record(conn, workspace, kind, record_id)

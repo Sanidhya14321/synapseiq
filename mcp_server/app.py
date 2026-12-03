@@ -326,6 +326,9 @@ def create_app(settings=None, adapter=None):
     async def policy_error(request, exc):
         cid = getattr(request.state, "correlation", str(uuid.uuid4()))
         headers = {"WWW-Authenticate": "Bearer"} if exc.status == 401 else {}
+        if exc.status not in (401, 403):
+            logger.warning("request failed method=%s path=%s status=%s code=%s correlation_id=%s",
+                           request.method, request.url.path, exc.status, exc.code, cid)
         if exc.status == 429:
             headers["Retry-After"] = str(exc.details["retry_after"])
         return JSONResponse(exc.payload(cid), status_code=exc.status, headers=headers)
