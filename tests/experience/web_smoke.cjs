@@ -110,7 +110,7 @@ async function main() {
     await operator.locator(".answer > .detail-list").getByText("Job ID",{exact:true}).waitFor();
     await route(operator,"Pipelines & jobs");
     await operator.getByRole("table",{name:"Job history"}).waitFor();
-    await operator.getByRole("button",{name:"Check status"}).click();
+    await operator.getByRole("table",{name:"Job history"}).getByRole("button",{name:"Check status"}).first().click();
     await operator.getByText("Drift detected",{exact:true}).waitFor();
 
     await route(page,"Pipelines & jobs");
@@ -154,7 +154,7 @@ async function main() {
     await page.getByRole("heading",{name:"Insight digest"}).locator("../..").getByRole("button",{name:"Run now"}).click();
     await page.getByText("Digest completed.",{exact:true}).waitFor();
     await route(page,"Activity");
-    await page.getByText(/insight digest/i).waitFor();
+    await page.getByText(/insight digest/i).first().waitFor();
     await page.getByRole("table",{name:"Audit trail"}).waitFor();
     await route(page,"Integrations");
     await page.getByRole("heading",{name:"Power BI"}).waitFor();
