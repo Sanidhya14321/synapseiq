@@ -24,6 +24,10 @@ def now() -> float:
     return datetime.now(timezone.utc).timestamp()
 
 
+LOCK_TTL_SECONDS = int(os.getenv("CURATOR_LOCK_TTL_SECONDS", "900"))
+IN_FLIGHT = {"approved", "publishing", "evaluating", "rolling_back", "rollback_evaluating"}
+
+
 class Curator:
     def __init__(self, clients: Clients, evaluate=run_suite):
         self.clients = clients
@@ -238,8 +242,15 @@ class Curator:
         if lock and lock["data"].get("operation") == operation:
             return
         if lock and lock["data"].get("status") != "idle":
-            raise RemoteFailure(409, "workspace_publication_in_progress")
-        self.clients.save(workspace, "automations", lock_id, {"status": "busy", "operation": operation},
+            # A holder that crashed or timed out never unlocks. After the TTL another decision may
+            # take over; the abandoned proposal stays resumable by its own reviewer.
+            stale = now() - lock["data"].get("locked_at", 0) > LOCK_TTL_SECONDS
+            if not stale:
+                raise RemoteFailure(409, "workspace_publication_in_progress")
+            LOG.warning("taking over stale publication lock workspace=%s previous=%s correlation_id=%s",
+                        workspace, lock["data"].get("operation"), correlation)
+        self.clients.save(workspace, "automations", lock_id,
+                          {"status": "busy", "operation": operation, "locked_at": now()},
                           correlation, lock["version"] if lock else None)
 
     def _unlock(self, workspace: str, lock_id: str, operation: str, correlation: str) -> None:
@@ -261,6 +272,13 @@ class Curator:
         decision = stable(workspace, proposal_id, decision_id, action)
         final_states = {"published", "rejected", "rolled_back"}
         lock_id = stable(workspace, "publication_lock")
+        prior = data.get("decision_operation")
+        if prior and prior != decision and data["status"] in IN_FLIGHT and data.get("decided_by") == actor:
+            # The UI creates a new decision ID per click. Resume the interrupted operation for the
+            # same reviewer and action instead of rejecting the retry as a conflicting transition.
+            prior_action = "rollback" if data.get("rollback_reason") == "reviewer" else "approve"
+            if prior_action == action:
+                decision, decision_id = prior, data.get("decision_id", decision_id)
         if data.get("decision_operation") == decision and data.get("decided_by") != actor:
             raise RemoteFailure(409, "decision_actor_mismatch")
         if data.get("decision_operation") == decision and data["status"] in final_states | {"failed"}:

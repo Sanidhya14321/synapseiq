@@ -138,6 +138,8 @@ def test_model_and_approval_gate(stack):
 def test_full_curator_lifecycle_and_activity(stack):
     clients, url = stack
     trace = str(uuid4())
+    # Earlier suites on the same stack may have published this view; rollback restores that state.
+    had_view = any(tool["name"] == "query_v_net_by_region" for tool in clients.tools(WORKSPACE, trace))
     for question in ("Net sales by region after refunds", "Net earnings by region after refunds"):
         thread, answer = ask(clients, question, consent=True)
         clients.request("POST", f"{clients.chat}/v1/chat/{WORKSPACE}/feedback", ANALYST, trace, json={
@@ -178,7 +180,7 @@ def test_full_curator_lifecycle_and_activity(stack):
         **decision, "action": "rollback", "decision_id": str(uuid4()),
     })["data"]
     assert result["status"] == "rolled_back", result
-    assert all(tool["name"] != "query_v_net_by_region" for tool in clients.tools(WORKSPACE, trace))
+    assert any(tool["name"] == "query_v_net_by_region" for tool in clients.tools(WORKSPACE, trace)) == had_view
     selected = trace_evaluations(clients, url, trace)
     store_evidence("curator", selected)
     by_stage = {entry["stage"]: entry for entry in selected}
@@ -202,6 +204,7 @@ def test_reference_runner_structure(stack, monkeypatch):
 def test_real_regression_triggers_automatic_rollback(stack):
     clients, curator = stack
     trace = str(uuid4())
+    had_view = any(tool["name"] == "query_v_net_by_region" for tool in clients.tools(WORKSPACE, trace))
     proposal = str(uuid4())
     clients.save(WORKSPACE, "proposals", proposal, {
         "type": "view", "key": "v_net_by_region", "status": "pending", "workspace_id": WORKSPACE,
@@ -219,7 +222,7 @@ def test_real_regression_triggers_automatic_rollback(stack):
     assert result["data"]["rollback_reason"] == "evaluation_regression"
     assert result["data"]["artifact_verification"] == "failed"
     assert result["data"]["baseline_correct"] == result["data"]["restored_correct"]
-    assert "query_v_net_by_region" not in {tool["name"] for tool in clients.tools(WORKSPACE, trace)}
+    assert ("query_v_net_by_region" in {tool["name"] for tool in clients.tools(WORKSPACE, trace)}) == had_view
     candidate = next(entry for entry in measured if entry["stage"] == "candidate")
     assert candidate["artifact_coverage"]["exercised"] > 0
     assert candidate["artifact_coverage"]["correct"] < candidate["artifact_coverage"]["exercised"]

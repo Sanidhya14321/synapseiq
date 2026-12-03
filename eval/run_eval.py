@@ -81,6 +81,13 @@ def failure_category(status, correct, expected, observed):
     return "value_mismatch"
 
 
+RATE_LIMIT_RETRIES = int(os.getenv("EVAL_RATE_LIMIT_RETRIES", "2"))
+
+
+def wait_for_rate_window() -> None:
+    time.sleep(60 - time.time() % 60 + 0.5)
+
+
 def run_suite(clients: Clients, workspace: str, correlation: str,
               modes: tuple[str, ...] = ("auto", "typed", "sql"),
               published_at: float | None = None, newly_answerable: set[tuple[str, str]] | None = None,
@@ -106,9 +113,16 @@ def run_suite(clients: Clients, workspace: str, correlation: str,
         expected = case.get("expected")
         if "reference_model" in case:
             ref = case["reference_model"]
-            reference = clients.backend_request(
-                "POST", workspace, f"tools/{ref['tool']}", str(uuid4()), token=token,
-                json={"arguments": ref["arguments"]})
+            for attempt in range(RATE_LIMIT_RETRIES + 1):
+                try:
+                    reference = clients.backend_request(
+                        "POST", workspace, f"tools/{ref['tool']}", str(uuid4()), token=token,
+                        json={"arguments": ref["arguments"]})
+                    break
+                except RemoteFailure as error:
+                    if error.status != 429 or attempt == RATE_LIMIT_RETRIES:
+                        raise
+                    wait_for_rate_window()
             expected = model_rows(comparable_rows(reference))
             if not expected:
                 raise RemoteFailure(503, "model_reference_unavailable")
@@ -117,18 +131,27 @@ def run_suite(clients: Clients, workspace: str, correlation: str,
             ):
                 raise RemoteFailure(503, "fixture_model_reference_changed")
         for mode in modes:
-            request_id = str(uuid4())
             start = time.perf_counter()
-            try:
-                result = clients.request("POST", f"{clients.chat}/v1/chat/{workspace_route(workspace)}/ask",
-                                         token, request_id, json={
-                                             "thread_id": request_id, "request_id": request_id,
-                                             "question": case["question"], "mode": mode, "curator_opt_in": False,
-                                         })
-            except RemoteFailure as error:
-                if error.status >= 500 or error.status in {401, 403, 429}:
-                    raise
-                result = {"status": error.code}
+            for attempt in range(RATE_LIMIT_RETRIES + 1):
+                request_id = str(uuid4())
+                try:
+                    result = clients.request("POST", f"{clients.chat}/v1/chat/{workspace_route(workspace)}/ask",
+                                             token, request_id, json={
+                                                 "thread_id": request_id, "request_id": request_id,
+                                                 "question": case["question"], "mode": mode, "curator_opt_in": False,
+                                             })
+                except RemoteFailure as error:
+                    if error.status == 429 and attempt < RATE_LIMIT_RETRIES:
+                        wait_for_rate_window()
+                        continue
+                    if error.status >= 500 or error.status in {401, 403, 429}:
+                        raise
+                    result = {"status": error.code}
+                if result.get("failure_code") == "rate_limited" and attempt < RATE_LIMIT_RETRIES:
+                    # Per-minute limits: consecutive Curator evaluations can exhaust a window.
+                    wait_for_rate_window()
+                    continue
+                break
             duration = round((time.perf_counter() - start) * 1000, 2)
             failure = result.get("failure_code")
             if failure in {"mcp_unavailable", "source_unavailable", "planner_unavailable", "service_unavailable",

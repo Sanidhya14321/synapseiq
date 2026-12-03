@@ -149,6 +149,47 @@ def test_evaluation_outage_resumes_published_candidate_without_rolling_back():
     assert len(boundary.events) == 1
 
 
+def test_retry_with_new_decision_id_resumes_and_stale_lock_can_be_taken_over(monkeypatch):
+    import curator.service as service
+    boundary, curator = fixture([])
+    grades = iter([19, RemoteFailure(503, "evaluation_dependency_unavailable"), 19, 19, 19, 19])
+
+    def evaluate(*_args):
+        grade = next(grades)
+        if isinstance(grade, RemoteFailure):
+            raise grade
+        return {"correct": grade, "total": 32, "accuracy": grade / 32,
+                "artifact_coverage": {"exercised": 1, "correct": 1}}
+
+    curator.evaluate = evaluate
+    proposals = curator.run("retail", "measure", "scheduler", "trace")["proposal_ids"]
+    kinds = {item: boundary.get("retail", "proposals", item, "trace")["data"]["type"] for item in proposals}
+    view = next(item for item, kind in kinds.items() if kind == "view")
+    other = next(item for item, kind in kinds.items() if kind != "view")
+    with pytest.raises(RemoteFailure):
+        curator.decide("retail", view, "click-1", "approve", "reviewer", "trace")
+    # Another reviewer's click and another proposal stay blocked while the lock is fresh.
+    with pytest.raises(RemoteFailure) as blocked:
+        curator.decide("retail", other, "click-x", "approve", "reviewer", "trace")
+    assert blocked.value.code == "workspace_publication_in_progress"
+    with pytest.raises(RemoteFailure):
+        curator.decide("retail", view, "click-y", "approve", "other-reviewer", "trace")
+    # The same reviewer clicking again with a fresh decision ID resumes the interrupted publication.
+    assert curator.decide("retail", view, "click-2", "approve", "reviewer", "trace")["data"]["status"] == "published"
+    assert len(boundary.events) == 1
+
+    # A lock abandoned past its TTL no longer blocks the workspace.
+    proposals = curator.run("retail", "measure-2", "scheduler", "trace")["proposal_ids"]
+    pending = [item for item in proposals
+               if boundary.get("retail", "proposals", item, "trace")["data"]["status"] == "pending"]
+    lock_id = service.stable("retail", "publication_lock")
+    lock = boundary.get("retail", "automations", lock_id, "trace")
+    boundary.save("retail", "automations", lock_id, {"status": "busy", "operation": "abandoned", "locked_at": 0},
+                  "trace", lock["version"])
+    assert curator.decide("retail", pending[0], "late", "approve", "reviewer", "trace")["data"]["status"] in {
+        "published", "rolled_back", "failed"}
+
+
 
 def test_unexercised_view_remains_unverified_and_is_rolled_back():
     boundary, curator = fixture([])

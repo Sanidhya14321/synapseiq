@@ -34,7 +34,9 @@ Local login at http://127.0.0.1:8002/ — users `reviewer` (Curator/approvals/op
 - Azure: `infra/`, `synapse/` (SQL, seed data, pipelines, Spark), `functions/` (Azure Function), `ml/`.
 - `eval/` — golden/red-team/holdout question sets and results; reports distinguish synthetic fixture results from live verification.
 
-Running suites back-to-back on one stack can fail (shared workspace state, e.g. published/rolled-back proposals); `make fixture-acceptance` restarts with fresh state per suite. With Apple containers, reset by `container-down` + `container volume delete synapseiq-backend-state synapseiq-chat-state`.
+Suites can run back-to-back on one stack; e2e view assertions compare against the state before the test. To reset Apple-container state: `make container-down` + `container volume delete synapseiq-backend-state synapseiq-chat-state`.
+
+Curator publication holds a per-workspace lock (`curator/service.py` `_lock`). An interrupted approval is resumed when the same reviewer clicks approve again (new decision IDs adopt the in-flight operation); a lock older than `CURATOR_LOCK_TTL_SECONDS` (900) can be taken over. Evaluations back off on per-minute rate limits (`EVAL_RATE_LIMIT_RETRIES`, default 2).
 
 Fixture mode uses synthetic SQLite data, stub scoring/job adapters, and a deterministic planner, but still exercises services over HTTP and MCP.
 
