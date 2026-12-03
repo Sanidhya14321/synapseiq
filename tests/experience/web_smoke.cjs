@@ -103,7 +103,7 @@ async function main() {
     await operator.getByRole("heading",{name:"Approval required"}).waitFor();
     assert.equal(await operator.getByRole("button",{name:"Approve",exact:true}).count(),0);
     await route(page,"Approvals");
-    await page.getByRole("button",{name:"Review",exact:true}).click();
+    await page.getByRole("button",{name:"Review",exact:true}).first().click();
     await page.getByRole("dialog").getByRole("button",{name:"Approve",exact:true}).click();
     await page.getByText("Request approved.",{exact:true}).waitFor();
     await operator.getByRole("button",{name:"Check decision & resume"}).click();

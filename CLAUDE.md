@@ -19,6 +19,7 @@ make test-web           # node browser smoke test
 make evaluate           # eval/run_eval.py with policy + approval fixtures
 make fixture-acceptance STATE=.synapseiq/<new-dir> [PORT_BASE=8120]  # STATE must be a new path each run
 make live-check         # Azure checks + live verification
+make container-up       # same stack in Apple `container` (automation/container.sh); container-down stops it
 ```
 
 Single test, e.g.: `.venv/backend/bin/python -m pytest -q tests/backend/test_x.py::test_name`. Experience tests need `-o asyncio_default_fixture_loop_scope=function`.
@@ -32,6 +33,8 @@ Local login at http://127.0.0.1:8002/ — users `reviewer` (Curator/approvals/op
 - `curator/app.py` + `curator/service.py` — proposal review, publication, rollback. `automation/` — launcher (`dev.py`), checks, schedules, deploy/release scripts, semantic packs (`packs/`).
 - Azure: `infra/`, `synapse/` (SQL, seed data, pipelines, Spark), `functions/` (Azure Function), `ml/`.
 - `eval/` — golden/red-team/holdout question sets and results; reports distinguish synthetic fixture results from live verification.
+
+Running suites back-to-back on one stack can fail (shared workspace state, e.g. published/rolled-back proposals); `make fixture-acceptance` restarts with fresh state per suite. With Apple containers, reset by `container-down` + `container volume delete synapseiq-backend-state synapseiq-chat-state`.
 
 Fixture mode uses synthetic SQLite data, stub scoring/job adapters, and a deterministic planner, but still exercises services over HTTP and MCP.
 

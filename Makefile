@@ -1,4 +1,4 @@
-.PHONY: setup check dev test test-curator test-e2e test-metadata-e2e test-web evaluate fixture-acceptance live-check
+.PHONY: setup check dev container-up container-down test test-curator test-e2e test-metadata-e2e test-web evaluate fixture-acceptance live-check
 
 setup:
 	uv venv --allow-existing --python 3.12 .venv/backend
@@ -43,3 +43,9 @@ fixture-acceptance:
 live-check:
 	.venv/curator/bin/python -m automation.check azure
 	.venv/curator/bin/python -m tests.e2e.live_verify
+
+container-up:
+	bash automation/container.sh up
+
+container-down:
+	bash automation/container.sh down

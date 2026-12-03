@@ -23,7 +23,7 @@ make evaluate
 
 For the full acceptance run, including the metadata and vocabulary exercises, use isolated state, loopback ports and durable benchmark receipts. For example, use `make fixture-acceptance STATE=.synapseiq/acceptance-run`. The runner refuses an existing evidence path before running checks. Choose a new path for each run, including retries after a failure. Set `PORT_BASE` to select three different consecutive ports.
 
-Docker users can supply a local session signing secret and start the same three services with `docker compose up --build`. Fixture mode uses synthetic SQLite data and scoring/job adapters. It exercises the app services over HTTP and MCP with a deterministic planner.
+On macOS with [Apple container](https://github.com/apple/container) (no Compose needed), run `make container-up` to build and start the same three services on the same ports; `make container-down` stops them. Docker users can supply a local session signing secret and start the same three services with `docker compose up --build`. Fixture mode uses synthetic SQLite data and scoring/job adapters. It exercises the app services over HTTP and MCP with a deterministic planner.
 
 ## Codebase and documentation
 
