@@ -255,3 +255,36 @@ def test_semantic_pack_metadata_and_rejection(stack):
     store_evidence("semantic_pack", {"pack": accepted["source"], "glossary_result": restored["status"],
                                      "description_result": "rejected",
                                      "evaluations": trace_evaluations(clients, curator, trace)})
+
+
+def test_background_publication_reports_progress_and_scoped_evaluation(stack):
+    import time
+    clients, curator = stack
+    trace = str(uuid4())
+    proposal = str(uuid4())
+    clients.save(WORKSPACE, "proposals", proposal, {
+        "type": "glossary", "key": "net revenue", "status": "pending", "workspace_id": WORKSPACE,
+        "source_run_id": trace, "correlation_id": trace, "source": "background-test",
+        "definition": {"term": "net revenue", "definition": "Order amount less refunds, at order grain."},
+    }, trace)
+    body = {"workspace_id": WORKSPACE, "decision_id": str(uuid4()), "action": "approve",
+            "correlation_id": trace, "background": True}
+    queued = clients.request("POST", f"{curator}/v1/proposals/{proposal}/decisions", REVIEWER, trace, json=body)
+    assert queued["status"] == "queued" and queued["operation_id"]
+    seen, result = set(), queued
+    deadline = time.monotonic() + 240
+    while result.get("status") == "queued" and time.monotonic() < deadline:
+        time.sleep(1)
+        result = clients.request("GET", f"{curator}/v1/operations/{queued['operation_id']}", REVIEWER, trace,
+                                 params={"workspace_id": WORKSPACE})
+        if result.get("progress"):
+            seen.add(result["progress"])
+    assert result.get("status") != "queued", "background publication did not finish"
+    assert result["data"]["status"] in {"published", "rolled_back"}, result["data"]
+    assert seen, "no lifecycle progress was reported while queued"
+    stages = {entry["stage"]: entry for entry in trace_evaluations(clients, curator, trace)}
+    assert stages["baseline"]["scope"] == "targeted"
+    assert stages["baseline"]["total"] < stages["baseline"]["suite_cases"] * 2
+    if result["data"]["status"] == "published":
+        clients.request("POST", f"{curator}/v1/proposals/{proposal}/decisions", REVIEWER, trace, json={
+            **body, "decision_id": str(uuid4()), "action": "rollback", "background": False})

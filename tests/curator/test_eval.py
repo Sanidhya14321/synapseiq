@@ -59,3 +59,22 @@ def test_scheduler_accepts_guid_audience_only_for_a_guid_application_uri():
     identifier = "af512c50-b601-4e2f-9c31-c623356c8614"
     assert scheduler_audiences(f"api://{identifier}") == [f"api://{identifier}", identifier]
     assert scheduler_audiences(f"api://{identifier}/nested") == [f"api://{identifier}/nested"]
+
+
+def test_scope_cases_targets_proposal_sources_with_tier_sanity(monkeypatch):
+    from eval.run_eval import load_suite, scope_cases
+    monkeypatch.delenv("CURATOR_EVAL_SCOPE", raising=False)
+    _, suite = load_suite()
+    tiers = {case["id"]: case["tier"] for case in suite["cases"]}
+    view = {"type": "view", "key": "v_net_by_region",
+            "definition": {"source": "curated.order_facts", "group_by": ["region"]}}
+    selected = scope_cases(suite, view)
+    assert selected and len(selected) < len(suite["cases"])
+    assert {tiers[case_id] for case_id in selected} == set(tiers.values())
+    assert all(case_id in selected for case_id, case in ((c["id"], c) for c in suite["cases"])
+               if "curated.order_facts" in case.get("reference_sql", ""))
+    glossary = scope_cases(suite, {"type": "glossary", "key": "net revenue", "definition": {}})
+    assert all(case_id in glossary for case_id, tier in tiers.items() if tier == "business")
+    assert scope_cases(suite, {"type": "view", "key": "x", "definition": {"source": "curated.unknown"}}) is None
+    monkeypatch.setenv("CURATOR_EVAL_SCOPE", "full")
+    assert scope_cases(suite, view) is None

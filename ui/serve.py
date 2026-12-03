@@ -1,3 +1,4 @@
+import logging
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -10,6 +11,8 @@ os.environ.setdefault("CHAINLIT_AUTH_COOKIE_NAME", "synapseiq_session")
 
 from chainlit.utils import mount_chainlit
 from fastapi import FastAPI, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.datastructures import Headers
 
@@ -69,8 +72,19 @@ def build_app():
     app = FastAPI(title="SynapseIQ", lifespan=lifespan, docs_url=None, redoc_url=None)
     app.add_middleware(BrowserOrigin)
 
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request: Request, exc: RequestValidationError):
+        logging.getLogger("uvicorn.error").warning(
+            "request validation failed method=%s path=%s fields=%s", request.method, request.url.path,
+            [".".join(map(str, error.get("loc", ()))) for error in exc.errors()][:5])
+        return await request_validation_exception_handler(request, exc)
+
     @app.exception_handler(ServiceError)
     async def service_error(request: Request, exc: ServiceError):
+        if exc.status >= 409 or exc.status == 400:
+            logging.getLogger("uvicorn.error").warning(
+                "request failed method=%s path=%s status=%s code=%s", request.method, request.url.path,
+                exc.status, exc.code)
         return JSONResponse({"error": {"code": exc.code, "message": exc.message, "details": exc.details}},
                             status_code=exc.status)
 

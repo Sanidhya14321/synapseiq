@@ -36,7 +36,9 @@ Local login at http://127.0.0.1:8002/ — users `reviewer` (Curator/approvals/op
 
 Suites can run back-to-back on one stack; e2e view assertions compare against the state before the test. To reset Apple-container state: `make container-down` + `container volume delete synapseiq-backend-state synapseiq-chat-state`.
 
-Curator publication holds a per-workspace lock (`curator/service.py` `_lock`). An interrupted approval is resumed when the same reviewer clicks approve again (new decision IDs adopt the in-flight operation); a lock older than `CURATOR_LOCK_TTL_SECONDS` (900) can be taken over. Evaluations back off on per-minute rate limits (`EVAL_RATE_LIMIT_RETRIES`, default 2).
+Curator publication holds a per-workspace lock (`curator/service.py` `_lock`). An interrupted approval is resumed when the same reviewer clicks approve again (new decision IDs adopt the in-flight operation); a lock older than `CURATOR_LOCK_TTL_SECONDS` (900) can be taken over. Evaluations back off on per-minute rate limits (`EVAL_RATE_LIMIT_RETRIES`, default 2). The UI submits decisions with `background: true` (queued operation + `progress` polling via `automation/queue.py`); sync callers are unchanged. Publication evaluations are scoped by `eval.run_eval.scope_cases` (`CURATOR_EVAL_SCOPE=full` disables). `/curator/proposals` returns every version of each proposal; the UI keeps the latest per id.
+
+Running several suites within one minute can trip the analyst's 60/min tool limit (429) — that's the guardrail, not a bug.
 
 Fixture mode uses synthetic SQLite data, stub scoring/job adapters, and a deterministic planner, but still exercises services over HTTP and MCP.
 

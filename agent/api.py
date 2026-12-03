@@ -47,6 +47,7 @@ class ProposalDecision(Body):
     decision_id: Id
     correlation_id: Id
     action: Literal["approve", "reject", "rollback"]
+    background: bool = False
 
 
 def bearer(value: str | None) -> str:

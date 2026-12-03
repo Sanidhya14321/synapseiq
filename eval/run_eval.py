@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import statistics
 import time
 from datetime import datetime, timezone
@@ -88,10 +89,53 @@ def wait_for_rate_window() -> None:
     time.sleep(60 - time.time() % 60 + 0.5)
 
 
+TABLE_REFERENCE = re.compile(r"\b(?:curated|copilot_views)\.[A-Za-z_][A-Za-z0-9_]*")
+
+
+def case_tables(case: dict) -> set[str]:
+    text = case.get("reference_sql", "") + json.dumps(case.get("reference_model", {}))
+    return set(TABLE_REFERENCE.findall(text))
+
+
+def scope_cases(suite: dict, proposal: dict) -> list[str] | None:
+    """Select the cases a Curator proposal can affect, plus one sanity case per tier.
+
+    Returns None (the full suite) when targeting is disabled or nothing matches.
+    """
+    if os.getenv("CURATOR_EVAL_SCOPE", "targeted") == "full":
+        return None
+    definition = proposal.get("definition") or {}
+    key = str(proposal.get("key", ""))
+    sources = set()
+    if proposal.get("type") == "view" and isinstance(definition.get("source"), str):
+        sources.add(definition["source"])
+    if proposal.get("type") == "description":
+        sources.add(".".join(key.split(".")[:2]))
+    for field in ("dataset_id", "object_name"):
+        if isinstance(definition.get(field), str):
+            sources.add(definition[field])
+    term = key.lower() if proposal.get("type") == "glossary" else ""
+    selected, sanity = [], {}
+    for case in suite["cases"]:
+        sanity.setdefault(case["tier"], case["id"])
+        if case_tables(case) & sources or (term and (term in case["question"].lower() or case["tier"] == "business")):
+            selected.append(case["id"])
+    if not selected:
+        return None
+    return sorted(set(selected) | set(sanity.values()))
+
+
+def load_suite() -> tuple[bytes, dict]:
+    configured = os.getenv("EVAL_SUITE_PATH")
+    suite_bytes = Path(configured or HERE / "golden_set.json").read_bytes()
+    return suite_bytes, json.loads(suite_bytes)
+
+
 def run_suite(clients: Clients, workspace: str, correlation: str,
               modes: tuple[str, ...] = ("auto", "typed", "sql"),
               published_at: float | None = None, newly_answerable: set[tuple[str, str]] | None = None,
-              published_tool: str | None = None, expected_suite_sha256: str | None = None, *,
+              published_tool: str | None = None, expected_suite_sha256: str | None = None,
+              case_ids: list[str] | None = None, *,
               fixture_rows: bool = False) -> dict:
     configured = os.getenv("EVAL_SUITE_PATH")
     if not clients.local and not configured:
@@ -109,7 +153,10 @@ def run_suite(clients: Clients, workspace: str, correlation: str,
     first_correct = None
     first_published_tool_answer = None
     execution_id = str(uuid4())
+    selected = set(case_ids or ())
     for case in suite["cases"]:
+        if selected and case["id"] not in selected:
+            continue
         expected = case.get("expected")
         if "reference_model" in case:
             ref = case["reference_model"]
@@ -200,6 +247,7 @@ def run_suite(clients: Clients, workspace: str, correlation: str,
     measured_at = datetime.now(timezone.utc)
     return {"evaluation_id": execution_id, "suite_version": suite["version"],
             "suite_sha256": suite_sha256, "source": "fixture" if clients.local else "azure",
+            "scope": "targeted" if selected else "full", "suite_cases": len(suite["cases"]),
             "measured_at": measured_at.isoformat(), "measured_at_epoch": measured_at.timestamp(),
             "correct": sum(row["correct"] for row in rows), "total": len(rows),
             "accuracy": sum(row["correct"] for row in rows) / len(rows),

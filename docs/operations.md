@@ -24,7 +24,16 @@ az containerapp logs show --name "$CURATOR_APP" --resource-group "$AZURE_RESOURC
 
 The application logger should carry IDs rather than bearer tokens. Keep token files outside the project and out of support attachments. Retain audit according to tenant policy and validate Azure Monitor collection before pilot.
 
+## Publication recovery and progress
+
+The web workspace submits proposal approvals and rollbacks as background operations. The reviewer sees each step (validating, publishing, evaluating, rolling back) while the browser polls `GET /v1/operations/{id}`, whose queued response includes `progress` and, during a retry, `retrying`. The Curator worker retries rate-limited and unavailable dependencies with back-off. Synchronous callers that omit `background` keep the original response.
+
+Each workspace allows one publication at a time. If one is interrupted, the same reviewer can click approve or roll back again to resume it with a new decision ID. A lock older than `CURATOR_LOCK_TTL_SECONDS` (default 900) can be taken over by another decision. Failed Curator and chat requests are logged with method, path, status and error code.
+
 ## Evaluation and regression
+
+Curator publication evaluations are targeted by default. Baseline, candidate and restored runs use the same cases: those whose reference reads the proposal's source table, business-vocabulary cases for glossary changes, and one sanity case per tier. Each evaluation records `scope` and `suite_cases`. Set `CURATOR_EVAL_SCOPE=full` to evaluate the whole suite, and run `eval.run_eval` for the full benchmark. `EVAL_RATE_LIMIT_RETRIES` (default 2) controls how many per-minute rate-limit windows an evaluation waits through.
+
 
 The 32-question retail suite spans single-table, join, business vocabulary and model inference. SQL cases compare projected values as a multiset with a numeric tolerance. Model cases compare against direct scoring of the same version and signature. Each mode uses the same authorized actor and starts a separate chat thread. Curator signals in `curator/fixtures/signals.json` are independent of the held-out golden questions.
 

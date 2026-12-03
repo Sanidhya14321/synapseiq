@@ -144,6 +144,7 @@ async function refresh(full=true) {
     } else {
       const value=item.value;
       state[key]=key==="activity"?value:key==="glossary"?value.entries||[]:value[key]||value.records||[];
+      if(key==="proposals")state.proposals=latestVersions(state.proposals);
     }
   }
   state.loading=false;if(!modal.open&&!state.askBusy)render();
@@ -190,15 +191,26 @@ function saveBlob(blob,name){
   const url=URL.createObjectURL(blob),a=document.createElement("a");
   a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+// The Curator API returns every version of each proposal; show and act on the newest only.
+function latestVersions(records) {
+  const latest=new Map();
+  for(const record of records){const seen=latest.get(record.id);if(!seen||(record.version||0)>=(seen.version||0))latest.set(record.id,record);}
+  return [...latest.values()].sort((a,b)=>(a.seq||0)-(b.seq||0));
+}
 async function adminRun(suffix,body,label) {
   const workspace=state.workspace,current=epoch;
   let out=await post(suffix,body,workspace);
   if(out.operation_id&&out.status==="queued"){
     notify(`${label} queued.`);
-    for(let count=0;count<24&&out.status==="queued";count++){
-      await new Promise(resolve=>setTimeout(resolve,5000));
+    // Publications run validation and evaluations in the background; show each lifecycle step.
+    const steps={approved:"Validating",publishing:"Publishing",evaluating:"Evaluating",rolling_back:"Rolling back",rollback_evaluating:"Re-evaluating after rollback"};
+    let shown="";
+    for(let count=0;count<150&&out.status==="queued";count++){
+      await new Promise(resolve=>setTimeout(resolve,2000));
       if(current!==epoch)return;
       out=await get(`curator/operations/${encode(out.operation_id)}`,workspace);
+      const step=out.status==="queued"&&(steps[out.progress]||(out.retrying?"Waiting to retry":""));
+      if(step&&step!==shown){shown=step;notify(`${label}: ${step}…`);if(out.progress)refresh(false);}
     }
   }
   if(current!==epoch)return;
@@ -249,7 +261,7 @@ const actions={
   },
   "proposal-decision"(el){
     const {id,decision}=el.dataset;closeDialog();
-    return adminRun(`curator/proposals/${encode(id)}`,{action:decision,decision_id:uid(),correlation_id:uid()},"Proposal review");
+    return adminRun(`curator/proposals/${encode(id)}`,{action:decision,decision_id:uid(),correlation_id:uid(),background:decision!=="reject"},"Proposal review");
   },
   async "pack-download"(el){
     const name=el.dataset.name,data=await get(`packs/${name}`);

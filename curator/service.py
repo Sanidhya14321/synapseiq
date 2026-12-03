@@ -10,7 +10,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 from curator.clients import Clients, RemoteFailure
 from curator.logic import cluster, diagnose, signals
-from eval.run_eval import run_suite
+from eval.run_eval import load_suite, run_suite, scope_cases
 
 ROOT = Path(__file__).resolve().parents[1]
 LOG = logging.getLogger("uvicorn.error").getChild("curator")
@@ -154,7 +154,8 @@ class Curator:
     def record_eval(self, workspace: str, operation: str, stage: str, correlation: str,
                     published_at: float | None = None,
                     newly_answerable: set[tuple[str, str]] | None = None,
-                    published_tool: str | None = None, expected_suite_sha256: str | None = None) -> dict:
+                    published_tool: str | None = None, expected_suite_sha256: str | None = None,
+                    case_ids: list[str] | None = None) -> dict:
         evaluation_id = stable(workspace, operation, stage)
         stored = self.clients.get(workspace, "evaluations", evaluation_id, correlation)
         if stored:
@@ -162,8 +163,10 @@ class Curator:
                 raise RemoteFailure(503, "evaluation_suite_changed")
             return stored["data"]
         modes = ("auto", "typed") if stage != "restored" else ("auto",)
-        data = self.evaluate(self.clients, workspace, correlation, modes, published_at, newly_answerable, published_tool,
-                             expected_suite_sha256)
+        args = (self.clients, workspace, correlation, modes, published_at, newly_answerable, published_tool,
+                expected_suite_sha256)
+        # Targeted scope is optional so injected evaluators with the older signature keep working.
+        data = self.evaluate(*args, case_ids) if case_ids else self.evaluate(*args)
         guard_result = data.get("by_mode", {}).get("auto", data)
         data.update({"guard_correct": guard_result["correct"], "guard_mode": "auto", "stage": stage, "source_run_id": operation, "workspace_id": workspace,
                      "correlation_id": correlation})
@@ -319,8 +322,9 @@ class Curator:
                     record = update(record, status="failed", validation_error=failure.code)
                     self._unlock(workspace, lock_id, decision, correlation)
                     return record
-            baseline = self.record_eval(workspace, decision, "baseline", correlation)
-            record = update(record, status="publishing", baseline_correct=baseline["guard_correct"],
+            scope = scope_cases(load_suite()[1], data)
+            baseline = self.record_eval(workspace, decision, "baseline", correlation, case_ids=scope)
+            record = update(record, status="publishing", baseline_correct=baseline["guard_correct"], eval_case_ids=scope,
                             baseline_suite_sha256=baseline.get("suite_sha256"), started_at=now(),
                             baseline_failed_cases=[[row["case_id"], row["mode"]] for row in baseline.get("cases", [])
                                                    if not row["correct"]])
@@ -337,7 +341,8 @@ class Curator:
             failed = {tuple(case) for case in data.get("baseline_failed_cases", [])}
             tool = "query_" + data["key"] if data["type"] == "view" else None
             candidate = self.record_eval(workspace, decision, "candidate", correlation, data["published_at"],
-                                         failed, tool, data.get("baseline_suite_sha256"))
+                                         failed, tool, data.get("baseline_suite_sha256"),
+                                         case_ids=data.get("eval_case_ids"))
             wrong = any(row.get("artifact_exercised") and not row["correct"]
                         and (row["case_id"], row["mode"]) not in failed for row in candidate.get("cases", []))
             coverage = candidate.get("artifact_coverage", {})
@@ -365,7 +370,8 @@ class Curator:
         if data["status"] == "rollback_evaluating":
             restored = self.record_eval(workspace, decision, "restored", correlation,
                                         expected_suite_sha256=data.get("baseline_suite_sha256")
-                                        if data.get("rollback_reason") != "reviewer" else None)
+                                        if data.get("rollback_reason") != "reviewer" else None,
+                                        case_ids=data.get("eval_case_ids"))
             self.notice(workspace, correlation, decision + ":rolled_back", {
                 "type": "curator.rolled_back", "workspace_id": workspace, "proposal_id": proposal_id,
                 "source_run_id": decision, "actor": actor, "correlation_id": correlation,

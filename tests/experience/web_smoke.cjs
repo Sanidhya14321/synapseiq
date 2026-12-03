@@ -145,7 +145,7 @@ async function main() {
     await pack.getByRole("button",{name:"Stage for review"}).click();
     await page.getByText("Pack staging completed.",{exact:true}).waitFor();
     await page.getByRole("button",{name:"Proposals",exact:true}).click();
-    await page.getByRole("button",{name:"Details",exact:true}).first().click();
+    await page.locator(".list-card").filter({hasText:"Pending"}).first().getByRole("button",{name:"Details",exact:true}).click();
     await page.getByRole("dialog").getByRole("button",{name:"Approve",exact:true}).click();
     await page.getByText("Proposal review completed.",{exact:true}).waitFor({timeout:80_000});
     await page.getByRole("button",{name:"Evaluation history"}).click();

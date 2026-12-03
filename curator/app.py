@@ -21,7 +21,11 @@ from curator.service import Curator
 
 Identifier = Annotated[str, Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.:-]+$")]
 Workspace = Annotated[str, Field(min_length=1, max_length=512)]
-LOG = logging.getLogger(__name__)
+LOG = logging.getLogger("uvicorn.error").getChild("curator.api")
+
+
+# Fixture workspaces that submitted background work; the worker polls these besides configured ones.
+ACTIVE_WORKSPACES: set[str] = set()
 
 
 def configured_workspaces():
@@ -30,7 +34,7 @@ def configured_workspaces():
 
 async def operate(curator: Curator):
     while True:
-        for workspace in configured_workspaces():
+        for workspace in configured_workspaces() | ACTIVE_WORKSPACES:
             try:
                 await asyncio.to_thread(process_workspace, curator, workspace)
             except (RemoteFailure, httpx.TransportError) as failure:
@@ -54,6 +58,8 @@ class Decision(BaseModel):
     decision_id: Identifier
     action: Literal["approve", "reject", "rollback"]
     correlation_id: Identifier
+    # Fixture callers may opt into the queued path; live deployments always queue publications.
+    background: bool = False
 
 
 @asynccontextmanager
@@ -64,7 +70,7 @@ async def lifespan(app: FastAPI):
             missing = [name for name in REQUIRED_LIVE if not os.getenv(name)]
             if missing:
                 raise RuntimeError("Curator deployment is missing settings: " + ", ".join(missing))
-        worker = None if app.state.curator.clients.local else asyncio.create_task(operate(app.state.curator))
+        worker = asyncio.create_task(operate(app.state.curator))
         try:
             yield
         finally:
@@ -79,6 +85,8 @@ app = FastAPI(title="SynapseIQ Curator", version="1", lifespan=lifespan)
 
 @app.exception_handler(RemoteFailure)
 async def remote_error(request: Request, error: RemoteFailure):
+    LOG.warning("request failed method=%s path=%s status=%s code=%s correlation_id=%s", request.method,
+                request.url.path, error.status, error.code, request.headers.get("X-Correlation-ID"))
     return JSONResponse({"error": {"code": error.code}, "correlation_id": request.headers.get(
         "X-Correlation-ID")}, status_code=error.status)
 
@@ -130,11 +138,16 @@ def run(body: Run, curator: Service, token: Token):
 
 
 def accept(curator, workspace, kind, identity, actor, correlation, **details):
-    if workspace not in configured_workspaces():
+    local = curator.clients.local
+    if workspace not in configured_workspaces() and not local:
         raise RemoteFailure(409, "curator_workspace_not_configured")
     operation_url = os.getenv("CURATOR_URL", "").rstrip("/")
     if not operation_url.startswith("https://"):
-        raise RemoteFailure(503, "curator_operation_url_required")
+        if not local:
+            raise RemoteFailure(503, "curator_operation_url_required")
+        operation_url = ""
+    if local:
+        ACTIVE_WORKSPACES.add(workspace)
     record = enqueue(curator, workspace, kind, identity, actor, correlation, **details)
     location = operation_url + "/v1/operations/" + record["id"] + "?" + urlencode({"workspace_id": workspace})
     if record["data"]["status"] == "completed":
@@ -159,8 +172,16 @@ def operation(operation_id: Identifier, workspace_id: Workspace, curator: Servic
         raise RemoteFailure(data["error"]["status"], data["error"]["code"])
     if data["status"] == "completed":
         return data["result"]
-    return JSONResponse({"operation_id": operation_id, "status": "queued"}, status_code=202,
-                        headers={"Retry-After": "5"})
+    body = {"operation_id": operation_id, "status": "queued", "attempts": data.get("attempts", 0)}
+    submission = data["submission"]
+    if submission.get("kind") == "decision":
+        # Report the proposal's current lifecycle step so reviewers can follow a long publication.
+        proposal = curator.clients.get(workspace_id, "proposals", submission["proposal_id"], operation_id)
+        if proposal:
+            body["progress"] = proposal["data"].get("status")
+    if data.get("error"):
+        body["retrying"] = data["error"].get("code")
+    return JSONResponse(body, status_code=202, headers={"Retry-After": "5"})
 
 
 @app.post("/v1/schedule")
@@ -186,7 +207,7 @@ def pack(name: str, body: Run, curator: Service, token: Token):
 @app.post("/v1/proposals/{proposal_id}/decisions")
 def decide(proposal_id: Identifier, body: Decision, curator: Service, token: Token):
     actor = authorized(curator, body.workspace_id, token, body.correlation_id, {"reviewer", "approver"}, human=True)
-    if curator.clients.local or body.action == "reject":
+    if body.action == "reject" or (curator.clients.local and not body.background):
         return curator.decide(body.workspace_id, proposal_id, body.decision_id, body.action, actor, body.correlation_id)
     return accept(curator, body.workspace_id, "decision", f"{proposal_id}:{body.decision_id}", actor,
                   body.correlation_id, proposal_id=proposal_id, decision_id=body.decision_id, action=body.action)
