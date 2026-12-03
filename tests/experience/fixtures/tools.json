@@ -1,0 +1,8 @@
+{
+  "returns": {"name":"query_returns_nov","description":"November returns by category","inputSchema":{"type":"object"}},
+  "prediction": {"name":"predict_return_risk","description":"Return-risk prediction","inputSchema":{"type":"object"}},
+  "drift": {"name":"check_drift_return_risk","description":"Drift check for the return-risk model","inputSchema":{"type":"object"}},
+  "result": {"status":"success","rows":[{"category":"Books","return_rate":0.05},{"category":"Electronics","return_rate":0.084}],"sql":"SELECT category, return_rate FROM curated.returns_nov","dataset_id":"retail/returns_nov","workspace_id":"retail","source_run_id":"fixture-run-01","freshness":"2025-11-28T01:00:00Z","lineage":["landing.returns","curated.returns_nov"]},
+  "approval": {"status":"approval_required","approval_id":"fixture-approval","action":"Batch return-risk scoring","scope":"curated.orders_nov","estimated_cost":40,"currency":"INR","estimated_duration_seconds":360},
+  "restricted": {"status":"denied","code":"restricted_data"}
+}

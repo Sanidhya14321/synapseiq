@@ -1,0 +1,252 @@
+"""Same-origin web workspace using the existing governed service interfaces."""
+import asyncio
+from pathlib import Path
+from typing import Annotated, Literal
+from uuid import uuid4
+
+from chainlit.auth.cookie import get_token_from_cookies
+from chainlit.auth.jwt import decode_jwt
+from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import FileResponse, RedirectResponse
+from jwt import InvalidTokenError
+from pydantic import Field
+from starlette.staticfiles import StaticFiles
+
+from agent.api import Approval, Ask, Body, Feedback, Id, ProposalDecision, Run, Text, report
+from agent.contracts import Actor, ServiceError as IdentityError
+from agent.gateway import ServiceError
+from integrations.routes import ServiceNowDecision
+from ui.auth import actor_from_user, fixture_mode
+
+WEB = Path(__file__).with_suffix("")
+router = APIRouter(prefix="/workspace/api")
+
+
+async def user(request: Request):
+    if request.method not in {"GET", "HEAD"} and request.headers.get("X-SynapseIQ-UI") != "1":
+        raise ServiceError(403, "invalid_origin", "Use the SynapseIQ workspace to submit this action.")
+    token = get_token_from_cookies(request.cookies)
+    try:
+        if token:
+            return actor_from_user(decode_jwt(token))
+    except (InvalidTokenError, IdentityError, TypeError, KeyError):
+        pass
+    raise ServiceError(401, "sign_in_required", "Sign in to SynapseIQ to continue.")
+
+
+User = Annotated[Actor, Depends(user)]
+
+
+async def scoped(workspace, request, user):
+    experience = request.app.state.experience
+    return experience, await experience.gateway.actor(user.token, workspace)
+
+
+class Compare(Body):
+    workspaces: Annotated[list[Text], Field(min_length=2, max_length=4)]
+    thread_id: Id
+    request_id: Id
+    question: Text
+
+
+class QueueDecision(Body):
+    decision: Literal["approved", "declined"]
+
+
+class Schedule(Run):
+    workflow: Literal["digest", "anomaly"]
+
+
+@router.get("/config")
+async def config():
+    return {"fixture": fixture_mode()}
+
+
+@router.get("/session")
+async def session(request: Request, user: User):
+    data = await request.app.state.experience.gateway.workspaces(user.token)
+    return {**data, "fixture": fixture_mode(), "integrations": {
+        "teams": request.app.state.teams is not None,
+        "servicenow": hasattr(request.app.state, "servicenow_decision"),
+        "powerbi": any(getattr(route, "path", None) == "/api/channels/powerbi/{publication_id}"
+                       for route in request.app.routes),
+    }}
+
+
+@router.post("/compare")
+async def compare(body: Compare, request: Request, user: User):
+    gateway = request.app.state.experience.gateway
+    actors = await asyncio.gather(*(gateway.actor(user.token, item) for item in body.workspaces))
+    if len({actor.workspace_id for actor in actors}) != len(actors):
+        raise ServiceError(422, "workspace_required", "Choose distinct workspaces.")
+    correlation = str(uuid4())
+    return {"turns": await asyncio.gather(*(request.app.state.experience.ask(
+        actor, body.thread_id, body.question, body.request_id, mode="federated", correlation_id=correlation,
+    ) for actor in actors))}
+
+
+@router.get("/{workspace}/catalog")
+async def catalog(workspace: str, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    tools = await experience.gateway.discover(actor, str(uuid4()))
+    return {"tools": tools}
+
+
+@router.get("/{workspace}/glossary")
+async def glossary(workspace: str, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    return await experience.gateway.glossary(actor, str(uuid4()))
+
+
+@router.get("/{workspace}/describe/{tool}")
+async def describe(workspace: str, tool: Id, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    if not tool.startswith("describe_"):
+        raise ServiceError(404, "tool_unavailable", "The dataset description is unavailable.")
+    request_id = str(uuid4())
+    return await experience.gateway.execute(actor, tool, {}, request_id, request_id)
+
+
+@router.post("/{workspace}/ask")
+async def ask(workspace: str, body: Ask, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    return await experience.ask(actor, **body.model_dump())
+
+
+@router.get("/{workspace}/threads/{thread_id}")
+async def history(workspace: str, thread_id: Id, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    return {"turns": await experience.timeline(actor, thread_id)}
+
+
+@router.post("/{workspace}/threads/{thread_id}/recover")
+async def recover(workspace: str, thread_id: Id, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    return {"turn": await experience.recover(actor, thread_id)}
+
+
+@router.post("/{workspace}/approvals/{approval_id}/conversation")
+async def conversation_decision(workspace: str, approval_id: Id, body: Approval, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    return await experience.decide(actor, body.thread_id, approval_id, body.decision)
+
+
+@router.get("/{workspace}/approvals")
+@router.get("/{workspace}/jobs")
+@router.get("/{workspace}/audit")
+async def records(workspace: str, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    kind = request.url.path.rsplit("/", 1)[-1]
+    path = "approvals" if kind == "approvals" else f"records/{kind}"
+    return await experience.gateway.request(
+        "GET", experience.gateway.route(actor, path), actor.token, params={"limit": 100},
+    )
+
+
+@router.post("/{workspace}/approvals/{approval_id}")
+async def queue_decision(workspace: str, approval_id: Id, body: QueueDecision, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    return await experience.gateway.approval(actor, approval_id, str(uuid4()), body.decision)
+
+
+@router.post("/{workspace}/feedback")
+async def feedback(workspace: str, body: Feedback, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    return await experience.feedback(actor, **body.model_dump())
+
+
+@router.get("/{workspace}/reports/{question_id}")
+async def download(workspace: str, question_id: Id, thread_id: Id, request: Request, user: User):
+    return await report(workspace, question_id, thread_id, request, f"Bearer {user.token}")
+
+
+@router.get("/{workspace}/activity")
+async def activity(workspace: str, request: Request, user: User, after: Annotated[int, Query(ge=0)] = 0):
+    experience, actor = await scoped(workspace, request, user)
+    return await experience.activity(actor, after)
+
+
+@router.get("/{workspace}/curator/{collection}")
+async def curator(workspace: str, collection: Literal["proposals", "evaluations"], request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    return await experience.gateway.curate(actor, "GET", collection)
+
+
+@router.post("/{workspace}/curator/runs")
+@router.post("/{workspace}/curator/schedule")
+async def run(workspace: str, body: Run | Schedule, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    endpoint = request.url.path.rsplit("/", 1)[-1]
+    if (endpoint == "schedule") != isinstance(body, Schedule):
+        raise ServiceError(422, "invalid_operation", "Select a supported workflow.")
+    return await experience.gateway.curate(actor, "POST", endpoint, body.model_dump())
+
+
+@router.get("/{workspace}/curator/operations/{operation_id}")
+async def operation(workspace: str, operation_id: Id, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    return await experience.gateway.curate(actor, "GET", f"operations/{operation_id}")
+
+
+@router.post("/{workspace}/curator/proposals/{proposal_id}")
+async def review(workspace: str, proposal_id: Id, body: ProposalDecision, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    return await experience.gateway.curate(actor, "POST", f"proposals/{proposal_id}/decisions", body.model_dump())
+
+
+@router.get("/{workspace}/packs/{name}")
+async def pack(workspace: str, name: Literal["retail", "bfsi"], request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    return await experience.gateway.curate(actor, "GET", f"packs/{name}")
+
+
+@router.post("/{workspace}/packs/{name}")
+async def import_pack(workspace: str, name: Literal["retail", "bfsi"], body: Run, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    return await experience.gateway.curate(actor, "POST", f"packs/{name}/proposals", body.model_dump())
+
+
+@router.post("/servicenow/decision")
+async def service_now(body: ServiceNowDecision, request: Request, user: User):
+    handler = getattr(request.app.state, "servicenow_decision", None)
+    if not handler:
+        raise ServiceError(503, "integration_unavailable", "ServiceNow is not configured for this deployment.")
+    return await handler(body, f"Bearer {user.token}")
+
+
+def install_web(app):
+    @app.middleware("http")
+    async def prevent_private_caching(request, call_next):
+        response = await call_next(request)
+        if request.url.path.startswith("/workspace/api/"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.get("/")
+    async def home():
+        return FileResponse(WEB / "index.html", headers={
+            "Cache-Control": "no-cache",
+            "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+                                       "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+            "Referrer-Policy": "same-origin",
+            "X-Content-Type-Options": "nosniff",
+        })
+
+    @app.get("/workspace/sign-in")
+    async def sign_in():
+        if fixture_mode():
+            return RedirectResponse("/")
+        response = RedirectResponse("/chat/auth/oauth/azure-ad")
+        response.set_cookie("synapseiq_web_login", "1", max_age=180, httponly=True, samesite="lax")
+        return response
+
+    @app.get("/chat/login/callback")
+    async def sign_in_return(request: Request):
+        from_web = request.cookies.get("synapseiq_web_login") == "1"
+        response = RedirectResponse("/" if from_web else "/chat/")
+        if from_web:
+            response.delete_cookie("synapseiq_web_login")
+        return response
+
+    app.include_router(router)
+    app.mount("/workspace/assets", StaticFiles(directory=WEB), name="workspace-assets")

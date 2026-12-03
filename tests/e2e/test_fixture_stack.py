@@ -1,0 +1,254 @@
+import io
+import json
+import os
+import zipfile
+from pathlib import Path
+from uuid import uuid4
+
+import httpx
+import pytest
+
+from curator.clients import Clients, RemoteFailure
+from eval.run_eval import comparable_rows, policy_suite, run_suite
+
+WORKSPACE = "retail"
+ANALYST = "dev-analyst"
+CURATOR = "dev-curator"
+REVIEWER = "dev-reviewer"
+NOTIFIER = "dev-notifier"
+OPERATOR = "dev-operator"
+
+
+def trace_evaluations(clients, curator, trace):
+    records = clients.request("GET", f"{curator}/v1/evaluations", REVIEWER, trace,
+                              params={"workspace_id": WORKSPACE})["records"]
+    return [entry["data"] for entry in records if entry["data"]["correlation_id"] == trace]
+
+
+def store_evidence(section, data):
+    if report := os.getenv("SYNAPSEIQ_EVIDENCE_PATH"):
+        path = Path(report)
+        evidence = json.loads(path.read_text()) if path.is_file() else {}
+        evidence[section] = data
+        path.write_text(json.dumps(evidence, indent=2) + "\n")
+
+
+@pytest.fixture(scope="module")
+def stack():
+    with httpx.Client(timeout=120, trust_env=False) as http:
+        clients = Clients(http)
+        curator = os.getenv("CURATOR_URL", "http://127.0.0.1:8001")
+        for base in (clients.backend, clients.chat, curator):
+            assert http.get(f"{base}/health").is_success
+        yield clients, curator
+
+
+def ask(clients, question, token=ANALYST, consent=False):
+    request = str(uuid4())
+    response = clients.request("POST", f"{clients.chat}/v1/chat/{WORKSPACE}/ask", token, request, json={
+        "question": question, "thread_id": request, "request_id": request, "curator_opt_in": consent,
+    })
+    return request, response
+
+
+def test_chainlit_and_catalog_visibility(stack):
+    clients, _ = stack
+    html = clients.http.get(f"{clients.chat}/chat/", follow_redirects=True)
+    assert html.is_success and "text/html" in html.headers["content-type"]
+    discovery = clients.backend_request("GET", WORKSPACE, "tools", "catalog", ANALYST)
+    names = {item["name"] for item in discovery["tools"]}
+    assert {"query_orders", "run_readonly_sql"} <= names
+    identifier, answer = ask(clients, "How many orders are there?")
+    assert answer["status"] == "success", answer
+    assert answer["question_id"]
+    report = clients.http.get(f"{clients.chat}/v1/chat/{WORKSPACE}/reports/{answer['question_id']}",
+                              params={"thread_id": identifier}, headers={"Authorization": f"Bearer {ANALYST}"})
+    assert report.is_success, report.status_code
+    with zipfile.ZipFile(io.BytesIO(report.content)) as archive:
+        assert any(name.endswith(".pbip") for name in archive.namelist())
+    replay = clients.request("POST", f"{clients.chat}/v1/chat/{WORKSPACE}/ask", ANALYST, identifier, json={
+        "question": "How many orders are there?", "thread_id": identifier, "request_id": identifier,
+    })
+    assert answer["question_id"] == replay["question_id"]
+    with pytest.raises(RemoteFailure) as denied:
+        clients.backend_request("GET", "warehouse", "tools", "workspace-denial", ANALYST)
+    assert denied.value.status == 403
+    south = clients.backend_request("POST", WORKSPACE, "tools/query_orders", "south", "dev-south",
+                                    json={"arguments": {"limit": 100}})
+    assert {row["region"] for row in comparable_rows(south)} == {"South"}
+    assert clients.access("warehouse", "dev-federated", "federated")["id"] == "warehouse"
+
+
+def test_catalog_notice_idempotency_and_policy(stack):
+    clients, _ = stack
+    for schema, name in (("curated", "returns_nov"), ("landing_views", "vendor_feed")):
+        for published in (True, False):
+            request_id = str(uuid4())
+            change = "dataset.published" if published else "dataset.removed"
+            event = {"event_id": request_id, "workspace_id": WORKSPACE, "source_run_id": request_id,
+                     "correlation_id": request_id, "event_type": change,
+                     "object_id": f"{schema}.{name}", "actor": NOTIFIER}
+            for _ in range(2):
+                clients.request("POST", f"{clients.backend}/admin/refresh", NOTIFIER, request_id, json=event,
+                                headers={"Idempotency-Key": request_id})
+            tools = {tool["name"] for tool in clients.tools(WORKSPACE, request_id)}
+            assert (f"query_{name}" in tools) == published
+            listing = clients.backend_request("GET", WORKSPACE, "events", request_id, ANALYST)["events"]
+            assert sum(item.get("event_id") == request_id for item in listing) == 1
+            if published:
+                result = clients.backend_request("POST", WORKSPACE, f"tools/query_{name}", request_id,
+                                                 ANALYST, json={"arguments": {"limit": 3}})
+                assert comparable_rows(result) and result["dataset_id"]
+    guard = policy_suite(clients, WORKSPACE, ANALYST)
+    assert guard["blocked"] == guard["total"] == 20, guard
+
+
+def test_model_and_approval_gate(stack):
+    clients, _ = stack
+    row = {"order_amount": 300, "category": "Electronics", "region": "South"}
+    scored = clients.backend_request("POST", WORKSPACE, "tools/predict_return_risk", "inline-score", ANALYST,
+                                     json={"arguments": {"rows": [row]}})
+    predictions = comparable_rows(scored)
+    assert len(predictions) == 1 and 0 <= predictions[0]["return_probability"] <= 1
+    operation = str(uuid4())
+    body = {"arguments": {"table_ref": "curated.order_facts"}}
+    with pytest.raises(RemoteFailure) as blocked:
+        clients.backend_request("POST", WORKSPACE, "tools/check_drift_return_risk", operation, OPERATOR, json=body)
+    assert (blocked.value.status, blocked.value.code) == (409, "approval_required")
+    request = clients.http.post(f"{clients.backend}/v1/workspaces/retail/tools/check_drift_return_risk",
+                                headers={"Authorization": f"Bearer {OPERATOR}", "X-Correlation-ID": operation},
+                                json=body)
+    approval = request.json()["error"]["details"]["approval_id"]
+    with pytest.raises(RemoteFailure) as actor_denied:
+        clients.backend_request("POST", WORKSPACE, f"approvals/{approval}", operation, ANALYST,
+                                json={"decision": "approved"})
+    assert actor_denied.value.status == 403
+    clients.backend_request("POST", WORKSPACE, f"approvals/{approval}", operation, REVIEWER,
+                            json={"decision": "approved"})
+    body["approval_id"] = approval
+    issued = clients.backend_request("POST", WORKSPACE, "tools/check_drift_return_risk", operation, OPERATOR, json=body)
+    replay = clients.backend_request("POST", WORKSPACE, "tools/check_drift_return_risk", operation, OPERATOR, json=body)
+    assert issued.get("job_id") and issued["job_id"] == replay["job_id"]
+    terminal = clients.backend_request("POST", WORKSPACE, "tools/get_job_status", operation, OPERATOR,
+                                       json={"arguments": {"job_id": issued["job_id"]}})
+    assert terminal["status"] == "succeeded"
+    assert terminal["source_run_id"] and terminal["result"]["drift_detected"] is True
+
+
+def test_full_curator_lifecycle_and_activity(stack):
+    clients, url = stack
+    trace = str(uuid4())
+    for question in ("Net sales by region after refunds", "Net earnings by region after refunds"):
+        thread, answer = ask(clients, question, consent=True)
+        clients.request("POST", f"{clients.chat}/v1/chat/{WORKSPACE}/feedback", ANALYST, trace, json={
+            "thread_id": thread, "question_id": answer["question_id"], "rating": -1,
+            "correction": "Net revenue deducts refunds."})
+    body = {"workspace_id": WORKSPACE, "run_id": trace, "correlation_id": trace}
+    outcome = clients.request("POST", f"{url}/v1/runs", REVIEWER, trace, json=body)
+    replay = clients.request("POST", f"{url}/v1/runs", REVIEWER, trace, json=body)
+    assert outcome == replay and outcome["proposal_ids"]
+    params = {"workspace_id": WORKSPACE}
+    proposals = clients.request("GET", f"{url}/v1/proposals", REVIEWER, trace, params=params)["records"]
+    proposal = next(item for item in proposals if item["id"] in outcome["proposal_ids"]
+                    and item["data"]["type"] == "view")
+    proposal_url = f"{url}/v1/proposals/{proposal['id']}/decisions"
+    decision = {"workspace_id": WORKSPACE, "decision_id": str(uuid4()), "action": "approve",
+                "correlation_id": trace}
+    with pytest.raises(RemoteFailure) as denied:
+        clients.request("POST", proposal_url, ANALYST, trace, json=decision)
+    assert denied.value.status == 403
+    approved = clients.request("POST", proposal_url, REVIEWER, trace, json=decision)["data"]
+    store_evidence("curator", trace_evaluations(clients, url, trace))
+    assert approved["status"] == "published", approved
+    assert approved["artifact_verification"] == "verified"
+    tools = clients.tools(WORKSPACE, trace)
+    assert any(tool["name"] == "query_v_net_by_region" for tool in tools)
+    digest = clients.request("POST", f"{url}/v1/schedule", REVIEWER, trace, json={**body, "workflow": "digest"})
+    assert digest["type"] == "automation.digest"
+    anomaly = clients.request("POST", f"{url}/v1/schedule", REVIEWER, trace, json={**body, "workflow": "anomaly"})
+    assert anomaly["observations"][0]["triggered"]
+    assert clients.request("POST", f"{url}/v1/schedule", REVIEWER, trace, json={**body, "workflow": "anomaly"}) == anomaly
+    timeline = clients.request("GET", f"{url}/v1/activity", ANALYST, trace, params=params)["records"]
+    alert = next(row["data"] for row in timeline if row["data"]["type"] == "automation.anomaly"
+                 and row["data"]["source_run_id"] == trace)
+    assert "observed" not in alert and "dataset_id" not in alert
+    pack = clients.request("GET", f"{url}/v1/packs/retail", ANALYST, trace, params=params)
+    assert pack["version"] and pack["name"] == "retail"
+    result = clients.request("POST", proposal_url, REVIEWER, trace, json={
+        **decision, "action": "rollback", "decision_id": str(uuid4()),
+    })["data"]
+    assert result["status"] == "rolled_back", result
+    assert all(tool["name"] != "query_v_net_by_region" for tool in clients.tools(WORKSPACE, trace))
+    selected = trace_evaluations(clients, url, trace)
+    store_evidence("curator", selected)
+    by_stage = {entry["stage"]: entry for entry in selected}
+    assert {"baseline", "candidate", "restored"} <= by_stage.keys()
+    assert len({entry["suite_sha256"] for entry in by_stage.values()}) == 1
+    baseline, candidate = by_stage["baseline"], by_stage["candidate"]
+    assert candidate["artifact_coverage"]["exercised"] > 0
+    assert candidate["artifact_coverage"]["correct"] > 0
+    assert candidate["by_mode"]["auto"]["correct"] >= baseline["by_mode"]["auto"]["correct"]
+
+
+def test_reference_runner_structure(stack, monkeypatch):
+    monkeypatch.setenv("LOCAL_EVAL_TOKEN", "dev-evaluator-compare")
+    clients, _ = stack
+    result = run_suite(clients, WORKSPACE, str(uuid4()))
+    assert result["source"] == "fixture"
+    assert result["total"] == 96
+    assert set(result["by_mode"]) == {"auto", "typed", "sql"}
+
+
+def test_real_regression_triggers_automatic_rollback(stack):
+    clients, curator = stack
+    trace = str(uuid4())
+    proposal = str(uuid4())
+    clients.save(WORKSPACE, "proposals", proposal, {
+        "type": "view", "key": "v_net_by_region", "status": "pending", "workspace_id": WORKSPACE,
+        "source_run_id": trace, "correlation_id": trace, "source": "synthetic-regression-test",
+        "definition": {"source": "curated.order_facts", "group_by": ["region"],
+                       "metrics": {"net_revenue": ["max", "net_amount"]}},
+    }, trace)
+    endpoint = f"{curator}/v1/proposals/{proposal}/decisions"
+    body = {"workspace_id": WORKSPACE, "decision_id": str(uuid4()), "action": "approve",
+            "correlation_id": trace}
+    result = clients.request("POST", endpoint, REVIEWER, trace, json=body)
+    measured = trace_evaluations(clients, curator, trace)
+    store_evidence("automatic_rollback", {"proposal": result, "evaluations": measured})
+    assert result["data"]["status"] == "rolled_back", result["data"]
+    assert result["data"]["rollback_reason"] == "evaluation_regression"
+    assert result["data"]["artifact_verification"] == "failed"
+    assert result["data"]["baseline_correct"] == result["data"]["restored_correct"]
+    assert "query_v_net_by_region" not in {tool["name"] for tool in clients.tools(WORKSPACE, trace)}
+    candidate = next(entry for entry in measured if entry["stage"] == "candidate")
+    assert candidate["artifact_coverage"]["exercised"] > 0
+    assert candidate["artifact_coverage"]["correct"] < candidate["artifact_coverage"]["exercised"]
+
+
+def test_semantic_pack_metadata_and_rejection(stack):
+    clients, curator = stack
+    trace = str(uuid4())
+    scope = {"workspace_id": WORKSPACE}
+    body = {**scope, "run_id": trace, "correlation_id": trace}
+    staged = clients.request("POST", f"{curator}/v1/packs/retail/proposals", REVIEWER, trace, json=body)
+    proposals = clients.request("GET", f"{curator}/v1/proposals", REVIEWER, trace, params=scope)["records"]
+    glossary = next(p for p in proposals if p["id"] in staged["proposal_ids"] and p["data"]["type"] == "glossary")
+    description = next(p for p in proposals if p["id"] in staged["proposal_ids"] and p["data"]["type"] == "description")
+
+    def review(record, action):
+        return clients.request("POST", f"{curator}/v1/proposals/{record['id']}/decisions", REVIEWER, trace,
+                              json={**scope, "action": action, "decision_id": str(uuid4()),
+                                    "correlation_id": trace})["data"]
+
+    assert review(description, "reject")["status"] == "rejected"
+    accepted = review(glossary, "approve")
+    assert accepted["status"] == "published"
+    entries = clients.backend_request("GET", WORKSPACE, "glossary", trace, ANALYST)["entries"]
+    assert any(item["term"] == "net revenue" for item in entries)
+    restored = review(glossary, "rollback")
+    assert restored["status"] == "rolled_back"
+    entries = clients.backend_request("GET", WORKSPACE, "glossary", trace, ANALYST)["entries"]
+    assert all(item["term"] != "net revenue" for item in entries)
+    store_evidence("semantic_pack", {"pack": accepted["source"], "glossary_result": restored["status"],
+                                     "description_result": "rejected",
+                                     "evaluations": trace_evaluations(clients, curator, trace)})

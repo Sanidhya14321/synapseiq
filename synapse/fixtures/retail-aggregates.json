@@ -1,0 +1,298 @@
+{
+  "counts": {
+    "customers": 80,
+    "orders": 1200,
+    "regions": 4,
+    "returns": 147
+  },
+  "order_month_category_region": {
+    "2026-09/Clothing/East": {
+      "order_amount": 17216.0,
+      "orders": 32,
+      "refund_amount": 1438.0,
+      "returns": 3
+    },
+    "2026-09/Clothing/North": {
+      "order_amount": 8042.0,
+      "orders": 18,
+      "refund_amount": 32.0,
+      "returns": 1
+    },
+    "2026-09/Clothing/South": {
+      "order_amount": 17183.0,
+      "orders": 34,
+      "refund_amount": 746.0,
+      "returns": 1
+    },
+    "2026-09/Clothing/West": {
+      "order_amount": 16215.0,
+      "orders": 32,
+      "refund_amount": 2714.0,
+      "returns": 4
+    },
+    "2026-09/Electronics/East": {
+      "order_amount": 12038.0,
+      "orders": 22,
+      "refund_amount": 987.0,
+      "returns": 2
+    },
+    "2026-09/Electronics/North": {
+      "order_amount": 13210.0,
+      "orders": 23,
+      "refund_amount": 3892.0,
+      "returns": 6
+    },
+    "2026-09/Electronics/South": {
+      "order_amount": 9101.0,
+      "orders": 18,
+      "refund_amount": 2874.0,
+      "returns": 3
+    },
+    "2026-09/Electronics/West": {
+      "order_amount": 10666.0,
+      "orders": 22,
+      "refund_amount": 2388.0,
+      "returns": 3
+    },
+    "2026-09/Home/East": {
+      "order_amount": 20080.0,
+      "orders": 37,
+      "refund_amount": 2299.0,
+      "returns": 3
+    },
+    "2026-09/Home/North": {
+      "order_amount": 13812.0,
+      "orders": 28,
+      "refund_amount": 1272.0,
+      "returns": 2
+    },
+    "2026-09/Home/South": {
+      "order_amount": 16244.0,
+      "orders": 27,
+      "refund_amount": 1342.0,
+      "returns": 2
+    },
+    "2026-09/Home/West": {
+      "order_amount": 10595.0,
+      "orders": 22,
+      "refund_amount": 0,
+      "returns": 0
+    },
+    "2026-09/Sports/East": {
+      "order_amount": 7495.0,
+      "orders": 17,
+      "refund_amount": 0,
+      "returns": 0
+    },
+    "2026-09/Sports/North": {
+      "order_amount": 8279.0,
+      "orders": 21,
+      "refund_amount": 1283.0,
+      "returns": 2
+    },
+    "2026-09/Sports/South": {
+      "order_amount": 9860.0,
+      "orders": 24,
+      "refund_amount": 1302.0,
+      "returns": 3
+    },
+    "2026-09/Sports/West": {
+      "order_amount": 10689.0,
+      "orders": 23,
+      "refund_amount": 1433.0,
+      "returns": 2
+    },
+    "2026-10/Clothing/East": {
+      "order_amount": 14290.0,
+      "orders": 25,
+      "refund_amount": 2573.0,
+      "returns": 3
+    },
+    "2026-10/Clothing/North": {
+      "order_amount": 10760.0,
+      "orders": 18,
+      "refund_amount": 854.0,
+      "returns": 1
+    },
+    "2026-10/Clothing/South": {
+      "order_amount": 16835.0,
+      "orders": 32,
+      "refund_amount": 1119.0,
+      "returns": 3
+    },
+    "2026-10/Clothing/West": {
+      "order_amount": 16966.0,
+      "orders": 28,
+      "refund_amount": 1694.0,
+      "returns": 2
+    },
+    "2026-10/Electronics/East": {
+      "order_amount": 7263.0,
+      "orders": 23,
+      "refund_amount": 1635.0,
+      "returns": 5
+    },
+    "2026-10/Electronics/North": {
+      "order_amount": 12002.0,
+      "orders": 27,
+      "refund_amount": 3089.0,
+      "returns": 6
+    },
+    "2026-10/Electronics/South": {
+      "order_amount": 12604.0,
+      "orders": 25,
+      "refund_amount": 2232.0,
+      "returns": 3
+    },
+    "2026-10/Electronics/West": {
+      "order_amount": 10560.0,
+      "orders": 27,
+      "refund_amount": 3461.0,
+      "returns": 8
+    },
+    "2026-10/Home/East": {
+      "order_amount": 9002.0,
+      "orders": 19,
+      "refund_amount": 344.0,
+      "returns": 2
+    },
+    "2026-10/Home/North": {
+      "order_amount": 15114.0,
+      "orders": 28,
+      "refund_amount": 0,
+      "returns": 0
+    },
+    "2026-10/Home/South": {
+      "order_amount": 9830.0,
+      "orders": 20,
+      "refund_amount": 436.0,
+      "returns": 2
+    },
+    "2026-10/Home/West": {
+      "order_amount": 13051.0,
+      "orders": 27,
+      "refund_amount": 707.0,
+      "returns": 1
+    },
+    "2026-10/Sports/East": {
+      "order_amount": 10741.0,
+      "orders": 19,
+      "refund_amount": 0,
+      "returns": 0
+    },
+    "2026-10/Sports/North": {
+      "order_amount": 14281.0,
+      "orders": 27,
+      "refund_amount": 0,
+      "returns": 0
+    },
+    "2026-10/Sports/South": {
+      "order_amount": 14205.0,
+      "orders": 25,
+      "refund_amount": 1948.0,
+      "returns": 3
+    },
+    "2026-10/Sports/West": {
+      "order_amount": 17971.0,
+      "orders": 30,
+      "refund_amount": 1499.0,
+      "returns": 2
+    },
+    "2026-11/Clothing/East": {
+      "order_amount": 26262.0,
+      "orders": 23,
+      "refund_amount": 5568.0,
+      "returns": 4
+    },
+    "2026-11/Clothing/North": {
+      "order_amount": 27590.0,
+      "orders": 19,
+      "refund_amount": 1804.0,
+      "returns": 1
+    },
+    "2026-11/Clothing/South": {
+      "order_amount": 25799.0,
+      "orders": 22,
+      "refund_amount": 1325.0,
+      "returns": 1
+    },
+    "2026-11/Clothing/West": {
+      "order_amount": 28876.0,
+      "orders": 24,
+      "refund_amount": 4940.0,
+      "returns": 4
+    },
+    "2026-11/Electronics/East": {
+      "order_amount": 31598.0,
+      "orders": 28,
+      "refund_amount": 10282.0,
+      "returns": 11
+    },
+    "2026-11/Electronics/North": {
+      "order_amount": 31550.0,
+      "orders": 24,
+      "refund_amount": 12579.0,
+      "returns": 10
+    },
+    "2026-11/Electronics/South": {
+      "order_amount": 34513.0,
+      "orders": 29,
+      "refund_amount": 13700.0,
+      "returns": 10
+    },
+    "2026-11/Electronics/West": {
+      "order_amount": 30066.0,
+      "orders": 27,
+      "refund_amount": 10984.0,
+      "returns": 9
+    },
+    "2026-11/Home/East": {
+      "order_amount": 36835.0,
+      "orders": 29,
+      "refund_amount": 3012.0,
+      "returns": 4
+    },
+    "2026-11/Home/North": {
+      "order_amount": 32575.0,
+      "orders": 24,
+      "refund_amount": 5419.0,
+      "returns": 3
+    },
+    "2026-11/Home/South": {
+      "order_amount": 26281.0,
+      "orders": 19,
+      "refund_amount": 679.0,
+      "returns": 1
+    },
+    "2026-11/Home/West": {
+      "order_amount": 34477.0,
+      "orders": 28,
+      "refund_amount": 2109.0,
+      "returns": 1
+    },
+    "2026-11/Sports/East": {
+      "order_amount": 37790.0,
+      "orders": 28,
+      "refund_amount": 4673.0,
+      "returns": 3
+    },
+    "2026-11/Sports/North": {
+      "order_amount": 34564.0,
+      "orders": 28,
+      "refund_amount": 3752.0,
+      "returns": 3
+    },
+    "2026-11/Sports/South": {
+      "order_amount": 40075.0,
+      "orders": 32,
+      "refund_amount": 4727.0,
+      "returns": 3
+    },
+    "2026-11/Sports/West": {
+      "order_amount": 20699.0,
+      "orders": 16,
+      "refund_amount": 1460.0,
+      "returns": 1
+    }
+  }
+}

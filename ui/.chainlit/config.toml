@@ -1,0 +1,25 @@
+[project]
+enable_telemetry = false
+user_env = []
+session_timeout = 3600
+user_session_timeout = 86400
+allow_origins = []
+
+[features]
+unsafe_allow_html = false
+latex = false
+user_message_autoscroll = true
+[features.spontaneous_file_upload]
+enabled = false
+[features.mcp]
+enabled = false
+
+[UI]
+name = "SynapseIQ"
+description = "Governed analytics across Azure Synapse"
+default_theme = "dark"
+cot = "hidden"
+custom_css = "/public/synapse.css"
+
+[meta]
+generated_by = "2.12.0"

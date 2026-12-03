@@ -1,0 +1,35 @@
+name: Verify SynapseIQ
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: make setup
+      - name: Static Azure template build
+        run: |
+          az bicep build --file infra/main.bicep --stdout >/dev/null
+          az bicep build --file infra/event-grid.bicep --stdout >/dev/null
+      - name: Real local services, synthetic provider adapters
+        run: make fixture-acceptance STATE=.synapseiq/ci-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fixture-evidence
+          include-hidden-files: true
+          path: |
+            .synapseiq/ci-evidence/*evidence.json
+            .synapseiq/ci-evidence/evaluation.json
+            .synapseiq/ci-evidence/*.log
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: CHAINLIT_AUTH_SECRET=ci-build-only docker compose build

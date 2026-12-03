@@ -1,0 +1,71 @@
+{
+  "workspaceId": {
+    "value": "/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/demo/providers/microsoft.synapse/workspaces/demo"
+  },
+  "workspaceName": {
+    "value": "demo"
+  },
+  "lakeAccount": {
+    "value": "synapseiqdemo"
+  },
+  "sqlHost": {
+    "value": "demo-ondemand.sql.azuresynapse.net"
+  },
+  "sqlDatabase": {
+    "value": "synapseiq"
+  },
+  "sparkPool": {
+    "value": "retailspark"
+  },
+  "selfHostedIr": {
+    "value": "private-ir"
+  },
+  "notifierUrl": {
+    "value": "https://synapseiq-demo.azurewebsites.net"
+  },
+  "executionAudience": {
+    "value": "api://00000000-0000-0000-0000-000000000001"
+  },
+  "workspacePrincipalId": {
+    "value": "00000000-0000-0000-0000-000000000002"
+  },
+  "privateMode": {
+    "value": true
+  },
+  "catalogUrl": {
+    "value": "https://synthetic-catalog.azurecontainerapps.io"
+  },
+  "curatorUrl": {
+    "value": "https://synthetic-curator.azurecontainerapps.io"
+  },
+  "chatUrl": {
+    "value": "https://synthetic-agent.azurecontainerapps.io"
+  },
+  "openAiEndpoint": {
+    "value": "https://synthetic.openai.azure.com"
+  },
+  "keyVaultUri": {
+    "value": "https://synthetic.vault.azure.net"
+  },
+  "postgresHost": {
+    "value": "synthetic.postgres.database.azure.com"
+  },
+  "postgresDatabase": {
+    "value": "synapseiq"
+  },
+  "hostStorage": {
+    "value": "synthetichost"
+  },
+  "notifierPrincipalId": {
+    "value": "00000000-0000-0000-0000-000000000003"
+  },
+  "functionApp": {
+    "value": "synapseiq-demo"
+  },
+  "azureLocation": {
+    "value": "centralindia"
+  },
+  "lakeResourceId": {
+    "value": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/demo/providers/Microsoft.Storage/storageAccounts/synapseiqdemo"
+  }
+}

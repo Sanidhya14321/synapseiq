@@ -1,0 +1,9 @@
+{
+  "questions": [
+    {"id":"signal-1","actor":"analyst","data":{"question":"How much net sales by region after refunds?","status":"error","curator_opt_in":true}},
+    {"id":"signal-2","actor":"analyst","data":{"question":"Net sales after refunds by region","status":"empty","curator_opt_in":true}}
+  ],
+  "feedback": [
+    {"id":"correction-1","data":{"question_id":"signal-1","rating":-1,"correction":"Use revenue after refunds."}}
+  ]
+}

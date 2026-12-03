@@ -1,0 +1,4 @@
+.venv/
+.outputs.json
+*.local.bicepparam
+.azure-workspaces.json

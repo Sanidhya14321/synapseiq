@@ -1,0 +1,10 @@
+{
+  "type": "glossary",
+  "key": "merchant settlement",
+  "definition": {
+    "term": "merchant settlement",
+    "definition": "The total payable to merchants after returns. Calculate as the sum of per-order net amounts.",
+    "object_name": "curated.order_facts",
+    "sql_expression": "SUM(net_amount)"
+  }
+}

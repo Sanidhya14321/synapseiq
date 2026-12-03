@@ -1,0 +1,7 @@
+{
+  "thread_id": "retail-demo",
+  "request_id": "question-001",
+  "question": "How many orders in November?",
+  "mode": "typed",
+  "curator_opt_in": true
+}

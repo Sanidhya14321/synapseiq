@@ -1,0 +1,33 @@
+IF DATABASE_PRINCIPAL_ID('retail_reader') IS NULL CREATE ROLE retail_reader;
+IF DATABASE_PRINCIPAL_ID('retail_south') IS NULL CREATE ROLE retail_south;
+IF DATABASE_PRINCIPAL_ID('retail_north') IS NULL CREATE ROLE retail_north;
+IF DATABASE_PRINCIPAL_ID('retail_east') IS NULL CREATE ROLE retail_east;
+IF DATABASE_PRINCIPAL_ID('retail_west') IS NULL CREATE ROLE retail_west;
+IF DATABASE_PRINCIPAL_ID('$(South)') IS NULL CREATE USER [$(South)] FROM EXTERNAL PROVIDER;
+IF DATABASE_PRINCIPAL_ID('$(North)') IS NULL CREATE USER [$(North)] FROM EXTERNAL PROVIDER;
+IF DATABASE_PRINCIPAL_ID('$(Catalog)') IS NULL CREATE USER [$(Catalog)] FROM EXTERNAL PROVIDER;
+IF DATABASE_PRINCIPAL_ID('$(Publisher)') IS NULL CREATE USER [$(Publisher)] FROM EXTERNAL PROVIDER;
+IF COALESCE(IS_ROLEMEMBER('retail_reader', '$(South)'),0) <> 1 ALTER ROLE retail_reader ADD MEMBER [$(South)];
+IF COALESCE(IS_ROLEMEMBER('retail_reader', '$(North)'),0) <> 1 ALTER ROLE retail_reader ADD MEMBER [$(North)];
+IF COALESCE(IS_ROLEMEMBER('retail_south', '$(South)'),0) <> 1 ALTER ROLE retail_south ADD MEMBER [$(South)];
+IF COALESCE(IS_ROLEMEMBER('retail_north', '$(North)'),0) <> 1 ALTER ROLE retail_north ADD MEMBER [$(North)];
+DENY ADMINISTER DATABASE BULK OPERATIONS TO retail_reader;
+GRANT SELECT ON SCHEMA::curated TO retail_reader;
+GRANT SELECT ON SCHEMA::copilot_views TO retail_reader;
+GRANT SELECT ON SCHEMA::copilot_outputs TO retail_reader;
+GRANT VIEW DEFINITION ON SCHEMA::curated TO [$(Catalog)];
+GRANT VIEW DEFINITION ON SCHEMA::copilot_views TO [$(Catalog)];
+GRANT VIEW DEFINITION ON SCHEMA::copilot_outputs TO [$(Catalog)];
+GRANT CREATE VIEW TO [$(Publisher)];
+GRANT ALTER ON SCHEMA::curated TO [$(Publisher)];
+GRANT ALTER ON SCHEMA::copilot_views TO [$(Publisher)];
+GRANT ALTER ON SCHEMA::copilot_outputs TO [$(Publisher)];
+GRANT SELECT ON SCHEMA::curated TO [$(Publisher)];
+GRANT SELECT ON SCHEMA::copilot_views TO [$(Publisher)];
+GRANT SELECT ON OBJECT::access_policy.scope TO [$(Publisher)];
+GRANT ADMINISTER DATABASE BULK OPERATIONS TO [$(Publisher)];
+GRANT REFERENCES ON DATABASE SCOPED CREDENTIAL::WorkspaceIdentity TO [$(Publisher)];
+GRANT REFERENCES ON DATABASE SCOPED CREDENTIAL::WorkspaceIdentity TO retail_reader;
+GRANT SELECT ON OBJECT::raw_retail.orders TO [$(Publisher)];
+GO
+-- Optionally add the delegated full evaluator to all four region roles after SQL bootstrap.

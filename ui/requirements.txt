@@ -1,0 +1,5 @@
+-r ../agent/requirements.txt
+-r ../integrations/requirements.txt
+chainlit==2.12.0
+plotly==6.9.0
+uvicorn==0.54.0

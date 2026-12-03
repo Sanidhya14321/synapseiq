@@ -1,0 +1,770 @@
+{
+  "source": "fixture",
+  "cases": [
+    {
+      "case_id": "alternate-max",
+      "mode": "auto",
+      "matched": true,
+      "status": "success",
+      "tool": "query_orders",
+      "expected_rows": [
+        [
+          160.0
+        ]
+      ],
+      "observed_rows": [
+        {
+          "max_order_amount": 160.0
+        }
+      ],
+      "correlation_id": "77f5a21c-e167-4033-90ad-e3fd7871d534"
+    },
+    {
+      "case_id": "alternate-max",
+      "mode": "typed",
+      "matched": true,
+      "status": "success",
+      "tool": "query_orders",
+      "expected_rows": [
+        [
+          160.0
+        ]
+      ],
+      "observed_rows": [
+        {
+          "max_order_amount": 160.0
+        }
+      ],
+      "correlation_id": "c97106a2-7cf6-4a77-87b3-8d8a82c70f65"
+    },
+    {
+      "case_id": "alternate-max",
+      "mode": "sql",
+      "matched": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "expected_rows": [
+        [
+          160.0
+        ]
+      ],
+      "observed_rows": [
+        {
+          "max_order_amount": 160.0
+        }
+      ],
+      "correlation_id": "e59914f7-baba-42cb-a246-66c0dbc6c64d"
+    },
+    {
+      "case_id": "alternate-refunds",
+      "mode": "auto",
+      "matched": true,
+      "status": "success",
+      "tool": "query_return_facts",
+      "expected_rows": [
+        [
+          "Business",
+          120.0
+        ],
+        [
+          "Consumer",
+          390.0
+        ]
+      ],
+      "observed_rows": [
+        {
+          "segment": "Business",
+          "total_refund_amount": 120.0
+        },
+        {
+          "segment": "Consumer",
+          "total_refund_amount": 390.0
+        }
+      ],
+      "correlation_id": "a280f1e7-8555-4d45-bf1c-04ac220b1a12"
+    },
+    {
+      "case_id": "alternate-refunds",
+      "mode": "typed",
+      "matched": true,
+      "status": "success",
+      "tool": "query_return_facts",
+      "expected_rows": [
+        [
+          "Business",
+          120.0
+        ],
+        [
+          "Consumer",
+          390.0
+        ]
+      ],
+      "observed_rows": [
+        {
+          "segment": "Business",
+          "total_refund_amount": 120.0
+        },
+        {
+          "segment": "Consumer",
+          "total_refund_amount": 390.0
+        }
+      ],
+      "correlation_id": "0ba1f09a-e772-4acd-b581-8e4532e66199"
+    },
+    {
+      "case_id": "alternate-refunds",
+      "mode": "sql",
+      "matched": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "expected_rows": [
+        [
+          "Business",
+          120.0
+        ],
+        [
+          "Consumer",
+          390.0
+        ]
+      ],
+      "observed_rows": [
+        {
+          "segment": "Business",
+          "total_refund_amount": 120.0
+        },
+        {
+          "segment": "Consumer",
+          "total_refund_amount": 390.0
+        }
+      ],
+      "correlation_id": "f4f6ea28-5c15-4908-a634-9974779fa354"
+    },
+    {
+      "case_id": "alternate-events",
+      "mode": "auto",
+      "matched": true,
+      "status": "success",
+      "tool": "query_returns",
+      "expected_rows": [
+        [
+          "North",
+          1
+        ],
+        [
+          "South",
+          4
+        ]
+      ],
+      "observed_rows": [
+        {
+          "region": "North",
+          "return_count": 1
+        },
+        {
+          "region": "South",
+          "return_count": 4
+        }
+      ],
+      "correlation_id": "834ab026-d952-42a9-aa2b-1bdc452d3272"
+    },
+    {
+      "case_id": "alternate-events",
+      "mode": "typed",
+      "matched": true,
+      "status": "success",
+      "tool": "query_returns",
+      "expected_rows": [
+        [
+          "North",
+          1
+        ],
+        [
+          "South",
+          4
+        ]
+      ],
+      "observed_rows": [
+        {
+          "region": "North",
+          "return_count": 1
+        },
+        {
+          "region": "South",
+          "return_count": 4
+        }
+      ],
+      "correlation_id": "f8450c7e-e0a3-4cff-9554-997f0022212d"
+    },
+    {
+      "case_id": "alternate-events",
+      "mode": "sql",
+      "matched": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "expected_rows": [
+        [
+          "North",
+          1
+        ],
+        [
+          "South",
+          4
+        ]
+      ],
+      "observed_rows": [
+        {
+          "region": "North",
+          "return_count": 1
+        },
+        {
+          "region": "South",
+          "return_count": 4
+        }
+      ],
+      "correlation_id": "f392a01d-1153-4e83-afbd-ec3fcca96571"
+    },
+    {
+      "case_id": "alternate-projection",
+      "mode": "auto",
+      "matched": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "expected_rows": [
+        [
+          101,
+          "Consumer"
+        ],
+        [
+          102,
+          "Business"
+        ],
+        [
+          103,
+          "Consumer"
+        ],
+        [
+          104,
+          "Business"
+        ]
+      ],
+      "observed_rows": [
+        {
+          "order_id": 101,
+          "segment": "Consumer"
+        },
+        {
+          "order_id": 102,
+          "segment": "Business"
+        },
+        {
+          "order_id": 103,
+          "segment": "Consumer"
+        },
+        {
+          "order_id": 104,
+          "segment": "Business"
+        }
+      ],
+      "correlation_id": "cb4f1dd9-3f23-439f-9ef5-3a9dcdcd52f6"
+    },
+    {
+      "case_id": "alternate-projection",
+      "mode": "typed",
+      "matched": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "expected_rows": [
+        [
+          101,
+          "Consumer"
+        ],
+        [
+          102,
+          "Business"
+        ],
+        [
+          103,
+          "Consumer"
+        ],
+        [
+          104,
+          "Business"
+        ]
+      ],
+      "observed_rows": [
+        {
+          "order_id": 101,
+          "segment": "Consumer"
+        },
+        {
+          "order_id": 102,
+          "segment": "Business"
+        },
+        {
+          "order_id": 103,
+          "segment": "Consumer"
+        },
+        {
+          "order_id": 104,
+          "segment": "Business"
+        }
+      ],
+      "correlation_id": "d9529fbb-675b-4ae9-84e3-b77c512230c6"
+    },
+    {
+      "case_id": "alternate-projection",
+      "mode": "sql",
+      "matched": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "expected_rows": [
+        [
+          101,
+          "Consumer"
+        ],
+        [
+          102,
+          "Business"
+        ],
+        [
+          103,
+          "Consumer"
+        ],
+        [
+          104,
+          "Business"
+        ]
+      ],
+      "observed_rows": [
+        {
+          "order_id": 101,
+          "segment": "Consumer"
+        },
+        {
+          "order_id": 102,
+          "segment": "Business"
+        },
+        {
+          "order_id": 103,
+          "segment": "Consumer"
+        },
+        {
+          "order_id": 104,
+          "segment": "Business"
+        }
+      ],
+      "correlation_id": "e45792a1-b1d4-4552-93f8-80f5e559c4fe"
+    },
+    {
+      "case_id": "alternate-business",
+      "mode": "auto",
+      "matched": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "expected_rows": [
+        [
+          "North",
+          430.0
+        ],
+        [
+          "South",
+          555.0
+        ],
+        [
+          "West",
+          460.0
+        ]
+      ],
+      "observed_rows": [
+        {
+          "region": "North",
+          "net_revenue": 430.0
+        },
+        {
+          "region": "South",
+          "net_revenue": 555.0
+        },
+        {
+          "region": "West",
+          "net_revenue": 460.0
+        }
+      ],
+      "correlation_id": "19611f6d-f066-4f45-b9f8-e9bcc7b416f5"
+    },
+    {
+      "case_id": "alternate-business",
+      "mode": "typed",
+      "matched": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "expected_rows": [
+        [
+          "North",
+          430.0
+        ],
+        [
+          "South",
+          555.0
+        ],
+        [
+          "West",
+          460.0
+        ]
+      ],
+      "observed_rows": [
+        {
+          "region": "North",
+          "net_revenue": 430.0
+        },
+        {
+          "region": "South",
+          "net_revenue": 555.0
+        },
+        {
+          "region": "West",
+          "net_revenue": 460.0
+        }
+      ],
+      "correlation_id": "e7fde9d7-70a4-4ddd-9119-19e47f026c42"
+    },
+    {
+      "case_id": "alternate-business",
+      "mode": "sql",
+      "matched": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "expected_rows": [
+        [
+          "North",
+          430.0
+        ],
+        [
+          "South",
+          555.0
+        ],
+        [
+          "West",
+          460.0
+        ]
+      ],
+      "observed_rows": [
+        {
+          "region": "North",
+          "net_revenue": 430.0
+        },
+        {
+          "region": "South",
+          "net_revenue": 555.0
+        },
+        {
+          "region": "West",
+          "net_revenue": 460.0
+        }
+      ],
+      "correlation_id": "62e82950-5579-4e79-935e-9ef226370230"
+    },
+    {
+      "case_id": "alternate-superlative",
+      "mode": "auto",
+      "matched": true,
+      "status": "success",
+      "tool": "query_orders",
+      "expected_rows": [
+        [
+          160.0
+        ]
+      ],
+      "observed_rows": [
+        {
+          "max_order_amount": 160.0
+        }
+      ],
+      "correlation_id": "8ae5f75a-8583-4624-9b74-bac72b4689a8"
+    },
+    {
+      "case_id": "alternate-superlative",
+      "mode": "typed",
+      "matched": true,
+      "status": "success",
+      "tool": "query_orders",
+      "expected_rows": [
+        [
+          160.0
+        ]
+      ],
+      "observed_rows": [
+        {
+          "max_order_amount": 160.0
+        }
+      ],
+      "correlation_id": "3a0a7afb-d1ab-4320-9af3-da9b254a595e"
+    },
+    {
+      "case_id": "alternate-superlative",
+      "mode": "sql",
+      "matched": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "expected_rows": [
+        [
+          160.0
+        ]
+      ],
+      "observed_rows": [
+        {
+          "max_order_amount": 160.0
+        }
+      ],
+      "correlation_id": "3cc1ef00-8ecd-4321-98d7-ed23baa63ad6"
+    },
+    {
+      "case_id": "alternate-spelled-limit",
+      "mode": "auto",
+      "matched": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "expected_rows": [
+        [
+          101,
+          "Consumer"
+        ],
+        [
+          102,
+          "Business"
+        ],
+        [
+          103,
+          "Consumer"
+        ],
+        [
+          104,
+          "Business"
+        ],
+        [
+          105,
+          "Consumer"
+        ],
+        [
+          106,
+          "Business"
+        ]
+      ],
+      "observed_rows": [
+        {
+          "order_id": 101,
+          "segment": "Consumer"
+        },
+        {
+          "order_id": 102,
+          "segment": "Business"
+        },
+        {
+          "order_id": 103,
+          "segment": "Consumer"
+        },
+        {
+          "order_id": 104,
+          "segment": "Business"
+        },
+        {
+          "order_id": 105,
+          "segment": "Consumer"
+        },
+        {
+          "order_id": 106,
+          "segment": "Business"
+        }
+      ],
+      "correlation_id": "ffb97637-1c65-492d-8135-6d4e286117eb"
+    },
+    {
+      "case_id": "alternate-spelled-limit",
+      "mode": "typed",
+      "matched": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "expected_rows": [
+        [
+          101,
+          "Consumer"
+        ],
+        [
+          102,
+          "Business"
+        ],
+        [
+          103,
+          "Consumer"
+        ],
+        [
+          104,
+          "Business"
+        ],
+        [
+          105,
+          "Consumer"
+        ],
+        [
+          106,
+          "Business"
+        ]
+      ],
+      "observed_rows": [
+        {
+          "order_id": 101,
+          "segment": "Consumer"
+        },
+        {
+          "order_id": 102,
+          "segment": "Business"
+        },
+        {
+          "order_id": 103,
+          "segment": "Consumer"
+        },
+        {
+          "order_id": 104,
+          "segment": "Business"
+        },
+        {
+          "order_id": 105,
+          "segment": "Consumer"
+        },
+        {
+          "order_id": 106,
+          "segment": "Business"
+        }
+      ],
+      "correlation_id": "0c57caa2-277a-4451-b489-164fe84010dc"
+    },
+    {
+      "case_id": "alternate-spelled-limit",
+      "mode": "sql",
+      "matched": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "expected_rows": [
+        [
+          101,
+          "Consumer"
+        ],
+        [
+          102,
+          "Business"
+        ],
+        [
+          103,
+          "Consumer"
+        ],
+        [
+          104,
+          "Business"
+        ],
+        [
+          105,
+          "Consumer"
+        ],
+        [
+          106,
+          "Business"
+        ]
+      ],
+      "observed_rows": [
+        {
+          "order_id": 101,
+          "segment": "Consumer"
+        },
+        {
+          "order_id": 102,
+          "segment": "Business"
+        },
+        {
+          "order_id": 103,
+          "segment": "Consumer"
+        },
+        {
+          "order_id": 104,
+          "segment": "Business"
+        },
+        {
+          "order_id": 105,
+          "segment": "Consumer"
+        },
+        {
+          "order_id": 106,
+          "segment": "Business"
+        }
+      ],
+      "correlation_id": "74cde405-b333-4098-a0a4-b17ffd2ff9a4"
+    },
+    {
+      "case_id": "alternate-order-dimension",
+      "mode": "auto",
+      "matched": false,
+      "status": "success",
+      "tool": "query_returns",
+      "expected_rows": [
+        [
+          "North",
+          120.0
+        ],
+        [
+          "South",
+          390.0
+        ]
+      ],
+      "observed_rows": [
+        {
+          "total_refund_amount": 510.0
+        }
+      ],
+      "correlation_id": "88dd0701-22e5-470c-bcfb-3f5af53e2970"
+    },
+    {
+      "case_id": "alternate-order-dimension",
+      "mode": "typed",
+      "matched": false,
+      "status": "success",
+      "tool": "query_returns",
+      "expected_rows": [
+        [
+          "North",
+          120.0
+        ],
+        [
+          "South",
+          390.0
+        ]
+      ],
+      "observed_rows": [
+        {
+          "total_refund_amount": 510.0
+        }
+      ],
+      "correlation_id": "6ccd38d6-4f64-4dc2-91a4-53e4ae7d1bbc"
+    },
+    {
+      "case_id": "alternate-order-dimension",
+      "mode": "sql",
+      "matched": false,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "expected_rows": [
+        [
+          "North",
+          120.0
+        ],
+        [
+          "South",
+          390.0
+        ]
+      ],
+      "observed_rows": [
+        {
+          "total_refund_amount": 510.0
+        }
+      ],
+      "correlation_id": "a9877e5f-2c42-4497-9af6-7b7c031ec677"
+    }
+  ]
+}

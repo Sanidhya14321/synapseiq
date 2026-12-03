@@ -1,0 +1,7 @@
+azure-identity>=1.23,<2
+azure-storage-blob>=12.26,<13
+certifi
+pyarrow>=18,<25
+httpx>=0.28,<1
+python-tds>=1.17,<2
+pyOpenSSL

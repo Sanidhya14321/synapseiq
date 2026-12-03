@@ -1,0 +1,38 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Overview
+
+SynapseIQ exposes Azure Synapse datasets and registered ML models as MCP tools. A LangGraph agent routes analyst questions to governed reads and pauses jobs for human approval; Chainlit/web UI shows answers with sources and SQL. The Curator proposes changes from opted-in failures, gets reviewer approval, evaluates, and rolls back candidates when accuracy drops.
+
+## Commands
+
+Python 3.12 + `uv` + Make. There are **four separate venvs** under `.venv/` (`backend`, `curator`, `chat`, `azure`) — run each test suite with its matching interpreter (see `Makefile`).
+
+```sh
+make setup              # create the four venvs
+make dev                # run fixture check, then launch backend :8000, curator :8001, web :8002
+make test               # curator, backend, experience, azure unit tests
+make test-e2e           # integration tests against a running `make dev` stack
+make test-web           # node browser smoke test
+make evaluate           # eval/run_eval.py with policy + approval fixtures
+make fixture-acceptance STATE=.synapseiq/<new-dir> [PORT_BASE=8120]  # STATE must be a new path each run
+make live-check         # Azure checks + live verification
+```
+
+Single test, e.g.: `.venv/backend/bin/python -m pytest -q tests/backend/test_x.py::test_name`. Experience tests need `-o asyncio_default_fixture_loop_scope=function`.
+
+Local login at http://127.0.0.1:8002/ — users `reviewer` (Curator/approvals/ops), `analyst`, `south`, `operator`, `federated`; password `local-demo`. Chainlit UI at `/chat/`. Logs/state go to `.synapseiq/`.
+
+## Architecture
+
+- `ui/serve.py` — web + chat entry point. `agent/` — LangGraph graph, analytics planning, answer verification; fixture planner renders SQL via `agent/analytics_sql.py`. `integrations/` — Teams, Power BI, ServiceNow.
+- `mcp_server/app.py` — MCP tools and query execution. `backend/` — adapters, identity, record policy. `storage/` — Postgres and SQLite persistence.
+- `curator/app.py` + `curator/service.py` — proposal review, publication, rollback. `automation/` — launcher (`dev.py`), checks, schedules, deploy/release scripts, semantic packs (`packs/`).
+- Azure: `infra/`, `synapse/` (SQL, seed data, pipelines, Spark), `functions/` (Azure Function), `ml/`.
+- `eval/` — golden/red-team/holdout question sets and results; reports distinguish synthetic fixture results from live verification.
+
+Fixture mode uses synthetic SQLite data, stub scoring/job adapters, and a deterministic planner, but still exercises services over HTTP and MCP.
+
+Service contracts are authoritative for interfaces: `agent/CONTRACT.md`, `backend/CONTRACT.md`, `curator/CONTRACT.md`, `synapse/CONTRACT.md`. More docs: `docs/README.md` (codebase map), `docs/architecture.md`, `docs/deployment.md`, `docs/operations.md`.

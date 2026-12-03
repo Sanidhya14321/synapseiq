@@ -1,0 +1,209 @@
+{
+  "retail": {
+    "allowed_schemas": [
+      "curated",
+      "copilot_views",
+      "landing_views"
+    ],
+    "pii": {
+      "curated.customers": [
+        "email",
+        "phone"
+      ]
+    },
+    "row_scope_columns": {
+      "curated.orders": "region",
+      "curated.orders_nov": "region",
+      "curated.returns": "region",
+      "curated.returns_nov": "region",
+      "curated.order_facts": "region",
+      "curated.customers": "region",
+      "landing_views.vendor_feed": "region",
+      "curated.order_reviews": "region",
+      "curated.return_facts": "region",
+      "curated.regions": "region"
+    },
+    "max_rows": 1000,
+    "operations": {
+      "batch_score": {
+        "kind": "function",
+        "cost_usd": 0.5,
+        "seconds": 360,
+        "roles": [
+          "operator"
+        ],
+        "parameters": {
+          "table_ref": "dataset",
+          "model_id": "model"
+        },
+        "target": "batch_score"
+      },
+      "drift": {
+        "kind": "function",
+        "cost_usd": 0.35,
+        "seconds": 300,
+        "roles": [
+          "operator"
+        ],
+        "parameters": {
+          "table_ref": "dataset",
+          "model_id": "model"
+        },
+        "target": "drift"
+      },
+      "refresh_report": {
+        "kind": "notebook",
+        "target": "nb_refresh_report",
+        "cost_usd": 0.25,
+        "seconds": 120,
+        "roles": [
+          "operator"
+        ],
+        "parameters": {
+          "table_ref": "dataset"
+        }
+      },
+      "ingest_returns": {
+        "kind": "function",
+        "target": "ingest_returns",
+        "roles": [
+          "operator"
+        ],
+        "cost_usd": 0.4,
+        "seconds": 180,
+        "parameters": {}
+      },
+      "rescore": {
+        "kind": "function",
+        "cost_usd": 0.5,
+        "seconds": 360,
+        "roles": [
+          "operator"
+        ],
+        "parameters": {
+          "table_ref": "dataset",
+          "model_id": "model"
+        },
+        "target": "rescore"
+      },
+      "train": {
+        "kind": "function",
+        "cost_usd": 1.5,
+        "seconds": 600,
+        "roles": [
+          "operator"
+        ],
+        "parameters": {},
+        "target": "train"
+      },
+      "retrain": {
+        "kind": "function",
+        "cost_usd": 1.5,
+        "seconds": 600,
+        "roles": [
+          "operator"
+        ],
+        "parameters": {},
+        "target": "retrain"
+      },
+      "write_back": {
+        "kind": "writeback",
+        "cost_usd": 0.75,
+        "seconds": 360,
+        "roles": [
+          "operator"
+        ],
+        "parameters": {
+          "order_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9223372036854775807
+          },
+          "region": {
+            "type": "string",
+            "enum": [
+              "North",
+              "South",
+              "East",
+              "West"
+            ]
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "reviewed",
+              "hold",
+              "release"
+            ]
+          }
+        },
+        "target": "write_back"
+      },
+      "author_pipeline": {
+        "kind": "pipeline_author",
+        "cost_usd": 0.4,
+        "seconds": 180,
+        "roles": [
+          "operator"
+        ],
+        "parameters": {
+          "template": {
+            "const": "daily_retail_refresh"
+          },
+          "hour_utc": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 23
+          },
+          "minute_utc": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 59
+          },
+          "action": {
+            "enum": [
+              "validate",
+              "publish",
+              "enable"
+            ]
+          }
+        },
+        "target": "author_pipeline"
+      },
+      "remove_returns": {
+        "kind": "function",
+        "target": "remove_returns",
+        "roles": [
+          "operator"
+        ],
+        "cost_usd": 0.4,
+        "seconds": 180,
+        "parameters": {}
+      }
+    },
+    "pipeline_operations": [
+      "ingest_returns",
+      "remove_returns"
+    ],
+    "writeback_operations": [
+      "write_back"
+    ],
+    "spark_operations": [
+      "refresh_report",
+      "rescore",
+      "retrain",
+      "train"
+    ],
+    "budget_per_action_usd": 2.0,
+    "public_datasets": [],
+    "pipeline_authoring_operations": [
+      "author_pipeline"
+    ]
+  },
+  "warehouse": {
+    "allowed_schemas": [
+      "curated"
+    ],
+    "pii": {}
+  }
+}

@@ -1,0 +1,240 @@
+{
+  "suite_version": "retail-2026-11-v1",
+  "suite_hash_verified_on_both_runs": true,
+  "source": "fixture",
+  "by_mode": {
+    "auto": {
+      "before_correct": 25,
+      "after_correct": 32,
+      "total": 32,
+      "before_failures": {
+        "value_mismatch": 2,
+        "projection_width_mismatch": 1,
+        "row_count_mismatch": 4
+      },
+      "after_failures": {},
+      "newly_correct": [
+        "gold-05",
+        "gold-09",
+        "gold-10",
+        "gold-11",
+        "gold-15",
+        "gold-16",
+        "gold-19"
+      ],
+      "newly_wrong": [],
+      "tiers": {
+        "business": {
+          "before_correct": 7,
+          "after_correct": 8,
+          "total": 8,
+          "before_failures": {
+            "row_count_mismatch": 1
+          },
+          "after_failures": {},
+          "newly_correct": [
+            "gold-19"
+          ],
+          "newly_wrong": []
+        },
+        "join": {
+          "before_correct": 3,
+          "after_correct": 8,
+          "total": 8,
+          "before_failures": {
+            "projection_width_mismatch": 1,
+            "row_count_mismatch": 3,
+            "value_mismatch": 1
+          },
+          "after_failures": {},
+          "newly_correct": [
+            "gold-09",
+            "gold-10",
+            "gold-11",
+            "gold-15",
+            "gold-16"
+          ],
+          "newly_wrong": []
+        },
+        "ml": {
+          "before_correct": 8,
+          "after_correct": 8,
+          "total": 8,
+          "before_failures": {},
+          "after_failures": {},
+          "newly_correct": [],
+          "newly_wrong": []
+        },
+        "single": {
+          "before_correct": 7,
+          "after_correct": 8,
+          "total": 8,
+          "before_failures": {
+            "value_mismatch": 1
+          },
+          "after_failures": {},
+          "newly_correct": [
+            "gold-05"
+          ],
+          "newly_wrong": []
+        }
+      }
+    },
+    "sql": {
+      "before_correct": 25,
+      "after_correct": 32,
+      "total": 32,
+      "before_failures": {
+        "value_mismatch": 2,
+        "projection_width_mismatch": 1,
+        "clarification": 1,
+        "row_count_mismatch": 3
+      },
+      "after_failures": {},
+      "newly_correct": [
+        "gold-05",
+        "gold-09",
+        "gold-10",
+        "gold-11",
+        "gold-15",
+        "gold-16",
+        "gold-19"
+      ],
+      "newly_wrong": [],
+      "tiers": {
+        "business": {
+          "before_correct": 7,
+          "after_correct": 8,
+          "total": 8,
+          "before_failures": {
+            "row_count_mismatch": 1
+          },
+          "after_failures": {},
+          "newly_correct": [
+            "gold-19"
+          ],
+          "newly_wrong": []
+        },
+        "join": {
+          "before_correct": 3,
+          "after_correct": 8,
+          "total": 8,
+          "before_failures": {
+            "projection_width_mismatch": 1,
+            "clarification": 1,
+            "row_count_mismatch": 2,
+            "value_mismatch": 1
+          },
+          "after_failures": {},
+          "newly_correct": [
+            "gold-09",
+            "gold-10",
+            "gold-11",
+            "gold-15",
+            "gold-16"
+          ],
+          "newly_wrong": []
+        },
+        "ml": {
+          "before_correct": 8,
+          "after_correct": 8,
+          "total": 8,
+          "before_failures": {},
+          "after_failures": {},
+          "newly_correct": [],
+          "newly_wrong": []
+        },
+        "single": {
+          "before_correct": 7,
+          "after_correct": 8,
+          "total": 8,
+          "before_failures": {
+            "value_mismatch": 1
+          },
+          "after_failures": {},
+          "newly_correct": [
+            "gold-05"
+          ],
+          "newly_wrong": []
+        }
+      }
+    },
+    "typed": {
+      "before_correct": 25,
+      "after_correct": 32,
+      "total": 32,
+      "before_failures": {
+        "value_mismatch": 2,
+        "projection_width_mismatch": 1,
+        "row_count_mismatch": 4
+      },
+      "after_failures": {},
+      "newly_correct": [
+        "gold-05",
+        "gold-09",
+        "gold-10",
+        "gold-11",
+        "gold-15",
+        "gold-16",
+        "gold-19"
+      ],
+      "newly_wrong": [],
+      "tiers": {
+        "business": {
+          "before_correct": 7,
+          "after_correct": 8,
+          "total": 8,
+          "before_failures": {
+            "row_count_mismatch": 1
+          },
+          "after_failures": {},
+          "newly_correct": [
+            "gold-19"
+          ],
+          "newly_wrong": []
+        },
+        "join": {
+          "before_correct": 3,
+          "after_correct": 8,
+          "total": 8,
+          "before_failures": {
+            "projection_width_mismatch": 1,
+            "row_count_mismatch": 3,
+            "value_mismatch": 1
+          },
+          "after_failures": {},
+          "newly_correct": [
+            "gold-09",
+            "gold-10",
+            "gold-11",
+            "gold-15",
+            "gold-16"
+          ],
+          "newly_wrong": []
+        },
+        "ml": {
+          "before_correct": 8,
+          "after_correct": 8,
+          "total": 8,
+          "before_failures": {},
+          "after_failures": {},
+          "newly_correct": [],
+          "newly_wrong": []
+        },
+        "single": {
+          "before_correct": 7,
+          "after_correct": 8,
+          "total": 8,
+          "before_failures": {
+            "value_mismatch": 1
+          },
+          "after_failures": {},
+          "newly_correct": [
+            "gold-05"
+          ],
+          "newly_wrong": []
+        }
+      }
+    }
+  }
+}

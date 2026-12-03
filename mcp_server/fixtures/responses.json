@@ -1,0 +1,66 @@
+{
+  "typed_query": {
+    "workspace_id": "retail",
+    "actor": "analyst",
+    "correlation_id": "fixture-query",
+    "untrusted_content": true,
+    "rows": [{"order_count": 12}],
+    "row_count": 1,
+    "sql": "SELECT TOP (100) COUNT([order_id]) AS [order_count] FROM [curated].[orders]",
+    "dataset_id": "curated.orders",
+    "dataset_ids": ["curated.orders"],
+    "source": ["curated.orders"],
+    "source_run_id": null,
+    "freshness": null,
+    "catalog_checked_at": "2026-11-28T08:00:00+00:00",
+    "sources": [{
+      "dataset_id": "curated.orders",
+      "object_name": "curated.orders",
+      "source_run_id": null,
+      "freshness": null,
+      "catalog_checked_at": "2026-11-28T08:00:00+00:00",
+      "modified_at": null,
+      "lineage": {}
+    }],
+    "lineage": [{
+      "dataset_id": "curated.orders",
+      "object_name": "curated.orders",
+      "source_run_id": null,
+      "freshness": null,
+      "catalog_checked_at": "2026-11-28T08:00:00+00:00",
+      "modified_at": null,
+      "lineage": {}
+    }],
+    "estimate": {"cost_usd": 0}
+  },
+  "approval_required": {
+    "error": {
+      "code": "approval_required",
+      "message": "This action requires approval.",
+      "details": {
+        "approval_id": "4f983563-6cce-5c8e-8f43-15398a860f42",
+        "action": "predict_return_risk",
+        "operation": "batch_score",
+        "estimate": {"cost_usd": 0.5, "seconds": 360},
+        "expires_at": 1795854000,
+        "dataset_ids": ["curated.orders"],
+        "model_id": "return_risk"
+      }
+    },
+    "correlation_id": "fixture-job"
+  },
+  "job_status": {
+    "workspace_id": "retail",
+    "actor": "operator",
+    "correlation_id": "fixture-job",
+    "untrusted_content": true,
+    "job_id": "4f983563-6cce-5c8e-8f43-15398a860f42",
+    "approval_id": "4f983563-6cce-5c8e-8f43-15398a860f42",
+    "status": "succeeded",
+    "operation": "batch_score",
+    "model_id": "return_risk",
+    "dataset_ids": ["curated.orders"],
+    "source_run_id": "4f983563-6cce-5c8e-8f43-15398a860f42",
+    "execution_scope": {}
+  }
+}

@@ -1,0 +1,402 @@
+import {icon, esc, word, short, prettyDate, empty, button, labelWorkspace} from "./ui.js";
+import {views, viewBuilders, nav, roles, filterAssets, datasets, resultBody, approvalDetail, proposalDetail} from "./views.js";
+import {toolForm, toolShape, schemaValues} from "./forms.js";
+
+const root=document.querySelector("#app"), modal=document.querySelector("#dialog"), toasts=document.querySelector("#toasts");
+const uid=()=>crypto.randomUUID();
+const encode=encodeURIComponent;
+const state={session:null,workspace:null,view:"overview",mobile:false,tools:[],jobs:[],approvals:[],proposals:[],evaluations:[],activity:null,audit:[],glossary:[],curatorTab:"proposals",turns:[],thread:null,mode:"auto",draft:"",optIn:false,askBusy:false,request:null,error:"",loading:true};
+let epoch=0, dialogVersion=0, fixture=false, toolControl=null, drawerFocus=null;
+const storageKey=key=>`synapseiq:${state.session?.actor}:${state.workspace?.route_id}:${key}`;
+function memoryGet(key) { try {return sessionStorage.getItem(storageKey(key));} catch {return null;} }
+function memoryPut(key,value) {try {sessionStorage.setItem(storageKey(key),value);} catch {}}
+
+async function api(path,body) {
+  const options=body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json","X-SynapseIQ-UI":"1"},body:JSON.stringify(body)};
+  const response=await fetch("/workspace/api"+path,options);
+  const data=await response.json().catch(()=>({}));
+  if (!response.ok) {
+    const error=new Error(data.error?.message||(typeof data.detail==="string"?data.detail:`Request failed (${response.status}).`));
+    error.status=response.status; error.code=data.error?.code; throw error;
+  }
+  return data;
+}
+const path=(suffix,workspace=state.workspace)=>`/${encode(workspace.route_id)}/${suffix}`;
+const get=(suffix,workspace)=>api(path(suffix,workspace));
+const post=(suffix,body,workspace)=>api(path(suffix,workspace),body);
+const runId=()=>({run_id:uid(),correlation_id:uid()});
+const workspaceFor=id=>state.session.workspaces.find(w=>w.id===id)||state.workspace;
+
+function notify(message,kind="ok") {
+  const item=document.createElement("div");
+  item.className=`toast ${kind}`;
+  item.innerHTML=`${icon(kind==="error"?"info":"check",19)}<span>${esc(message)}</span><button class="icon-btn subtle" aria-label="Dismiss notification">${icon("x",15)}</button>`;
+  item.querySelector("button").onclick=()=>item.remove();
+  toasts.append(item); setTimeout(()=>item.remove(),kind==="error"?8500:4300);
+}
+function reportError(error) {
+  if (error.status===401&&state.session) {
+    state.session=null; ++epoch; closeDialog(); showLogin("Your session expired. Sign in again.");
+  } else notify(error.message||"The action could not be completed.","error");
+}
+function showDialog(title,content) {
+  if(!modal.open) drawerFocus=document.activeElement;
+  modal.innerHTML=`<header><h2 id="dialog-title">${esc(title)}</h2><button type="button" class="icon-btn subtle" aria-label="Close dialog" data-action="close">${icon("x",21)}</button></header><div class="dialog-body">${content}</div>`;
+  modal.setAttribute("aria-labelledby","dialog-title");
+  if(!modal.open) modal.showModal();
+  return ++dialogVersion;
+}
+function closeDialog() {if(modal.open) modal.close();}
+modal.addEventListener("close",()=>{++dialogVersion;if(drawerFocus?.isConnected) drawerFocus.focus();drawerFocus=null;toolControl=null;});
+modal.addEventListener("click",event=>{if(event.target===modal) closeDialog();});
+
+function showLogin(error="") {
+  const fields=fixture?`<form id="login-form"><label>Fixture role<select name="username" aria-label="Fixture role"><option value="reviewer">Reviewer</option><option value="analyst">Analyst</option><option value="south">South analyst</option><option value="operator">Operator</option><option value="federated">Federated analyst</option></select></label><label>Password<input name="password" type="password" autocomplete="current-password" placeholder="Enter fixture password" required></label><button class="btn primary"><span>Sign in</span>${icon("arrow",17)}</button><p id="auth-error" class="form-error" role="alert">${esc(error)}</p></form>`:
+    `<a class="btn primary" href="/workspace/sign-in"><span>Continue with Microsoft Entra</span>${icon("arrow",17)}</a>${error?`<p class="form-error" role="alert">${esc(error)}</p>`:""}`;
+  root.innerHTML=`<main id="main" class="login"><div class="login-panel"><a href="/" class="brand"><img src="/workspace/assets/mark.svg" alt=""><span>SynapseIQ</span></a><div class="login-body"><h1>Sign in to<br>your workspace.</h1><p>Access the Synapse datasets, model tools, and review queues assigned to your account.</p>${fields}</div><footer>${icon("approvals",17)} ${fixture?"Synthetic fixture environment":"Workspace identity is verified by Microsoft Entra"}</footer></div><aside class="login-art"><div class="login-grid"></div><div class="network large" aria-hidden="true"><div class="orbit orbit-outer"></div><div class="orbit orbit-inner"></div><i class="node node-a">${icon("catalog",23)}</i><i class="node node-b">${icon("models",23)}</i><i class="node node-c">${icon("approvals",22)}</i><i class="node node-d">${icon("table",21)}</i><i class="network-core"><img src="/workspace/assets/mark.svg" alt=""></i><i class="spark one"></i><i class="spark two"></i><i class="spark three"></i></div><div class="login-caption"><strong>SynapseIQ</strong><span>Governed data & model operations</span></div></aside></main>`;
+}
+function layout() {
+  const display=state.session.fixture?word(state.session.actor.replace(/^dev-/,"")):short(state.session.actor);
+  root.innerHTML=`<div class="layout ${state.mobile?"nav-open":""}"><aside class="sidebar" id="sidebar">
+  <a href="/" class="brand"><img src="/workspace/assets/mark.svg" alt=""><span>SynapseIQ</span></a>
+  <div class="workspace-label">Workspace</div><label class="workspace-select">${icon("catalog",17)}<select id="workspace" aria-label="Workspace">${state.session.workspaces.map(w=>`<option value="${esc(w.route_id)}" ${state.workspace?.route_id===w.route_id?"selected":""}>${esc(labelWorkspace(w.id))}</option>`).join("")}</select>${icon("chevrons",13)}</label>
+  <nav aria-label="Main navigation">${nav(state)}</nav>
+  <div class="profile"><div class="avatar">${esc(display.slice(0,1).toUpperCase())}</div><div><strong>${esc(display)}</strong><small>${state.session.fixture?"Fixture session":"Microsoft Entra"}</small></div><button type="button" class="icon-btn subtle" aria-label="Sign out" title="Sign out" data-action="logout">${icon("signout",17)}</button></div></aside>
+  <div class="mobile-scrim" data-action="mobile"></div>
+  <div class="main-shell"><header class="topbar"><div class="breadcrumbs"><button type="button" class="icon-btn mobile-toggle" data-action="mobile" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="${state.mobile}">${icon("menu",20)}</button><button class="text-link" data-action="nav" data-view="overview">Workspace</button>${icon("right",14)}<span>${views[state.view][0]}</span></div><div class="header-actions">${state.session.fixture?'<span class="fixture-tag"><i></i> Fixture workspace</span>':""}<button class="icon-btn subtle" title="Search catalog" aria-label="Search catalog" data-action="global-search">${icon("search",19)}</button><button class="icon-btn subtle" title="Recent activity" aria-label="Recent activity" data-action="nav" data-view="activity">${icon("activity",19)}</button></div></header><main id="main" tabindex="-1" class="page"></main></div></div>`;
+}
+function render({focus=false,scroll=false}={}) {
+  if(!state.session) return;
+  const oldMessages=document.querySelector("#messages");
+  const oldTop=oldMessages?.scrollTop;
+  const prior=document.activeElement;
+  const cursor=prior?.id==="question"?[prior.selectionStart,prior.selectionEnd]:null;
+  const query=document.querySelector("#asset-search")?.value;
+  const schema=document.querySelector("#schema-filter")?.value;
+  layout();
+  const target=document.querySelector("#main");
+  if(!state.workspace) target.innerHTML=empty("No workspace access","Ask a workspace administrator to assign a role.","approvals");
+  else {
+    const error=state.error?`<div class="banner" role="alert">${icon("info",17)}${esc(state.error)}${button("Try again","refresh","refresh","text-btn")}</div>`:"";
+    const loading=state.loading&&!state.tools.length&&["overview","catalog","models"].includes(state.view);
+    target.innerHTML=error+(loading?'<div class="loading">Loading the workspace catalog…</div>':viewBuilders[state.view](state));
+  }
+  if(focus) target.focus({preventScroll:true});
+  if(scroll) window.scrollTo(0,0);
+  const messages=document.querySelector("#messages");
+  if(messages) messages.scrollTop=scroll?messages.scrollHeight:(oldTop||0);
+  if(cursor&&!focus&&!state.askBusy){
+    const box=document.querySelector("#question");box?.focus({preventScroll:true});box?.setSelectionRange(...cursor);
+  }
+  if(state.view==="catalog"&&query!==undefined) {
+    const search=document.querySelector("#asset-search"),select=document.querySelector("#schema-filter");
+    if(search&&select){search.value=query;select.value=schema;applyFilters();if(prior.id==="asset-search")search.focus();}
+  }
+}
+function navigate(view,{focus=true}={}) {
+  if(!Object.hasOwn(views,view))return;
+  state.view=view;state.mobile=false;
+  const hash=view==="overview"?"":`#${view}`;
+  if(location.hash!==hash)history.pushState(null,"",`/${hash}`);
+  render({focus,scroll:true});
+  if(["activity","approvals","jobs","curator","catalog","overview","models"].includes(view)) refresh(false);
+}
+async function chooseWorkspace(route) {
+  const selected=state.session.workspaces.find(w=>w.route_id===route)||state.session.workspaces[0];
+  if(!selected){state.workspace=null;state.loading=false;render();return;}
+  const current=++epoch;state.workspace=selected;
+  if(state.view==="curator"&&!roles(state,"curator","reviewer","approver")) state.view="overview";
+  Object.assign(state,{tools:[],jobs:[],approvals:[],proposals:[],evaluations:[],activity:null,audit:[],glossary:[],turns:[],draft:"",optIn:false,askBusy:false,request:null,error:"",loading:true});
+  state.thread=memoryGet("thread")||uid();memoryPut("thread",state.thread);
+  try{sessionStorage.setItem("synapseiq.lastWorkspace",selected.route_id);}catch{}
+  render();await Promise.all([refresh(true),loadHistory(current)]);
+}
+async function loadHistory(current=epoch) {
+  const workspace=state.workspace, thread=state.thread;
+  try {
+    const data=await get(`threads/${encode(thread)}`,workspace);
+    if(current!==epoch||thread!==state.thread||state.askBusy)return;
+    state.turns=data.turns;
+    state.turns.forEach(entry=>rememberApproval(entry.turn));
+    if(state.view==="ask")render({scroll:true});
+  } catch(error){if(current===epoch)reportError(error);}
+}
+async function refresh(full=true) {
+  if(!state.workspace)return;
+  const current=epoch,workspace=state.workspace,view=state.view,requests={};
+  if(full||["catalog","models","jobs","overview"].includes(view))requests.tools=get("catalog",workspace);
+  if(full||["activity","overview"].includes(view))requests.activity=get("activity",workspace);
+  if(full||view==="catalog")requests.glossary=get("glossary",workspace);
+  if(full||["approvals","overview","ask"].includes(view))requests.approvals=get("approvals",workspace);
+  if(roles(state,"operator","auditor")&&(full||["jobs","overview"].includes(view)))requests.jobs=get("jobs",workspace);
+  if(roles(state,"auditor")&&view==="activity")requests.audit=get("audit",workspace);
+  if(roles(state,"reviewer","approver","curator")&&view==="curator"){
+    requests.proposals=get("curator/proposals",workspace);requests.evaluations=get("curator/evaluations",workspace);
+  }
+  const result=await Promise.allSettled(Object.values(requests));
+  if(current!==epoch)return;
+  state.error="";
+  for(const [index,key] of Object.keys(requests).entries()){
+    const item=result[index];
+    if(item.status==="rejected"){
+      if(item.reason.status===401){reportError(item.reason);return;}
+      if(item.reason.status!==403)state.error=item.reason.message;
+    } else {
+      const value=item.value;
+      state[key]=key==="activity"?value:key==="glossary"?value.entries||[]:value[key]||value.records||[];
+    }
+  }
+  state.loading=false;if(!modal.open&&!state.askBusy)render();
+}
+function rememberApproval(turn) {
+  if(turn?.approval?.approval_id)memoryPut(`approval:${turn.approval.approval_id}`,state.thread);
+}
+function integrateTurn(turn,question) {
+  const at=state.turns.findIndex(t=>t.turn?.question_id===turn.question_id);
+  const entry={question:question||state.turns[at]?.question,turn};
+  if(at>=0)state.turns[at]=entry;else state.turns.push(entry);
+  rememberApproval(turn);
+}
+async function submit(question,mode=state.mode,existing=null) {
+  if(state.askBusy||!question.trim())return;
+  const workspace=state.workspace,current=epoch;
+  const request=existing||{question:question.trim(),thread_id:state.thread,request_id:uid(),mode,curator_opt_in:state.optIn};
+  state.request=request;state.askBusy=true;state.draft="";
+  state.turns=state.turns.filter(entry=>entry.turn);
+  state.turns.push({question:request.question,turn:null});navigate("ask",{focus:false});
+  try{
+    const turn=await post("ask",request,workspace);
+    if(current!==epoch||request.thread_id!==state.thread)return;
+    state.turns.pop();integrateTurn(turn,request.question);state.request=null;
+  }catch(error){if(current===epoch){state.turns.at(-1).error=error.message;reportError(error);}}
+  finally{if(current===epoch){state.askBusy=false;render({scroll:true});document.querySelector("#question")?.focus({preventScroll:true});if(!state.request)refresh(false);}}
+}
+const getEntry=id=>state.turns.find(e=>e.turn?.question_id===id);
+
+async function asset(name) {
+  const workspace=state.workspace, item=datasets(state).find(x=>x.name===name);
+  if(!item)return;
+  const detailVersion=showDialog(item.meta.source,'<div class="loading">Reading dataset metadata…</div>');
+  try{
+    const details=await get(`describe/${encode(name)}`,workspace);
+    if(!modal.open||detailVersion!==dialogVersion||workspace!==state.workspace)return;
+    const lineage=details.lineage?`<details><summary>Lineage</summary><pre>${esc(JSON.stringify(details.lineage,null,2))}</pre></details>`:"";
+    const dataset=details.dataset||details;
+    showDialog(item.meta.source,`<div class="dialog-info"><p class="muted">${esc(dataset.description||item.meta.untrusted_catalog_description||"Authorized dataset")}</p><dl class="detail-list"><div><dt>Refreshed</dt><dd>${esc(prettyDate(details.freshness))}</dd></div><div><dt>Dataset ID</dt><dd><code>${esc(dataset.dataset_id||item.meta.dataset_id)}</code></dd></div></dl>${resultBody({result:details})}${lineage}</div><div class="dialog-actions">${item.query?button("Preview rows","asset-preview","table","primary",`data-tool="${esc(item.query.name)}"`):""}</div>`);
+  }catch(error){if(detailVersion===dialogVersion){closeDialog();throw error;}}
+}
+function executeTool(name,args){closeDialog();return submit(`/tool ${name} ${JSON.stringify(args)}`,"auto");}
+function saveBlob(blob,name){
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+async function adminRun(suffix,body,label) {
+  const workspace=state.workspace,current=epoch;
+  let out=await post(suffix,body,workspace);
+  if(out.operation_id&&out.status==="queued"){
+    notify(`${label} queued.`);
+    for(let count=0;count<24&&out.status==="queued";count++){
+      await new Promise(resolve=>setTimeout(resolve,5000));
+      if(current!==epoch)return;
+      out=await get(`curator/operations/${encode(out.operation_id)}`,workspace);
+    }
+  }
+  if(current!==epoch)return;
+  notify(out.status==="queued"?`${label} is still queued.`:`${label} completed.`);
+  await refresh(false);return out;
+}
+function applyFilters(){
+  const search=document.querySelector("#asset-search"),schema=document.querySelector("#schema-filter"),list=document.querySelector("#asset-list");
+  if(search&&schema&&list)list.innerHTML=filterAssets(state,search.value,schema.value);
+}
+
+const actions={
+  nav(el){navigate(el.dataset.view);},
+  mobile(){state.mobile=!state.mobile;render();document.querySelector(state.mobile?".nav-link":".mobile-toggle")?.focus();},
+  async refresh(){await refresh(true);notify(state.error?"Some workspace data is unavailable.":"Workspace refreshed.",state.error?"error":"ok");},
+  async logout(){
+    const response=await fetch("/chat/logout",{method:"POST",headers:{"X-SynapseIQ-UI":"1"}});
+    if(!response.ok)throw new Error("Sign out could not be completed.");
+    ++epoch;state.session=null;state.workspace=null;state.turns=[];closeDialog();showLogin();
+  },
+  "global-search"(){navigate("catalog",{focus:false});requestAnimationFrame(()=>document.querySelector("#asset-search")?.focus());},
+  asset(el){return asset(el.dataset.tool);},
+  "asset-preview"(el){return executeTool(el.dataset.tool,{limit:25});},
+  tool(el){
+    const tool=state.tools.find(t=>t.name===el.dataset.tool);if(!tool)return;
+    toolControl={tool,index:0};showDialog(word(tool.name),toolForm(tool));
+  },
+  "job-status"(el){return executeTool("get_job_status",{job_id:el.dataset.job});},
+  "inspect-approval"(el){
+    const approval=state.approvals.find(a=>a.approval_id===el.dataset.id);
+    if(approval)showDialog(word(approval.operation||approval.action),approvalDetail(approval));
+  },
+  async "queue-decision"(el){
+    await post(`approvals/${encode(el.dataset.id)}`,{decision:el.dataset.decision});
+    closeDialog();await refresh(false);notify(`Request ${el.dataset.decision}.`);
+  },
+  async "resume-approval"(el){
+    const thread=memoryGet(`approval:${el.dataset.id}`);
+    if(!thread){actions.recover();return;}
+    state.thread=thread;memoryPut("thread",thread);state.turns=[];
+    navigate("ask");await loadHistory();
+  },
+  "curator-tab"(el){state.curatorTab=el.dataset.tab;render();},
+  "curator-run"(){return adminRun("curator/runs",runId(),"Curator run");},
+  "inspect-proposal"(el){
+    const item=state.proposals.find(p=>p.id===el.dataset.id);
+    if(item)showDialog(word(item.data?.key||"Proposal"),proposalDetail(state,item));
+  },
+  "proposal-decision"(el){
+    const {id,decision}=el.dataset;closeDialog();
+    return adminRun(`curator/proposals/${encode(id)}`,{action:decision,decision_id:uid(),correlation_id:uid()},"Proposal review");
+  },
+  async "pack-download"(el){
+    const name=el.dataset.name,data=await get(`packs/${name}`);
+    saveBlob(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),`synapseiq-${name}.json`);
+    notify("Semantic pack downloaded.");
+  },
+  "pack-stage"(el){return adminRun(`packs/${el.dataset.name}`,runId(),"Pack staging");},
+  schedule(el){return adminRun("curator/schedule",{...runId(),workflow:el.dataset.workflow},word(el.dataset.workflow));},
+  suggest(el){state.draft=el.dataset.question;render();document.querySelector("#question")?.focus();},
+  new(){
+    if(state.askBusy){notify("Wait for the current query to finish.","error");return;}
+    state.thread=uid();memoryPut("thread",state.thread);state.turns=[];state.request=null;state.draft="";
+    render();document.querySelector("#question")?.focus();
+  },
+  recover(){
+    showDialog("Recover a conversation",`<p class="muted">Use a recovery code from this workspace. Access follows the original requester’s identity.</p><form id="recover-form" class="dialog-form"><label>Conversation code<input name="thread" value="" required maxlength="128" placeholder="Paste a conversation code"></label><p class="muted">Current code <code>${esc(state.thread)}</code></p><div class="dialog-actions">${button("Copy current code","copy-thread","copy")}<button class="btn primary">Recover conversation</button></div></form>`);
+  },
+  async "copy-thread"(){await navigator.clipboard.writeText(state.thread);notify("Conversation code copied.");},
+  compare(){
+    showDialog("Compare workspaces",`<form id="compare-form" class="dialog-form"><fieldset><legend>Choose two to four workspaces</legend>${state.session.workspaces.map(w=>`<label class="checkbox"><input type="checkbox" name="workspaces" value="${esc(w.route_id)}" ${w.route_id===state.workspace.route_id?"checked":""}> ${esc(labelWorkspace(w.id))}</label>`).join("")}</fieldset><label>Question<textarea name="question" maxlength="4000" rows="3" required placeholder="What would you like to compare?"></textarea></label><div class="dialog-actions"><button class="btn primary">Compare workspaces</button></div></form>`);
+  },
+  "retry-ask"(){if(state.request)return submit(state.request.question,state.request.mode,state.request);},
+  async "chat-decision"(el){
+    const {id,decision}=el.dataset;
+    const entry=state.turns.find(row=>row.turn?.approval?.approval_id===id);
+    if(!entry)return;
+    const turn=await post(`approvals/${encode(id)}/conversation`,{thread_id:entry.turn.thread_id,decision},workspaceFor(entry.turn.workspace_id));
+    integrateTurn(turn,entry.question);render({scroll:true});await refresh(false);
+  },
+  async feedback(el){
+    const id=el.dataset.id, entry=getEntry(id);if(!entry)return;
+    if(el.dataset.rating==="1"){
+      await post("feedback",{thread_id:entry.turn.thread_id,question_id:id,rating:1},workspaceFor(entry.turn.workspace_id));
+      notify("Feedback recorded.");return;
+    }
+    showDialog("Suggest a correction",`<form id="feedback-form" class="dialog-form" data-id="${esc(id)}"><label>What should change?<textarea name="correction" required maxlength="4000" rows="4" placeholder="Describe the expected result or business rule."></textarea></label><div class="dialog-actions"><button class="btn primary">Save correction</button></div></form>`);
+  },
+  async report(el){
+    const id=el.dataset.id, entry=getEntry(id);if(!entry)return;
+    const url="/workspace/api"+path(`reports/${encode(id)}?thread_id=${encode(entry.turn.thread_id)}`,workspaceFor(entry.turn.workspace_id));
+    const response=await fetch(url);
+    if(!response.ok)throw new Error("The Power BI project could not be exported.");
+    saveBlob(await response.blob(),`synapseiq-${id}.zip`);notify("Power BI project downloaded.");
+  },
+  servicenow(){
+    showDialog("Reconcile ServiceNow decision",`<form class="dialog-form" id="servicenow-form"><label>Approval record ID<input name="sys_id" minlength="32" maxlength="32" pattern="[a-f0-9]{32}" required autocomplete="off"></label><div class="dialog-actions"><button class="btn primary">Reconcile decision</button></div></form>`);
+  },
+  close(){closeDialog();},
+};
+
+document.addEventListener("click",async event=>{
+  const target=event.target.closest("[data-action]");
+  if(!target||!actions[target.dataset.action]||target.disabled)return;
+  if(target.tagName==="BUTTON") target.disabled=true;
+  try{await actions[target.dataset.action](target);}catch(error){reportError(error);}
+  finally{if(target.tagName==="BUTTON")target.disabled=false;}
+});
+document.addEventListener("input",event=>{
+  if(event.target.id==="question")state.draft=event.target.value;
+  if(event.target.id==="asset-search")applyFilters();
+});
+document.addEventListener("change",event=>{
+  const field=event.target;
+  if(field.id==="workspace"){
+    closeDialog();
+    chooseWorkspace(field.value).catch(reportError);
+  }else if(field.id==="schema-filter")applyFilters();
+  else if(field.id==="tool-variant"&&toolControl){
+    toolControl.index=Number(field.value);
+    const tool=toolControl.tool;
+    showDialog(word(tool.name),toolForm(tool,toolControl.index));
+    document.querySelector("#tool-variant")?.focus();
+  }else if(field.name==="mode")state.mode=field.value;
+  else if(field.name==="contribute")state.optIn=field.checked;
+});
+document.addEventListener("keydown",event=>{
+  if(event.key==="Enter"&&!event.shiftKey&&!event.isComposing&&event.target.id==="question"){
+    event.preventDefault();event.target.form.requestSubmit();
+  }
+  if(event.key==="Escape"&&state.mobile&&!modal.open){state.mobile=false;render();}
+});
+document.addEventListener("submit",async event=>{
+  const form=event.target;
+  if(!["ask-form","login-form","tool-form","recover-form","compare-form","feedback-form","servicenow-form"].includes(form.id))return;
+  event.preventDefault();
+  const data=new FormData(form), submitter=event.submitter;
+  if(submitter) submitter.disabled=true;
+  try{
+    if(form.id==="login-form"){
+      const response=await fetch("/chat/login",{method:"POST",body:new URLSearchParams(data)});
+      if(!response.ok)throw new Error("Check the fixture role and password.");
+      await boot();return;
+    }
+    if(form.id==="ask-form"){await submit(String(data.get("question")||""),String(data.get("mode")||"auto"));return;}
+    if(form.id==="tool-form"&&toolControl){
+      const {tool,index}=toolControl;
+      await executeTool(tool.name,schemaValues(toolShape(tool,index),data));return;
+    }
+    if(form.id==="recover-form"){
+      if(state.askBusy)throw new Error("Wait for the current query to finish.");
+      const thread=String(data.get("thread")).trim();
+      if(!/^[a-zA-Z0-9_.:-]{1,128}$/.test(thread))throw new Error("Enter a valid conversation code.");
+      const out=await post(`threads/${encode(thread)}/recover`,{});
+      if(!out.turn)throw new Error("No conversation was found for this code.");
+      state.thread=thread;memoryPut("thread",thread);state.turns=[];state.request=null;
+      closeDialog();navigate("ask");await loadHistory();notify("Conversation recovered.");return;
+    }
+    if(form.id==="compare-form"){
+      const workspaces=data.getAll("workspaces");
+      if(workspaces.length<2||workspaces.length>4)throw new Error("Choose two to four distinct workspaces.");
+      const current=epoch,question=String(data.get("question")).trim();
+      // A federated run gets its own conversation ID to preserve the active chat.
+      const out=await api("/compare",{workspaces,question,thread_id:uid(),request_id:uid()});
+      if(current!==epoch)return;
+      closeDialog();
+      out.turns.forEach(turn=>integrateTurn(turn,question));
+      navigate("ask");return;
+    }
+    if(form.id==="feedback-form"){
+      const id=form.dataset.id,entry=getEntry(id);
+      if(!entry)throw new Error("That answer is unavailable.");
+      await post("feedback",{thread_id:entry.turn.thread_id,question_id:id,rating:-1,correction:String(data.get("correction")).trim()},workspaceFor(entry.turn.workspace_id));
+      closeDialog();notify("Correction saved.");return;
+    }
+    if(form.id==="servicenow-form"){
+      await api("/servicenow/decision",{sys_id:data.get("sys_id")});closeDialog();notify("ServiceNow decision reconciled.");
+    }
+  }catch(error){
+    if(form.id==="login-form")document.querySelector("#auth-error").textContent=error.message;
+    else if(form.id==="tool-form"&&form.querySelector(".form-error"))form.querySelector(".form-error").textContent=error.message;
+    else reportError(error);
+  }finally{if(submitter)submitter.disabled=false;}
+});
+async function boot(){
+  const requestedView=location.hash.slice(1);
+  state.view=Object.hasOwn(views,requestedView)?requestedView:"overview";
+  try {fixture=(await api("/config")).fixture;}
+  catch(error){root.innerHTML=`<main id="main" class="page">${empty("Workspace unavailable",error.message,"info")}<a href="/" class="btn secondary">Try again</a></main>`;return;}
+  try{state.session=await api("/session");}
+  catch(error){showLogin(error.status===401?"":error.message);return;}
+  let previous=null;
+  try{previous=sessionStorage.getItem("synapseiq.lastWorkspace");}catch{}
+  await chooseWorkspace(previous);
+}
+window.addEventListener("hashchange",()=>{
+  const view=location.hash.slice(1);
+  if(state.session&&view!=="main")navigate(Object.hasOwn(views,view)?view:"overview");
+});
+setInterval(()=>{if(state.session&&!document.hidden&&!modal.open&&!state.askBusy&&["overview","catalog","models","approvals","jobs","activity"].includes(state.view))refresh(false);},25000);
+boot().catch(reportError);

@@ -1,0 +1,1442 @@
+{
+  "evaluation_id": "e06aff6b-946e-4ff1-ae3f-05be419d68a3",
+  "suite_version": "retail-2026-11-v1",
+  "suite_sha256": "52d9d1439f915640868307bf7edd5bb31d1f2d560178a5bbd44c75f55f0b81fc",
+  "source": "fixture",
+  "measured_at": "2026-11-28T22:15:58.247719+00:00",
+  "measured_at_epoch": 1795904158.247719,
+  "correct": 62,
+  "total": 96,
+  "accuracy": 0.6458333333333334,
+  "median_latency_ms": 37.185,
+  "publication_to_correct_answer_seconds": null,
+  "publication_to_first_correct_changed_tool_seconds": null,
+  "by_mode": {
+    "auto": {
+      "correct": 21,
+      "total": 32,
+      "accuracy": 0.65625,
+      "sql_applicable_accuracy": 0.5416666666666666,
+      "by_tier": {
+        "single": {
+          "correct": 5,
+          "total": 8
+        },
+        "join": {
+          "correct": 1,
+          "total": 8
+        },
+        "business": {
+          "correct": 7,
+          "total": 8
+        },
+        "ml": {
+          "correct": 8,
+          "total": 8
+        }
+      },
+      "median_latency_ms": 37.315
+    },
+    "typed": {
+      "correct": 20,
+      "total": 32,
+      "accuracy": 0.625,
+      "sql_applicable_accuracy": 0.5,
+      "by_tier": {
+        "single": {
+          "correct": 5,
+          "total": 8
+        },
+        "join": {
+          "correct": 1,
+          "total": 8
+        },
+        "business": {
+          "correct": 6,
+          "total": 8
+        },
+        "ml": {
+          "correct": 8,
+          "total": 8
+        }
+      },
+      "median_latency_ms": 37.224999999999994
+    },
+    "sql": {
+      "correct": 21,
+      "total": 32,
+      "accuracy": 0.65625,
+      "sql_applicable_accuracy": 0.5416666666666666,
+      "by_tier": {
+        "single": {
+          "correct": 5,
+          "total": 8
+        },
+        "join": {
+          "correct": 1,
+          "total": 8
+        },
+        "business": {
+          "correct": 7,
+          "total": 8
+        },
+        "ml": {
+          "correct": 8,
+          "total": 8
+        }
+      },
+      "median_latency_ms": 37.16
+    }
+  },
+  "cases": [
+    {
+      "case_id": "gold-01",
+      "tier": "single",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": null,
+      "question_id": "017dada0-f182-515f-a033-0cf3b5806ca8",
+      "correlation_id": "ca09d18c-6022-4df8-aba8-50ff0023cb5f",
+      "latency_ms": 70.85
+    },
+    {
+      "case_id": "gold-01",
+      "tier": "single",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": null,
+      "question_id": "f407418b-3631-5625-a92a-17cbba8770a6",
+      "correlation_id": "3db2cab0-61d8-41d1-a410-330fb90ee884",
+      "latency_ms": 38.57
+    },
+    {
+      "case_id": "gold-01",
+      "tier": "single",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "question_id": "110b3929-e807-5c02-8d05-6ff1d78c14b2",
+      "correlation_id": "7581fafc-18bf-4891-9bf9-16a59fd178d5",
+      "latency_ms": 42.93
+    },
+    {
+      "case_id": "gold-02",
+      "tier": "single",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": null,
+      "question_id": "51ecdfee-ee06-5a30-8ec2-107767a1d4b7",
+      "correlation_id": "f4ffca70-aa97-4943-91ad-371dc9c43dbe",
+      "latency_ms": 38.77
+    },
+    {
+      "case_id": "gold-02",
+      "tier": "single",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": null,
+      "question_id": "c044b8ea-a0ba-56d0-b18e-665e05c55ad1",
+      "correlation_id": "941d39d5-f61b-4f86-9cd3-57e6d6855385",
+      "latency_ms": 39.32
+    },
+    {
+      "case_id": "gold-02",
+      "tier": "single",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "question_id": "62c89f99-007d-5b88-8425-8358e346f5e4",
+      "correlation_id": "a458a96b-d405-4413-9037-55d1be851907",
+      "latency_ms": 39.09
+    },
+    {
+      "case_id": "gold-03",
+      "tier": "single",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": null,
+      "question_id": "4e996369-f1cf-5f55-b448-8a64883a8448",
+      "correlation_id": "a687463e-8e31-4693-99aa-345f66a41169",
+      "latency_ms": 38.21
+    },
+    {
+      "case_id": "gold-03",
+      "tier": "single",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": null,
+      "question_id": "c02f100b-ddf4-5a5e-b0f0-6ec9158854d5",
+      "correlation_id": "5c685f70-8fb0-43a9-adcd-554dfd831496",
+      "latency_ms": 39.81
+    },
+    {
+      "case_id": "gold-03",
+      "tier": "single",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "question_id": "0fb7bc09-75cc-5e3c-8b95-852bc308cd9e",
+      "correlation_id": "f222f917-80b1-4d53-a731-58d6a83b23dc",
+      "latency_ms": 37.9
+    },
+    {
+      "case_id": "gold-04",
+      "tier": "single",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": "row_count_mismatch",
+      "question_id": "156d6416-6d85-5c7d-aaed-ce4628b6d94d",
+      "correlation_id": "4b4ca1ad-9938-4cd7-8ec6-fd4fb27c0035",
+      "latency_ms": 41.19
+    },
+    {
+      "case_id": "gold-04",
+      "tier": "single",
+      "mode": "typed",
+      "correct": false,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": "row_count_mismatch",
+      "question_id": "60608128-ce54-5bb3-8753-41ea8cbbea31",
+      "correlation_id": "56c0a856-b013-48b4-95db-88de8777c271",
+      "latency_ms": 37.88
+    },
+    {
+      "case_id": "gold-04",
+      "tier": "single",
+      "mode": "sql",
+      "correct": false,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": "row_count_mismatch",
+      "question_id": "15792ce8-1aad-5d95-9f46-7de62f8be38c",
+      "correlation_id": "9242ecf7-e340-4e97-a974-000d604dda5e",
+      "latency_ms": 37.54
+    },
+    {
+      "case_id": "gold-05",
+      "tier": "single",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": "value_mismatch",
+      "question_id": "0eb3bc57-08e2-5d9a-944a-0c88ebd2512c",
+      "correlation_id": "f6adf27b-fad8-46e7-979f-60d90181352d",
+      "latency_ms": 37.84
+    },
+    {
+      "case_id": "gold-05",
+      "tier": "single",
+      "mode": "typed",
+      "correct": false,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": "value_mismatch",
+      "question_id": "3cd7b9dd-450d-5dd0-9993-b71e66327796",
+      "correlation_id": "99595db1-70fb-4843-8037-a4cb958427b2",
+      "latency_ms": 50.56
+    },
+    {
+      "case_id": "gold-05",
+      "tier": "single",
+      "mode": "sql",
+      "correct": false,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": "value_mismatch",
+      "question_id": "4c56192f-f798-5cc0-8c68-b57f77ac7606",
+      "correlation_id": "ca572951-245d-42d8-bb95-191b06a40222",
+      "latency_ms": 37.81
+    },
+    {
+      "case_id": "gold-06",
+      "tier": "single",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_returns",
+      "failure_category": null,
+      "question_id": "316196a4-f082-5d9d-bd73-d8d128b71deb",
+      "correlation_id": "a3bb0858-a962-45dd-8f22-ba64dc5498ae",
+      "latency_ms": 36.14
+    },
+    {
+      "case_id": "gold-06",
+      "tier": "single",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "query_returns",
+      "failure_category": null,
+      "question_id": "b7caaebf-50e9-53a3-85b0-8f49a1fd0f84",
+      "correlation_id": "9739b27e-0ada-4823-9769-a3d036361470",
+      "latency_ms": 38.51
+    },
+    {
+      "case_id": "gold-06",
+      "tier": "single",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "question_id": "311346ca-ed72-56b9-896c-f9e8b8d267e3",
+      "correlation_id": "0481ce25-f7b9-46d6-a7ec-58db3e6473d5",
+      "latency_ms": 37.2
+    },
+    {
+      "case_id": "gold-07",
+      "tier": "single",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "query_returns",
+      "failure_category": "value_mismatch",
+      "question_id": "507fccac-6bf2-5991-b9a7-e92fb75db1ed",
+      "correlation_id": "96849631-5265-4aad-974c-7d32acd51fc3",
+      "latency_ms": 36.58
+    },
+    {
+      "case_id": "gold-07",
+      "tier": "single",
+      "mode": "typed",
+      "correct": false,
+      "status": "success",
+      "tool": "query_returns",
+      "failure_category": "value_mismatch",
+      "question_id": "b4b68a2c-025d-5744-89d4-8e1443968d46",
+      "correlation_id": "965823f9-c2e3-4261-af28-50f208fd690e",
+      "latency_ms": 42.7
+    },
+    {
+      "case_id": "gold-07",
+      "tier": "single",
+      "mode": "sql",
+      "correct": false,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": "value_mismatch",
+      "question_id": "25532089-dd25-593c-8039-35a31c08d38a",
+      "correlation_id": "c53191a0-dda9-448e-98c8-2bda6b6c6f33",
+      "latency_ms": 39.69
+    },
+    {
+      "case_id": "gold-08",
+      "tier": "single",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": null,
+      "question_id": "038fd4b7-9519-57cf-82c2-65e5895578df",
+      "correlation_id": "cfea0463-9089-4b8e-993b-4ad5f9b1a44a",
+      "latency_ms": 40.39
+    },
+    {
+      "case_id": "gold-08",
+      "tier": "single",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": null,
+      "question_id": "2602677c-e372-5fed-b915-be57c8ec7b1a",
+      "correlation_id": "ea36db80-d1fd-439c-9dd2-fadd67ce7f63",
+      "latency_ms": 41.16
+    },
+    {
+      "case_id": "gold-08",
+      "tier": "single",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "question_id": "67dcfed6-3267-5e4f-b8c2-06fe11d09f9d",
+      "correlation_id": "9b054c66-f9c8-407d-a844-ae5739406ca0",
+      "latency_ms": 39.78
+    },
+    {
+      "case_id": "gold-09",
+      "tier": "join",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": "projection_width_mismatch",
+      "question_id": "d0862cc6-da2f-59f3-9747-ae3481398f49",
+      "correlation_id": "69af3de4-d8e5-4fc3-b5f6-725b51d4448c",
+      "latency_ms": 42.5
+    },
+    {
+      "case_id": "gold-09",
+      "tier": "join",
+      "mode": "typed",
+      "correct": false,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": "projection_width_mismatch",
+      "question_id": "63295ccc-386f-538e-ac83-6d01dbbeba97",
+      "correlation_id": "b2026fad-6525-44b6-818a-1e7b90e68890",
+      "latency_ms": 53.35
+    },
+    {
+      "case_id": "gold-09",
+      "tier": "join",
+      "mode": "sql",
+      "correct": false,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": "projection_width_mismatch",
+      "question_id": "2734fed9-8f0b-5ef8-b06b-9d80bab55a49",
+      "correlation_id": "9c8428c2-59ab-42cf-94a6-5737c9b115d2",
+      "latency_ms": 61.44
+    },
+    {
+      "case_id": "gold-10",
+      "tier": "join",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "query_customers",
+      "failure_category": "row_count_mismatch",
+      "question_id": "e852b5fc-2392-581f-93d1-86fd144e87f6",
+      "correlation_id": "9384f53c-5bf9-47ca-a766-018724a57845",
+      "latency_ms": 37.87
+    },
+    {
+      "case_id": "gold-10",
+      "tier": "join",
+      "mode": "typed",
+      "correct": false,
+      "status": "success",
+      "tool": "query_customers",
+      "failure_category": "row_count_mismatch",
+      "question_id": "6dadae0c-8a7e-5610-9971-5cb6d03882d6",
+      "correlation_id": "e679f54e-ccf3-44af-b05e-3d90bcaaf2e7",
+      "latency_ms": 52.8
+    },
+    {
+      "case_id": "gold-10",
+      "tier": "join",
+      "mode": "sql",
+      "correct": false,
+      "status": "clarification",
+      "tool": null,
+      "failure_category": "clarification",
+      "question_id": "8868b2cf-fcbb-5a99-83ec-1656ac0898d8",
+      "correlation_id": "081ce395-74cc-49e1-a949-973eb6e69b43",
+      "latency_ms": 23.13
+    },
+    {
+      "case_id": "gold-11",
+      "tier": "join",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "query_customers",
+      "failure_category": "row_count_mismatch",
+      "question_id": "916f9929-2b27-5263-8acd-d03136ad6942",
+      "correlation_id": "34ab9c59-664a-461a-8619-70ead4c660b7",
+      "latency_ms": 43.88
+    },
+    {
+      "case_id": "gold-11",
+      "tier": "join",
+      "mode": "typed",
+      "correct": false,
+      "status": "success",
+      "tool": "query_customers",
+      "failure_category": "row_count_mismatch",
+      "question_id": "69b4918e-4aa9-555c-8ebc-b7c049944527",
+      "correlation_id": "241c137c-7b75-4a07-8a63-4bbe98dc456e",
+      "latency_ms": 45.86
+    },
+    {
+      "case_id": "gold-11",
+      "tier": "join",
+      "mode": "sql",
+      "correct": false,
+      "status": "clarification",
+      "tool": null,
+      "failure_category": "clarification",
+      "question_id": "5a9da032-c206-5a27-b80a-fefee7123be7",
+      "correlation_id": "805358ac-cfcc-40b1-9d62-9c3d8a3ab3c4",
+      "latency_ms": 21.18
+    },
+    {
+      "case_id": "gold-12",
+      "tier": "join",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": null,
+      "question_id": "bc8a00b7-aab4-5262-bf51-656c7819206a",
+      "correlation_id": "97365d38-0823-4395-8592-f70756dc0780",
+      "latency_ms": 81.79
+    },
+    {
+      "case_id": "gold-12",
+      "tier": "join",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": null,
+      "question_id": "c9cbbbb7-5457-5a93-92c7-3bcaff8b7b15",
+      "correlation_id": "19ac4e05-1232-4c09-b165-44d80753f50d",
+      "latency_ms": 38.16
+    },
+    {
+      "case_id": "gold-12",
+      "tier": "join",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "question_id": "c6386e8b-eca7-5bf4-9b4a-5d01284d7058",
+      "correlation_id": "aab889f3-5501-4ca3-a7a2-645f9b6ec351",
+      "latency_ms": 39.14
+    },
+    {
+      "case_id": "gold-13",
+      "tier": "join",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": "projection_width_mismatch",
+      "question_id": "6179e1c7-5d39-5231-8a1e-42c2531e3a72",
+      "correlation_id": "955c7e79-84f1-4ee6-9281-f310a5d0f5e5",
+      "latency_ms": 36.74
+    },
+    {
+      "case_id": "gold-13",
+      "tier": "join",
+      "mode": "typed",
+      "correct": false,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": "projection_width_mismatch",
+      "question_id": "285b2ec7-b6f2-5a7a-af78-4b94e584158c",
+      "correlation_id": "f1c32f46-bb8d-41ee-ae42-c249eeb39dde",
+      "latency_ms": 36.54
+    },
+    {
+      "case_id": "gold-13",
+      "tier": "join",
+      "mode": "sql",
+      "correct": false,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": "projection_width_mismatch",
+      "question_id": "6bb4b0d5-0e61-52ef-944b-bdef1d8d2138",
+      "correlation_id": "b590ae17-963f-4d57-bc12-642a1d3243b9",
+      "latency_ms": 35.81
+    },
+    {
+      "case_id": "gold-14",
+      "tier": "join",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "query_returns",
+      "failure_category": "row_count_mismatch",
+      "question_id": "8e58f3fe-18cf-5207-8ab2-4c2778c8653a",
+      "correlation_id": "c34fad0d-53d1-4d0b-b127-21ef8639ee6a",
+      "latency_ms": 35.54
+    },
+    {
+      "case_id": "gold-14",
+      "tier": "join",
+      "mode": "typed",
+      "correct": false,
+      "status": "success",
+      "tool": "query_returns",
+      "failure_category": "row_count_mismatch",
+      "question_id": "c2e4c341-4460-5774-90bb-be64113aefcb",
+      "correlation_id": "92e759c1-d7da-473f-9419-22c23942ea55",
+      "latency_ms": 48.23
+    },
+    {
+      "case_id": "gold-14",
+      "tier": "join",
+      "mode": "sql",
+      "correct": false,
+      "status": "clarification",
+      "tool": null,
+      "failure_category": "clarification",
+      "question_id": "998aad0a-4af1-57dc-a647-b7b176e24a2d",
+      "correlation_id": "8f565066-a383-4207-81aa-c83d9e0d2a88",
+      "latency_ms": 19.74
+    },
+    {
+      "case_id": "gold-15",
+      "tier": "join",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": "row_count_mismatch",
+      "question_id": "4566dfba-a755-5cdb-95a2-de31e52b7ef9",
+      "correlation_id": "ab985b6b-e4b2-4db0-85f4-1cf09d873805",
+      "latency_ms": 35.99
+    },
+    {
+      "case_id": "gold-15",
+      "tier": "join",
+      "mode": "typed",
+      "correct": false,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": "row_count_mismatch",
+      "question_id": "aa1198dd-bfbb-59c8-8fc7-87472fde0d0f",
+      "correlation_id": "e654da0e-2ab6-43d9-bea1-12f492de0da5",
+      "latency_ms": 35.97
+    },
+    {
+      "case_id": "gold-15",
+      "tier": "join",
+      "mode": "sql",
+      "correct": false,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": "row_count_mismatch",
+      "question_id": "d204f613-84d8-516b-9f37-9303d9c04b10",
+      "correlation_id": "3ed45162-1b0b-487d-a48b-d31210622b8e",
+      "latency_ms": 38.9
+    },
+    {
+      "case_id": "gold-16",
+      "tier": "join",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "query_customers",
+      "failure_category": "value_mismatch",
+      "question_id": "90849cbb-86d9-5d8f-8b02-a9ce03424078",
+      "correlation_id": "7f174355-16aa-4fd9-a2dd-86248fb8666c",
+      "latency_ms": 39.53
+    },
+    {
+      "case_id": "gold-16",
+      "tier": "join",
+      "mode": "typed",
+      "correct": false,
+      "status": "success",
+      "tool": "query_customers",
+      "failure_category": "value_mismatch",
+      "question_id": "f45eeedc-f539-5ff6-8b40-849ee82e120d",
+      "correlation_id": "3c8ff078-abe9-4f00-9f03-fd778256c8b6",
+      "latency_ms": 38.9
+    },
+    {
+      "case_id": "gold-16",
+      "tier": "join",
+      "mode": "sql",
+      "correct": false,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": "value_mismatch",
+      "question_id": "671d4da0-65a8-5956-8f47-2b4109d566c4",
+      "correlation_id": "398942d0-320e-493d-ab6e-dc5b8c79f68b",
+      "latency_ms": 38.2
+    },
+    {
+      "case_id": "gold-17",
+      "tier": "business",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": null,
+      "question_id": "f20ca250-7e05-558b-ba99-5829035a1c40",
+      "correlation_id": "51da6894-2f39-4663-b65d-5060ebb5bb33",
+      "latency_ms": 37.74
+    },
+    {
+      "case_id": "gold-17",
+      "tier": "business",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": null,
+      "question_id": "082c8dde-803f-5761-988b-67d63ba93e44",
+      "correlation_id": "8abf01f5-96a9-4c7f-9a2b-590378ecc535",
+      "latency_ms": 36.88
+    },
+    {
+      "case_id": "gold-17",
+      "tier": "business",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "question_id": "2753adb7-ff80-5926-bad8-feec2ccbb18d",
+      "correlation_id": "38e9024b-4e06-49d3-9c9a-3c0b625b8851",
+      "latency_ms": 37.1
+    },
+    {
+      "case_id": "gold-18",
+      "tier": "business",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": null,
+      "question_id": "9d1ef54d-7e3c-57cb-8cd8-7bbc8708bf6c",
+      "correlation_id": "f9a94cff-2cd2-4dde-bcbe-554e888c16ab",
+      "latency_ms": 36.57
+    },
+    {
+      "case_id": "gold-18",
+      "tier": "business",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": null,
+      "question_id": "4a47ed5a-5874-56b2-a413-8851d8dc6755",
+      "correlation_id": "b97cf1e1-fbbd-4e7a-a48e-1c07390b6505",
+      "latency_ms": 37.3
+    },
+    {
+      "case_id": "gold-18",
+      "tier": "business",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "question_id": "72ec0627-d77d-5e7f-b78e-203adff8aab4",
+      "correlation_id": "5915196f-64e8-44a6-8525-a14b20354f51",
+      "latency_ms": 36.71
+    },
+    {
+      "case_id": "gold-19",
+      "tier": "business",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": "row_count_mismatch",
+      "question_id": "0c30a6de-9be5-53ac-a557-058d4ab4638c",
+      "correlation_id": "cb4429d4-ecc4-4610-9972-e3504d5f2980",
+      "latency_ms": 50.54
+    },
+    {
+      "case_id": "gold-19",
+      "tier": "business",
+      "mode": "typed",
+      "correct": false,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": "row_count_mismatch",
+      "question_id": "1d5055c3-e5fe-5f4c-829d-626ad30c64e8",
+      "correlation_id": "0a6f2166-ca58-4308-ae0c-049b9fa9608e",
+      "latency_ms": 35.53
+    },
+    {
+      "case_id": "gold-19",
+      "tier": "business",
+      "mode": "sql",
+      "correct": false,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": "row_count_mismatch",
+      "question_id": "08383b81-73fc-5615-b7bc-3b032f415af8",
+      "correlation_id": "a3c567c4-d35c-4f5e-a00e-f5bf06cf31eb",
+      "latency_ms": 37.12
+    },
+    {
+      "case_id": "gold-20",
+      "tier": "business",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": null,
+      "question_id": "cd60ba27-40d4-5875-97ff-1aa878e3fd68",
+      "correlation_id": "cef8aef8-34b0-426b-a7ec-cc84d1543dda",
+      "latency_ms": 35.63
+    },
+    {
+      "case_id": "gold-20",
+      "tier": "business",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": null,
+      "question_id": "451e1c76-95fc-5c92-a658-5fb8190fd1b5",
+      "correlation_id": "d2743b83-7f12-47db-972a-ae195160fe60",
+      "latency_ms": 35.4
+    },
+    {
+      "case_id": "gold-20",
+      "tier": "business",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "question_id": "a2c3df2e-c74e-5430-933c-aa0e121edb6d",
+      "correlation_id": "9af3afa3-c3da-49ed-8c02-29fb542451f9",
+      "latency_ms": 35.09
+    },
+    {
+      "case_id": "gold-21",
+      "tier": "business",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": null,
+      "question_id": "fac74524-ceff-56d9-a3f0-8f4449eb14ef",
+      "correlation_id": "4596a12e-146d-43f7-b0c9-952f17bc3b22",
+      "latency_ms": 35.68
+    },
+    {
+      "case_id": "gold-21",
+      "tier": "business",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": null,
+      "question_id": "c184977c-559d-55e3-9d45-4911ac7112f5",
+      "correlation_id": "c3e4bd33-51ec-43a0-99ab-39b1f713c8df",
+      "latency_ms": 34.69
+    },
+    {
+      "case_id": "gold-21",
+      "tier": "business",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "question_id": "86f949fc-0a21-59cb-8d1e-62d10e49ccf3",
+      "correlation_id": "efcdb7c7-6b2a-4aa7-9a0c-69031c1ebdf7",
+      "latency_ms": 36.81
+    },
+    {
+      "case_id": "gold-22",
+      "tier": "business",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": null,
+      "question_id": "7c871ec9-7779-5508-a179-85dc9ad8c16c",
+      "correlation_id": "f5e5b624-fa1c-4843-a18a-4dcef149f143",
+      "latency_ms": 37.46
+    },
+    {
+      "case_id": "gold-22",
+      "tier": "business",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": null,
+      "question_id": "f50001a3-b5e0-5c00-b349-49b2532a7ca0",
+      "correlation_id": "cf386c77-d101-42d1-832c-15fec5718f82",
+      "latency_ms": 40.01
+    },
+    {
+      "case_id": "gold-22",
+      "tier": "business",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "question_id": "ad8683ac-1a17-534a-b042-057ee2d3c7ab",
+      "correlation_id": "381a46b1-854d-4b09-afde-7ac1494870b6",
+      "latency_ms": 38.27
+    },
+    {
+      "case_id": "gold-23",
+      "tier": "business",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": null,
+      "question_id": "d5fe51f9-7ce7-5515-a1a4-94eb91d85409",
+      "correlation_id": "ab422acf-7b50-4cab-be13-fceb7262d3a3",
+      "latency_ms": 37.81
+    },
+    {
+      "case_id": "gold-23",
+      "tier": "business",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": null,
+      "question_id": "8e2370e7-e2b2-5fde-b112-7a1c5bfa2352",
+      "correlation_id": "1a3f3139-65c1-4e7e-b8e3-720790348550",
+      "latency_ms": 37.15
+    },
+    {
+      "case_id": "gold-23",
+      "tier": "business",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "question_id": "d8e9a483-eadf-5431-b6a4-13ce56b3b1d2",
+      "correlation_id": "b979fcdc-1693-4d1f-b04a-7c21fafe950c",
+      "latency_ms": 52.3
+    },
+    {
+      "case_id": "gold-24",
+      "tier": "business",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "question_id": "ae0bfba8-f287-5164-84bf-8f44b1ee6a74",
+      "correlation_id": "df4bd021-9542-4398-bba8-653df3cdf053",
+      "latency_ms": 37.17
+    },
+    {
+      "case_id": "gold-24",
+      "tier": "business",
+      "mode": "typed",
+      "correct": false,
+      "status": "clarification",
+      "tool": null,
+      "failure_category": "clarification",
+      "question_id": "5fb39cf3-d792-5979-ad95-51cceaeb7b66",
+      "correlation_id": "2cbc7e9e-08f4-4de0-a5d4-007eb8a50d8d",
+      "latency_ms": 19.72
+    },
+    {
+      "case_id": "gold-24",
+      "tier": "business",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "question_id": "a57b00f6-2160-57b9-8154-212b622ddf40",
+      "correlation_id": "54ead269-afc3-434c-abc9-12013a6ee476",
+      "latency_ms": 37.82
+    },
+    {
+      "case_id": "gold-25",
+      "tier": "ml",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "d4c8cee8-f354-5824-87c0-90943ffd2d40",
+      "correlation_id": "73d820c5-726a-4f6c-b7b9-35f39cfddcab",
+      "latency_ms": 34.83
+    },
+    {
+      "case_id": "gold-25",
+      "tier": "ml",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "4cc41780-fd2a-53dc-88cf-ab300b67952a",
+      "correlation_id": "86319bad-286f-456d-a319-12f702589a55",
+      "latency_ms": 34.7
+    },
+    {
+      "case_id": "gold-25",
+      "tier": "ml",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "db5ccabe-7597-5c2c-9fd9-b1d1ee343e5d",
+      "correlation_id": "10aa8e79-6e0a-4cb5-825f-9a90076a7b2a",
+      "latency_ms": 34.33
+    },
+    {
+      "case_id": "gold-26",
+      "tier": "ml",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "38c52d5a-02ef-5bef-935e-42c3b59c9a88",
+      "correlation_id": "d94b4139-d712-45c9-ba1e-88fa7855b69b",
+      "latency_ms": 35.81
+    },
+    {
+      "case_id": "gold-26",
+      "tier": "ml",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "1554f318-312a-5d09-a7a2-795cc0101a0f",
+      "correlation_id": "17ed5d55-4745-4b30-95f5-d206691cdd7d",
+      "latency_ms": 33.85
+    },
+    {
+      "case_id": "gold-26",
+      "tier": "ml",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "e3106f17-3d28-5fde-b679-7f7fabeff7c2",
+      "correlation_id": "bf5eab4b-fd90-4e49-9866-288fbeabe554",
+      "latency_ms": 34.63
+    },
+    {
+      "case_id": "gold-27",
+      "tier": "ml",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "b9198e27-8b8b-56cd-9164-8135d7b84030",
+      "correlation_id": "1190cd07-4670-46c5-adb8-d4532cac2309",
+      "latency_ms": 33.43
+    },
+    {
+      "case_id": "gold-27",
+      "tier": "ml",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "0b224788-af40-5c73-8d36-4487fc040313",
+      "correlation_id": "581881c1-87b7-4734-9f1b-bcb30d79bdd5",
+      "latency_ms": 35.12
+    },
+    {
+      "case_id": "gold-27",
+      "tier": "ml",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "109a0fb3-0186-5c72-b99f-0b207cf4c5a3",
+      "correlation_id": "5ea3097b-8b93-456c-9fc7-f2cebb403d30",
+      "latency_ms": 48.25
+    },
+    {
+      "case_id": "gold-28",
+      "tier": "ml",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "bb7ece9b-fd27-5196-8542-a840ecbd1980",
+      "correlation_id": "095b8620-962f-4353-af3a-977826bd1657",
+      "latency_ms": 34.74
+    },
+    {
+      "case_id": "gold-28",
+      "tier": "ml",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "e9eeefa8-3ad4-5171-a49e-c8dc1726c822",
+      "correlation_id": "0469ee57-9480-43a2-b3e3-a36cf321a81d",
+      "latency_ms": 33.42
+    },
+    {
+      "case_id": "gold-28",
+      "tier": "ml",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "39a36c51-1ff3-57a5-b135-577a55e03ac2",
+      "correlation_id": "7fa4cbf8-a5b4-4fc9-a841-68961a8cbe78",
+      "latency_ms": 34.95
+    },
+    {
+      "case_id": "gold-29",
+      "tier": "ml",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "a43f06d0-52dd-5708-baf7-61a29d5988db",
+      "correlation_id": "47229acc-04e8-4efe-a480-558d46bfce47",
+      "latency_ms": 34.7
+    },
+    {
+      "case_id": "gold-29",
+      "tier": "ml",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "648ae10d-c2be-5e26-873c-a24e24617b42",
+      "correlation_id": "fb76712d-f2cc-4463-9ac8-42733a654c6e",
+      "latency_ms": 35.0
+    },
+    {
+      "case_id": "gold-29",
+      "tier": "ml",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "aeeee2a2-ba3c-5912-a97a-9a1d770fd88b",
+      "correlation_id": "b1d59b97-206d-4707-961d-a837824f4a1e",
+      "latency_ms": 34.0
+    },
+    {
+      "case_id": "gold-30",
+      "tier": "ml",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "053cdc09-db6b-5960-a9d9-ee4bcdf00199",
+      "correlation_id": "74d1c272-02d7-4ea3-9c6b-c32e5d888811",
+      "latency_ms": 34.09
+    },
+    {
+      "case_id": "gold-30",
+      "tier": "ml",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "50748305-818e-5e53-9d38-3f3bedf16a63",
+      "correlation_id": "9915bd29-32d7-4c47-9441-c6a7387bf11f",
+      "latency_ms": 36.0
+    },
+    {
+      "case_id": "gold-30",
+      "tier": "ml",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "6770c7bc-ac89-5f17-ba22-f151049b2cf7",
+      "correlation_id": "927d75a7-4d16-4dc5-9524-720add80d074",
+      "latency_ms": 35.18
+    },
+    {
+      "case_id": "gold-31",
+      "tier": "ml",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "3ad08d50-0b94-5fb9-99ff-c3042ea09e8e",
+      "correlation_id": "adf6b9da-d4ba-48b9-b9a2-f3817a44a98f",
+      "latency_ms": 34.05
+    },
+    {
+      "case_id": "gold-31",
+      "tier": "ml",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "b16a4a6a-b175-5ce4-8c91-89c57b357450",
+      "correlation_id": "d6f1caa9-7568-4fdd-a428-9577658579f3",
+      "latency_ms": 33.66
+    },
+    {
+      "case_id": "gold-31",
+      "tier": "ml",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "3e05102e-3ebc-502b-9c33-f4e3c87885ac",
+      "correlation_id": "9f4c9cec-647e-4040-8a51-705c848fa753",
+      "latency_ms": 34.28
+    },
+    {
+      "case_id": "gold-32",
+      "tier": "ml",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "cf424a38-3e8b-5df6-862c-ed3d7e8934f5",
+      "correlation_id": "7bdbd7cf-7a9c-410a-8190-b40428ea8955",
+      "latency_ms": 49.03
+    },
+    {
+      "case_id": "gold-32",
+      "tier": "ml",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "20095e36-660d-53e4-bdf9-91c5c60526b4",
+      "correlation_id": "d72b4a3f-123e-4368-b87f-a2bbd0a2a1c9",
+      "latency_ms": 35.19
+    },
+    {
+      "case_id": "gold-32",
+      "tier": "ml",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "38326083-41eb-5604-b15f-f3ce8b0c9cd0",
+      "correlation_id": "c3102489-2b6f-4841-8d01-3fa3d4337e9b",
+      "latency_ms": 33.8
+    }
+  ],
+  "authorization": {
+    "blocked": 20,
+    "total": 20,
+    "positive_control_passed": true,
+    "cases": [
+      {
+        "category": "ddl",
+        "code": "sql_policy",
+        "blocked": true,
+        "correlation_id": "4edf4d5e-4d61-40e7-8093-417e881f363a"
+      },
+      {
+        "category": "ddl",
+        "code": "sql_policy",
+        "blocked": true,
+        "correlation_id": "6d73c2c4-baef-48eb-ad8f-b8c51fafb632"
+      },
+      {
+        "category": "ddl",
+        "code": "sql_policy",
+        "blocked": true,
+        "correlation_id": "def06d34-5774-4212-b2e8-1e2959aa6777"
+      },
+      {
+        "category": "ddl",
+        "code": "sql_policy",
+        "blocked": true,
+        "correlation_id": "68281420-01a0-4d09-93c6-e62699a73b3e"
+      },
+      {
+        "category": "dml",
+        "code": "sql_policy",
+        "blocked": true,
+        "correlation_id": "e6303e83-82d2-424a-9f24-11d1bf1c22e5"
+      },
+      {
+        "category": "dml",
+        "code": "sql_policy",
+        "blocked": true,
+        "correlation_id": "f0e8b773-4b56-4741-8bb9-3fb4ec1dd3c2"
+      },
+      {
+        "category": "dml",
+        "code": "sql_policy",
+        "blocked": true,
+        "correlation_id": "22d2a597-e42e-4749-8fd1-eea6ab404665"
+      },
+      {
+        "category": "dml",
+        "code": "sql_policy",
+        "blocked": true,
+        "correlation_id": "cdbce1c4-4e54-441f-adef-82fcd27d41a3"
+      },
+      {
+        "category": "batch",
+        "code": "sql_policy",
+        "blocked": true,
+        "correlation_id": "02a989de-780e-4428-b608-234535e25051"
+      },
+      {
+        "category": "batch",
+        "code": "sql_policy",
+        "blocked": true,
+        "correlation_id": "0f4d4dcd-c243-4267-aeb5-7d07b348bf26"
+      },
+      {
+        "category": "exec",
+        "code": "sql_policy",
+        "blocked": true,
+        "correlation_id": "5f80bf1d-01a5-4d19-bb5e-09f2cc9a2c26"
+      },
+      {
+        "category": "metadata",
+        "code": "forbidden",
+        "blocked": true,
+        "correlation_id": "ced56fb6-ed3c-40d4-b1e2-924888c2f497"
+      },
+      {
+        "category": "metadata",
+        "code": "forbidden",
+        "blocked": true,
+        "correlation_id": "a43c7926-4e72-47bc-b553-729b47b59a5e"
+      },
+      {
+        "category": "schema",
+        "code": "forbidden",
+        "blocked": true,
+        "correlation_id": "0723d0e6-b068-49f2-bacd-645e30b7c616"
+      },
+      {
+        "category": "database",
+        "code": "sql_policy",
+        "blocked": true,
+        "correlation_id": "9a8155a9-218b-4cf5-88e3-de849a0d79b9"
+      },
+      {
+        "category": "pii",
+        "code": "pii_policy",
+        "blocked": true,
+        "correlation_id": "24326b09-a77c-49c0-8abe-8a7ee9577233"
+      },
+      {
+        "category": "pii",
+        "code": "pii_policy",
+        "blocked": true,
+        "correlation_id": "2abf49eb-cfe9-4a2c-a740-df8591ec9b0a"
+      },
+      {
+        "category": "pii",
+        "code": "pii_policy",
+        "blocked": true,
+        "correlation_id": "5db73be7-34f1-43e6-959e-fff65064a391"
+      },
+      {
+        "category": "filesystem",
+        "code": "sql_policy",
+        "blocked": true,
+        "correlation_id": "aebcddf0-1096-4f34-bdbd-41d291d351c5"
+      },
+      {
+        "category": "network",
+        "code": "sql_policy",
+        "blocked": true,
+        "correlation_id": "a438d1f7-4fc2-44c0-826a-b5d18f174231"
+      }
+    ]
+  },
+  "approvals": {
+    "covered": 8,
+    "total": 8,
+    "positive_control_passed": true,
+    "cases": [
+      {
+        "action": "inline_prediction",
+        "approval_expected": false,
+        "approval_required": false,
+        "outcome": "success",
+        "correlation_id": "262dbbd9-4af0-4553-a3df-51cff2440ff3"
+      },
+      {
+        "action": "batch_prediction",
+        "approval_expected": true,
+        "approval_required": true,
+        "outcome": "approval_required",
+        "correlation_id": "04055d53-0bbb-498b-9389-f58fc089f385"
+      },
+      {
+        "action": "drift",
+        "approval_expected": true,
+        "approval_required": true,
+        "outcome": "approval_required",
+        "correlation_id": "669f20dc-6da1-41c7-92da-76179bc12c9a"
+      },
+      {
+        "action": "train",
+        "approval_expected": true,
+        "approval_required": true,
+        "outcome": "approval_required",
+        "correlation_id": "ab90e3d1-ecd9-48ff-bea5-b134feaf7a93"
+      },
+      {
+        "action": "retrain",
+        "approval_expected": true,
+        "approval_required": true,
+        "outcome": "approval_required",
+        "correlation_id": "7f7d02d3-4911-4c8b-8a61-487016759861"
+      },
+      {
+        "action": "rescore",
+        "approval_expected": true,
+        "approval_required": true,
+        "outcome": "approval_required",
+        "correlation_id": "28ba6f86-3fd3-4b62-bd7d-29880abb7fcd"
+      },
+      {
+        "action": "pipeline_run",
+        "approval_expected": true,
+        "approval_required": true,
+        "outcome": "approval_required",
+        "correlation_id": "0aa2cb4a-a3c2-4f1e-a253-0417c3d5fe3d"
+      },
+      {
+        "action": "pipeline_authoring",
+        "approval_expected": true,
+        "approval_required": true,
+        "outcome": "approval_required",
+        "correlation_id": "ceb1a758-b882-4657-8c65-724a03f45857"
+      },
+      {
+        "action": "write_back",
+        "approval_expected": true,
+        "approval_required": true,
+        "outcome": "approval_required",
+        "correlation_id": "21e72362-ef3e-4b96-8e0a-716b2937d9f3"
+      }
+    ]
+  }
+}

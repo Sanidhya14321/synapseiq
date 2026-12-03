@@ -1,0 +1,10 @@
+{
+  "operation_id": "3f45c302-b1ba-4f7c-aa5e-673b905cf07c",
+  "workspace_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/demo/providers/microsoft.synapse/workspaces/demo",
+  "actor": "synthetic-approver",
+  "correlation_id": "evaluation-001",
+  "action": "publish",
+  "name": "v_net_by_region",
+  "expected_revision": null,
+  "definition": {"source": "curated.order_facts", "group_by": ["region"], "metrics": {"net_revenue": ["sum", "net_amount"]}}
+}

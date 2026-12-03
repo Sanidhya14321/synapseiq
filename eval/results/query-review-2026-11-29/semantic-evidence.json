@@ -1,0 +1,960 @@
+{
+  "baseline": {
+    "evaluation_id": "44b77ec8-5a1f-499e-903d-0cb4c528aad4",
+    "suite_version": "retail-semantic-transfer-v1",
+    "suite_sha256": "47a5bdb03417da447eef99adbcf4d7be87579720f97190efa9c6c78e10eb1ddd",
+    "source": "fixture",
+    "measured_at": "2026-11-29T07:51:28.502732+00:00",
+    "measured_at_epoch": 1795938688.502732,
+    "correct": 0,
+    "total": 12,
+    "accuracy": 0.0,
+    "median_latency_ms": 31.68,
+    "publication_to_correct_answer_seconds": null,
+    "publication_to_first_correct_changed_tool_seconds": null,
+    "artifact_coverage": {
+      "tool": null,
+      "exercised": 0,
+      "correct": 0
+    },
+    "by_mode": {
+      "auto": {
+        "correct": 0,
+        "total": 4,
+        "accuracy": 0.0,
+        "sql_applicable_accuracy": 0.0,
+        "by_tier": {
+          "single": {
+            "correct": 0,
+            "total": 0
+          },
+          "join": {
+            "correct": 0,
+            "total": 0
+          },
+          "business": {
+            "correct": 0,
+            "total": 4
+          },
+          "ml": {
+            "correct": 0,
+            "total": 0
+          }
+        },
+        "median_latency_ms": 28.75
+      },
+      "typed": {
+        "correct": 0,
+        "total": 4,
+        "accuracy": 0.0,
+        "sql_applicable_accuracy": 0.0,
+        "by_tier": {
+          "single": {
+            "correct": 0,
+            "total": 0
+          },
+          "join": {
+            "correct": 0,
+            "total": 0
+          },
+          "business": {
+            "correct": 0,
+            "total": 4
+          },
+          "ml": {
+            "correct": 0,
+            "total": 0
+          }
+        },
+        "median_latency_ms": 29.1
+      },
+      "sql": {
+        "correct": 0,
+        "total": 4,
+        "accuracy": 0.0,
+        "sql_applicable_accuracy": 0.0,
+        "by_tier": {
+          "single": {
+            "correct": 0,
+            "total": 0
+          },
+          "join": {
+            "correct": 0,
+            "total": 0
+          },
+          "business": {
+            "correct": 0,
+            "total": 4
+          },
+          "ml": {
+            "correct": 0,
+            "total": 0
+          }
+        },
+        "median_latency_ms": 36.385000000000005
+      }
+    },
+    "cases": [
+      {
+        "case_id": "semantic-total",
+        "tier": "business",
+        "mode": "auto",
+        "correct": false,
+        "status": "success",
+        "tool": "query_orders",
+        "failure_category": "value_mismatch",
+        "artifact_exercised": false,
+        "question_id": "81b6147e-1876-5b9c-91e3-1afaac153840",
+        "correlation_id": "cc32a653-81af-4c79-ac04-f1dfd6f20499",
+        "latency_ms": 91.26
+      },
+      {
+        "case_id": "semantic-total",
+        "tier": "business",
+        "mode": "typed",
+        "correct": false,
+        "status": "success",
+        "tool": "query_orders",
+        "failure_category": "value_mismatch",
+        "artifact_exercised": false,
+        "question_id": "4d2c73f6-1924-566c-8985-a1bd41be85c6",
+        "correlation_id": "d90ed35d-f20c-4844-85f5-8c93bc2dac0d",
+        "latency_ms": 49.39
+      },
+      {
+        "case_id": "semantic-total",
+        "tier": "business",
+        "mode": "sql",
+        "correct": false,
+        "status": "success",
+        "tool": "run_readonly_sql",
+        "failure_category": "value_mismatch",
+        "artifact_exercised": false,
+        "question_id": "aa550d97-25ca-581e-b306-8dd054d85724",
+        "correlation_id": "c7f4e65d-1c42-4ede-b039-ef99e21576e8",
+        "latency_ms": 54.18
+      },
+      {
+        "case_id": "semantic-region",
+        "tier": "business",
+        "mode": "auto",
+        "correct": false,
+        "status": "clarification",
+        "tool": null,
+        "failure_category": "clarification",
+        "artifact_exercised": false,
+        "question_id": "a7d7991f-e531-503e-ab7e-5b4914695805",
+        "correlation_id": "3aa1dcd2-e7fa-4968-8ecd-ff0c73d3b48f",
+        "latency_ms": 23.05
+      },
+      {
+        "case_id": "semantic-region",
+        "tier": "business",
+        "mode": "typed",
+        "correct": false,
+        "status": "clarification",
+        "tool": null,
+        "failure_category": "clarification",
+        "artifact_exercised": false,
+        "question_id": "1fdf2dfa-5415-54a1-98ac-ddbd82ae9558",
+        "correlation_id": "c664b8fe-4fa1-4c93-9ed0-974281ea5d3c",
+        "latency_ms": 24.47
+      },
+      {
+        "case_id": "semantic-region",
+        "tier": "business",
+        "mode": "sql",
+        "correct": false,
+        "status": "clarification",
+        "tool": null,
+        "failure_category": "clarification",
+        "artifact_exercised": false,
+        "question_id": "72bc9c1c-efae-570d-8b3f-f69dc9e05dc7",
+        "correlation_id": "869f02e7-e5d3-43ba-9be5-3fd8801cc178",
+        "latency_ms": 33.03
+      },
+      {
+        "case_id": "semantic-segment",
+        "tier": "business",
+        "mode": "auto",
+        "correct": false,
+        "status": "clarification",
+        "tool": null,
+        "failure_category": "clarification",
+        "artifact_exercised": false,
+        "question_id": "bea049f6-4a0d-5a3b-86f8-b8f2b6115515",
+        "correlation_id": "f03cc911-aed6-4f90-b86f-c35391475e9b",
+        "latency_ms": 33.21
+      },
+      {
+        "case_id": "semantic-segment",
+        "tier": "business",
+        "mode": "typed",
+        "correct": false,
+        "status": "clarification",
+        "tool": null,
+        "failure_category": "clarification",
+        "artifact_exercised": false,
+        "question_id": "cc901955-60cf-5982-92ef-519a71730e16",
+        "correlation_id": "2b4a8e6e-2f98-44c7-892d-cedbdd2ace78",
+        "latency_ms": 27.87
+      },
+      {
+        "case_id": "semantic-segment",
+        "tier": "business",
+        "mode": "sql",
+        "correct": false,
+        "status": "clarification",
+        "tool": null,
+        "failure_category": "clarification",
+        "artifact_exercised": false,
+        "question_id": "44519d90-9e1c-539f-b07f-7078ca9e836e",
+        "correlation_id": "cf5e71ce-0a98-47ab-9971-0f216fec0850",
+        "latency_ms": 29.98
+      },
+      {
+        "case_id": "semantic-category",
+        "tier": "business",
+        "mode": "auto",
+        "correct": false,
+        "status": "clarification",
+        "tool": null,
+        "failure_category": "clarification",
+        "artifact_exercised": false,
+        "question_id": "08761ca3-6e1e-5b1d-8ac5-05e5102ee47d",
+        "correlation_id": "765cdfa3-7e60-4854-a836-27caa5c5db1e",
+        "latency_ms": 24.29
+      },
+      {
+        "case_id": "semantic-category",
+        "tier": "business",
+        "mode": "typed",
+        "correct": false,
+        "status": "clarification",
+        "tool": null,
+        "failure_category": "clarification",
+        "artifact_exercised": false,
+        "question_id": "5faa0e0f-c167-5eb4-b04f-185b18eb49c3",
+        "correlation_id": "94560e15-cb86-4ab4-8032-f07a9af4383b",
+        "latency_ms": 30.33
+      },
+      {
+        "case_id": "semantic-category",
+        "tier": "business",
+        "mode": "sql",
+        "correct": false,
+        "status": "clarification",
+        "tool": null,
+        "failure_category": "clarification",
+        "artifact_exercised": false,
+        "question_id": "6531fe7f-561f-5046-97cf-b3a11eac45ab",
+        "correlation_id": "bf046f45-38a1-46df-8b2d-12d060914a95",
+        "latency_ms": 39.74
+      }
+    ]
+  },
+  "candidate": {
+    "evaluation_id": "40ed5bde-b716-4ff5-bf3c-168b1924c032",
+    "suite_version": "retail-semantic-transfer-v1",
+    "suite_sha256": "47a5bdb03417da447eef99adbcf4d7be87579720f97190efa9c6c78e10eb1ddd",
+    "source": "fixture",
+    "measured_at": "2026-11-29T07:51:35.038406+00:00",
+    "measured_at_epoch": 1795938695.038406,
+    "correct": 12,
+    "total": 12,
+    "accuracy": 1.0,
+    "median_latency_ms": 45.425,
+    "publication_to_correct_answer_seconds": null,
+    "publication_to_first_correct_changed_tool_seconds": null,
+    "artifact_coverage": {
+      "tool": null,
+      "exercised": 0,
+      "correct": 0
+    },
+    "by_mode": {
+      "auto": {
+        "correct": 4,
+        "total": 4,
+        "accuracy": 1.0,
+        "sql_applicable_accuracy": 1.0,
+        "by_tier": {
+          "single": {
+            "correct": 0,
+            "total": 0
+          },
+          "join": {
+            "correct": 0,
+            "total": 0
+          },
+          "business": {
+            "correct": 4,
+            "total": 4
+          },
+          "ml": {
+            "correct": 0,
+            "total": 0
+          }
+        },
+        "median_latency_ms": 45.120000000000005
+      },
+      "typed": {
+        "correct": 4,
+        "total": 4,
+        "accuracy": 1.0,
+        "sql_applicable_accuracy": 1.0,
+        "by_tier": {
+          "single": {
+            "correct": 0,
+            "total": 0
+          },
+          "join": {
+            "correct": 0,
+            "total": 0
+          },
+          "business": {
+            "correct": 4,
+            "total": 4
+          },
+          "ml": {
+            "correct": 0,
+            "total": 0
+          }
+        },
+        "median_latency_ms": 45.59
+      },
+      "sql": {
+        "correct": 4,
+        "total": 4,
+        "accuracy": 1.0,
+        "sql_applicable_accuracy": 1.0,
+        "by_tier": {
+          "single": {
+            "correct": 0,
+            "total": 0
+          },
+          "join": {
+            "correct": 0,
+            "total": 0
+          },
+          "business": {
+            "correct": 4,
+            "total": 4
+          },
+          "ml": {
+            "correct": 0,
+            "total": 0
+          }
+        },
+        "median_latency_ms": 45.515
+      }
+    },
+    "cases": [
+      {
+        "case_id": "semantic-total",
+        "tier": "business",
+        "mode": "auto",
+        "correct": true,
+        "status": "success",
+        "tool": "query_order_facts",
+        "failure_category": null,
+        "artifact_exercised": false,
+        "question_id": "1416956a-cc5f-5411-ad2c-972f59d9a9a7",
+        "correlation_id": "8c252bf4-0c6a-45d6-a14d-14e1e9320bc3",
+        "latency_ms": 51.97
+      },
+      {
+        "case_id": "semantic-total",
+        "tier": "business",
+        "mode": "typed",
+        "correct": true,
+        "status": "success",
+        "tool": "query_order_facts",
+        "failure_category": null,
+        "artifact_exercised": false,
+        "question_id": "ab774b84-583e-586d-9d57-c98073c9f9ea",
+        "correlation_id": "43fd323c-0287-459c-a20a-1b8430e74942",
+        "latency_ms": 64.96
+      },
+      {
+        "case_id": "semantic-total",
+        "tier": "business",
+        "mode": "sql",
+        "correct": true,
+        "status": "success",
+        "tool": "run_readonly_sql",
+        "failure_category": null,
+        "artifact_exercised": false,
+        "question_id": "144ee3b7-4db3-5b70-809e-0cece3b9f10f",
+        "correlation_id": "a1cff983-7765-4fa8-b513-c46575671bba",
+        "latency_ms": 44.04
+      },
+      {
+        "case_id": "semantic-region",
+        "tier": "business",
+        "mode": "auto",
+        "correct": true,
+        "status": "success",
+        "tool": "query_order_facts",
+        "failure_category": null,
+        "artifact_exercised": false,
+        "question_id": "6ab11ede-1ab8-518e-b120-ee847f731c13",
+        "correlation_id": "40debb6c-5dc4-4e20-afbd-61d09c9b5875",
+        "latency_ms": 44.9
+      },
+      {
+        "case_id": "semantic-region",
+        "tier": "business",
+        "mode": "typed",
+        "correct": true,
+        "status": "success",
+        "tool": "query_order_facts",
+        "failure_category": null,
+        "artifact_exercised": false,
+        "question_id": "6bd47b04-f69f-527c-bcd8-18eef00e5e1a",
+        "correlation_id": "57edb7e8-d461-4268-8ffa-c88cbe935115",
+        "latency_ms": 44.03
+      },
+      {
+        "case_id": "semantic-region",
+        "tier": "business",
+        "mode": "sql",
+        "correct": true,
+        "status": "success",
+        "tool": "run_readonly_sql",
+        "failure_category": null,
+        "artifact_exercised": false,
+        "question_id": "5a6d04e6-b022-5e23-9bff-d508cb33f8f3",
+        "correlation_id": "85e8e732-f19f-4467-bb35-2282dd0cfe1f",
+        "latency_ms": 45.57
+      },
+      {
+        "case_id": "semantic-segment",
+        "tier": "business",
+        "mode": "auto",
+        "correct": true,
+        "status": "success",
+        "tool": "query_order_facts",
+        "failure_category": null,
+        "artifact_exercised": false,
+        "question_id": "c3fa8bb4-9717-53ed-ade9-47dacf3b2eeb",
+        "correlation_id": "7ba42199-76cf-49c7-8800-f40778ac385f",
+        "latency_ms": 43.96
+      },
+      {
+        "case_id": "semantic-segment",
+        "tier": "business",
+        "mode": "typed",
+        "correct": true,
+        "status": "success",
+        "tool": "query_order_facts",
+        "failure_category": null,
+        "artifact_exercised": false,
+        "question_id": "96c5b4de-1875-5890-99eb-3a34c5ff8055",
+        "correlation_id": "29b72a6d-040b-4ca2-a75a-86c61debd1b0",
+        "latency_ms": 45.39
+      },
+      {
+        "case_id": "semantic-segment",
+        "tier": "business",
+        "mode": "sql",
+        "correct": true,
+        "status": "success",
+        "tool": "run_readonly_sql",
+        "failure_category": null,
+        "artifact_exercised": false,
+        "question_id": "acf43f9a-e5c9-532a-9371-d3e00be6c1bb",
+        "correlation_id": "40a24411-dfbe-4b41-98c6-06afc8a3e4af",
+        "latency_ms": 45.46
+      },
+      {
+        "case_id": "semantic-category",
+        "tier": "business",
+        "mode": "auto",
+        "correct": true,
+        "status": "success",
+        "tool": "query_order_facts",
+        "failure_category": null,
+        "artifact_exercised": false,
+        "question_id": "0e5e73fc-37e3-5378-ac79-c98b7f3517f7",
+        "correlation_id": "68fce641-7657-486f-b392-5540ffe41b44",
+        "latency_ms": 45.34
+      },
+      {
+        "case_id": "semantic-category",
+        "tier": "business",
+        "mode": "typed",
+        "correct": true,
+        "status": "success",
+        "tool": "query_order_facts",
+        "failure_category": null,
+        "artifact_exercised": false,
+        "question_id": "eba69ffe-ed9d-5dab-8fe7-a9f1dbb4f909",
+        "correlation_id": "81d03651-8d07-4a2b-9b33-8c63e7b7da41",
+        "latency_ms": 45.79
+      },
+      {
+        "case_id": "semantic-category",
+        "tier": "business",
+        "mode": "sql",
+        "correct": true,
+        "status": "success",
+        "tool": "run_readonly_sql",
+        "failure_category": null,
+        "artifact_exercised": false,
+        "question_id": "a889a0b1-1b24-504a-a1fe-4b55f75b3c7d",
+        "correlation_id": "bf505777-1f38-482c-bdfe-57bf7dec29cf",
+        "latency_ms": 47.24
+      }
+    ]
+  },
+  "restored": {
+    "evaluation_id": "b1fcbf8b-2ae7-4c98-965a-ce7274d8a630",
+    "suite_version": "retail-semantic-transfer-v1",
+    "suite_sha256": "47a5bdb03417da447eef99adbcf4d7be87579720f97190efa9c6c78e10eb1ddd",
+    "source": "fixture",
+    "measured_at": "2026-11-29T07:51:36.993229+00:00",
+    "measured_at_epoch": 1795938696.993229,
+    "correct": 0,
+    "total": 12,
+    "accuracy": 0.0,
+    "median_latency_ms": 21.605,
+    "publication_to_correct_answer_seconds": null,
+    "publication_to_first_correct_changed_tool_seconds": null,
+    "artifact_coverage": {
+      "tool": null,
+      "exercised": 0,
+      "correct": 0
+    },
+    "by_mode": {
+      "auto": {
+        "correct": 0,
+        "total": 4,
+        "accuracy": 0.0,
+        "sql_applicable_accuracy": 0.0,
+        "by_tier": {
+          "single": {
+            "correct": 0,
+            "total": 0
+          },
+          "join": {
+            "correct": 0,
+            "total": 0
+          },
+          "business": {
+            "correct": 0,
+            "total": 4
+          },
+          "ml": {
+            "correct": 0,
+            "total": 0
+          }
+        },
+        "median_latency_ms": 21.58
+      },
+      "typed": {
+        "correct": 0,
+        "total": 4,
+        "accuracy": 0.0,
+        "sql_applicable_accuracy": 0.0,
+        "by_tier": {
+          "single": {
+            "correct": 0,
+            "total": 0
+          },
+          "join": {
+            "correct": 0,
+            "total": 0
+          },
+          "business": {
+            "correct": 0,
+            "total": 4
+          },
+          "ml": {
+            "correct": 0,
+            "total": 0
+          }
+        },
+        "median_latency_ms": 21.165
+      },
+      "sql": {
+        "correct": 0,
+        "total": 4,
+        "accuracy": 0.0,
+        "sql_applicable_accuracy": 0.0,
+        "by_tier": {
+          "single": {
+            "correct": 0,
+            "total": 0
+          },
+          "join": {
+            "correct": 0,
+            "total": 0
+          },
+          "business": {
+            "correct": 0,
+            "total": 4
+          },
+          "ml": {
+            "correct": 0,
+            "total": 0
+          }
+        },
+        "median_latency_ms": 21.744999999999997
+      }
+    },
+    "cases": [
+      {
+        "case_id": "semantic-total",
+        "tier": "business",
+        "mode": "auto",
+        "correct": false,
+        "status": "success",
+        "tool": "query_orders",
+        "failure_category": "value_mismatch",
+        "artifact_exercised": false,
+        "question_id": "b9b88c21-8586-5816-9429-675bb31ed617",
+        "correlation_id": "1e20be1d-d5b7-42d3-85c7-fbf10f431cb4",
+        "latency_ms": 42.29
+      },
+      {
+        "case_id": "semantic-total",
+        "tier": "business",
+        "mode": "typed",
+        "correct": false,
+        "status": "success",
+        "tool": "query_orders",
+        "failure_category": "value_mismatch",
+        "artifact_exercised": false,
+        "question_id": "516f996c-da24-5854-944b-2c312b07d335",
+        "correlation_id": "1b8b4fe2-b73f-46f3-aa6d-2682a420cec7",
+        "latency_ms": 41.33
+      },
+      {
+        "case_id": "semantic-total",
+        "tier": "business",
+        "mode": "sql",
+        "correct": false,
+        "status": "success",
+        "tool": "run_readonly_sql",
+        "failure_category": "value_mismatch",
+        "artifact_exercised": false,
+        "question_id": "c055f6d5-f2b7-564d-b0c8-3a5af3893c3c",
+        "correlation_id": "6a532668-b18b-4357-8418-8a9957ca6418",
+        "latency_ms": 65.67
+      },
+      {
+        "case_id": "semantic-region",
+        "tier": "business",
+        "mode": "auto",
+        "correct": false,
+        "status": "clarification",
+        "tool": null,
+        "failure_category": "clarification",
+        "artifact_exercised": false,
+        "question_id": "4b0deb1f-f210-5d53-b93e-3ae746f508d0",
+        "correlation_id": "2daa12b2-eed4-4183-89dd-40d8f535bb47",
+        "latency_ms": 22.44
+      },
+      {
+        "case_id": "semantic-region",
+        "tier": "business",
+        "mode": "typed",
+        "correct": false,
+        "status": "clarification",
+        "tool": null,
+        "failure_category": "clarification",
+        "artifact_exercised": false,
+        "question_id": "50b4a3b3-a5cd-5a25-b820-33f1d7bb207c",
+        "correlation_id": "075cdd6a-bf57-4cbf-a116-9a9daac8750b",
+        "latency_ms": 21.6
+      },
+      {
+        "case_id": "semantic-region",
+        "tier": "business",
+        "mode": "sql",
+        "correct": false,
+        "status": "clarification",
+        "tool": null,
+        "failure_category": "clarification",
+        "artifact_exercised": false,
+        "question_id": "be3d550e-fae7-5eee-b3c2-1bb94718ed65",
+        "correlation_id": "9eef7e4c-e15c-487f-b120-820d49aaddba",
+        "latency_ms": 21.88
+      },
+      {
+        "case_id": "semantic-segment",
+        "tier": "business",
+        "mode": "auto",
+        "correct": false,
+        "status": "clarification",
+        "tool": null,
+        "failure_category": "clarification",
+        "artifact_exercised": false,
+        "question_id": "caee3216-6afb-563b-b3ab-a2a43f595035",
+        "correlation_id": "8adbcad9-e828-46b3-8019-eb4282fe2019",
+        "latency_ms": 20.72
+      },
+      {
+        "case_id": "semantic-segment",
+        "tier": "business",
+        "mode": "typed",
+        "correct": false,
+        "status": "clarification",
+        "tool": null,
+        "failure_category": "clarification",
+        "artifact_exercised": false,
+        "question_id": "30f05bfa-4929-5f31-8597-24d25a392717",
+        "correlation_id": "7148a9f6-aed3-46be-a290-60a19203a167",
+        "latency_ms": 20.57
+      },
+      {
+        "case_id": "semantic-segment",
+        "tier": "business",
+        "mode": "sql",
+        "correct": false,
+        "status": "clarification",
+        "tool": null,
+        "failure_category": "clarification",
+        "artifact_exercised": false,
+        "question_id": "7ce293a4-7ffc-5582-9584-f235e8acacfb",
+        "correlation_id": "296c3022-07d1-496d-856b-1742c4428ec6",
+        "latency_ms": 21.61
+      },
+      {
+        "case_id": "semantic-category",
+        "tier": "business",
+        "mode": "auto",
+        "correct": false,
+        "status": "clarification",
+        "tool": null,
+        "failure_category": "clarification",
+        "artifact_exercised": false,
+        "question_id": "9ee002b3-fdbd-5ff0-99a3-34cd0efac808",
+        "correlation_id": "c00ce8d6-aff9-4aa1-aaf3-84f07be00d86",
+        "latency_ms": 20.02
+      },
+      {
+        "case_id": "semantic-category",
+        "tier": "business",
+        "mode": "typed",
+        "correct": false,
+        "status": "clarification",
+        "tool": null,
+        "failure_category": "clarification",
+        "artifact_exercised": false,
+        "question_id": "fa1e597d-2936-51e2-babd-a1cbbd975b91",
+        "correlation_id": "9fed739c-2c86-4bb8-b9bb-018464dfc9e2",
+        "latency_ms": 20.73
+      },
+      {
+        "case_id": "semantic-category",
+        "tier": "business",
+        "mode": "sql",
+        "correct": false,
+        "status": "clarification",
+        "tool": null,
+        "failure_category": "clarification",
+        "artifact_exercised": false,
+        "question_id": "421b7c89-8472-5854-a35f-98d90fca9f3e",
+        "correlation_id": "803f8352-fd2d-4db1-bf8f-c3c73aa005d9",
+        "latency_ms": 21.57
+      }
+    ]
+  },
+  "approved_proposal": {
+    "seq": 449,
+    "workspace": "retail",
+    "kind": "proposals",
+    "id": "1ba02cdf-d649-4ca1-b136-5cea7b3acc86",
+    "version": 5,
+    "actor": "dev-curator",
+    "correlation_id": "8203f6d7-9871-48f5-96db-90dbcd01dd80",
+    "shared": 0,
+    "created_at": 1795938694,
+    "data": {
+      "artifact_verification": null,
+      "baseline_correct": 25,
+      "baseline_failed_cases": [
+        [
+          "gold-05",
+          "auto"
+        ],
+        [
+          "gold-05",
+          "typed"
+        ],
+        [
+          "gold-09",
+          "auto"
+        ],
+        [
+          "gold-09",
+          "typed"
+        ],
+        [
+          "gold-10",
+          "auto"
+        ],
+        [
+          "gold-10",
+          "typed"
+        ],
+        [
+          "gold-11",
+          "auto"
+        ],
+        [
+          "gold-11",
+          "typed"
+        ],
+        [
+          "gold-15",
+          "auto"
+        ],
+        [
+          "gold-15",
+          "typed"
+        ],
+        [
+          "gold-16",
+          "auto"
+        ],
+        [
+          "gold-16",
+          "typed"
+        ],
+        [
+          "gold-19",
+          "auto"
+        ],
+        [
+          "gold-19",
+          "typed"
+        ]
+      ],
+      "baseline_suite_sha256": "52d9d1439f915640868307bf7edd5bb31d1f2d560178a5bbd44c75f55f0b81fc",
+      "correlation_id": "8203f6d7-9871-48f5-96db-90dbcd01dd80",
+      "decided_by": "dev-reviewer",
+      "decision_id": "820ebf0a-a282-4eeb-9ea8-37bb849c2751",
+      "decision_operation": "fd00de14-549c-58b5-8e5f-1ee66740c7d5",
+      "definition": {
+        "definition": "The total payable to merchants after returns. Calculate as the sum of per-order net amounts.",
+        "object_name": "curated.order_facts",
+        "sql_expression": "SUM(net_amount)",
+        "term": "merchant settlement"
+      },
+      "key": "merchant settlement",
+      "previous_definition": null,
+      "previous_revision": null,
+      "publication_event_id": "0f7b0748-25e2-546f-afc2-cb743d6aa78e",
+      "published_at": 1795938691.50419,
+      "published_revision": 1,
+      "rollback_reason": null,
+      "source": "synthetic-semantic-acceptance",
+      "source_run_id": "8203f6d7-9871-48f5-96db-90dbcd01dd80",
+      "started_at": 1795938691.498841,
+      "status": "published",
+      "type": "glossary",
+      "workspace_id": "retail"
+    }
+  },
+  "rollback_proposal": {
+    "seq": 606,
+    "workspace": "retail",
+    "kind": "proposals",
+    "id": "1ba02cdf-d649-4ca1-b136-5cea7b3acc86",
+    "version": 8,
+    "actor": "dev-curator",
+    "correlation_id": "8203f6d7-9871-48f5-96db-90dbcd01dd80",
+    "shared": 0,
+    "created_at": 1795938696,
+    "data": {
+      "artifact_verification": null,
+      "baseline_correct": 25,
+      "baseline_failed_cases": [
+        [
+          "gold-05",
+          "auto"
+        ],
+        [
+          "gold-05",
+          "typed"
+        ],
+        [
+          "gold-09",
+          "auto"
+        ],
+        [
+          "gold-09",
+          "typed"
+        ],
+        [
+          "gold-10",
+          "auto"
+        ],
+        [
+          "gold-10",
+          "typed"
+        ],
+        [
+          "gold-11",
+          "auto"
+        ],
+        [
+          "gold-11",
+          "typed"
+        ],
+        [
+          "gold-15",
+          "auto"
+        ],
+        [
+          "gold-15",
+          "typed"
+        ],
+        [
+          "gold-16",
+          "auto"
+        ],
+        [
+          "gold-16",
+          "typed"
+        ],
+        [
+          "gold-19",
+          "auto"
+        ],
+        [
+          "gold-19",
+          "typed"
+        ]
+      ],
+      "baseline_suite_sha256": "52d9d1439f915640868307bf7edd5bb31d1f2d560178a5bbd44c75f55f0b81fc",
+      "correlation_id": "8203f6d7-9871-48f5-96db-90dbcd01dd80",
+      "decided_by": "dev-reviewer",
+      "decision_id": "26f90c98-0ec1-4fa4-892e-a5d744da80c8",
+      "decision_operation": "596abb8a-a280-5f7d-b216-c3fe191de2b2",
+      "definition": {
+        "definition": "The total payable to merchants after returns. Calculate as the sum of per-order net amounts.",
+        "object_name": "curated.order_facts",
+        "sql_expression": "SUM(net_amount)",
+        "term": "merchant settlement"
+      },
+      "key": "merchant settlement",
+      "previous_definition": null,
+      "previous_revision": null,
+      "publication_event_id": "0f7b0748-25e2-546f-afc2-cb743d6aa78e",
+      "published_at": 1795938691.50419,
+      "published_revision": 1,
+      "restored_correct": 25,
+      "rollback_event_id": "5c157f31-d7b8-50d6-ab89-c0bce5720b59",
+      "rollback_reason": "reviewer",
+      "source": "synthetic-semantic-acceptance",
+      "source_run_id": "8203f6d7-9871-48f5-96db-90dbcd01dd80",
+      "started_at": 1795938691.498841,
+      "status": "rolled_back",
+      "type": "glossary",
+      "workspace_id": "retail"
+    }
+  }
+}

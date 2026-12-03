@@ -1,0 +1,16 @@
+{
+  "tool": "query_orders",
+  "status": "ok",
+  "workspace_id": "retail",
+  "correlation_id": "synthetic-chat-0001",
+  "data": {
+    "rows": [{"order_count": 3}],
+    "columns": ["order_count"],
+    "sql": "SELECT COUNT(*) AS order_count FROM curated.orders",
+    "source": "curated.orders",
+    "source_run_id": "ingest-20261128",
+    "dataset_id": "retail/orders",
+    "freshness": "2026-11-28T08:30:00Z",
+    "lineage": ["curated.orders"]
+  }
+}

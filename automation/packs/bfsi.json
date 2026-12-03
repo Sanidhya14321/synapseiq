@@ -1,0 +1,9 @@
+{
+  "name": "bfsi",
+  "version": "1.0.0",
+  "distribution": "synthetic-example",
+  "proposals": [
+    {"type":"glossary","key":"book balance","definition":{"term":"book balance","definition":"Posted ledger balance at the reporting cutoff, before pending movements.","object_name":"curated.account_balances"}},
+    {"type":"description","key":"curated.account_balances.as_of_date","definition":{"object_name":"curated.account_balances","column_name":"as_of_date","description":"Business date of the posted-balance snapshot in the ledger’s reporting timezone."}}
+  ]
+}

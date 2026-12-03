@@ -1,0 +1,38 @@
+# Operations
+
+## Daily operations
+
+- Check the backend at `GET /ready`, then check all three `GET /health` endpoints.
+- Watch active catalog events and Curator notices in the workspace activity feed. Join them to Synapse pipeline activity and backend audit using event ID, source run ID and correlation ID.
+- Inspect the catalog before investigating planner behavior. Missing or outdated discovery can indicate a stale snapshot or failed notifier delivery.
+- Review proposed definitions and evidence counts before approving. The proposal history records the reviewer, previous version and publication/rollback IDs. A regression automatically restores the previous revision and runs the golden suite again.
+- Configure reviewer access separately from the identity that submits a job. Review the cost, data scope, model version and action before granting approval.
+
+## Retry recovery
+
+Replay the request with the original actor, workspace, body, correlation ID and idempotency or decision ID. For a failed Curator deployment, inspect the proposal status before acting. A decision stopped during validation, publication, evaluation, or rollback resumes from the saved transition. The original decision owns the workspace publication lock until it reaches a terminal state.
+
+If the backend has applied a refresh and returned an ambiguous network error, resend the same event ID and body. A duplicate event must preserve the original asset, workspace and source run. A conflicting replay is an operator incident.
+
+For job submission, reuse the original request and approval ID. Query `get_job_status` for the stable job ID before asking a user to submit a new job.
+
+```sh
+az synapse pipeline-run show --workspace-name "$LIVE_SYNAPSE_NAME" --run-id "$RUN_ID"
+az containerapp logs show --name "$BACKEND_APP" --resource-group "$AZURE_RESOURCE_GROUP" --tail 80
+az containerapp logs show --name "$CURATOR_APP" --resource-group "$AZURE_RESOURCE_GROUP" --tail 80
+```
+
+The application logger should carry IDs rather than bearer tokens. Keep token files outside the project and out of support attachments. Retain audit according to tenant policy and validate Azure Monitor collection before pilot.
+
+## Evaluation and regression
+
+The 32-question retail suite spans single-table, join, business vocabulary and model inference. SQL cases compare projected values as a multiset with a numeric tolerance. Model cases compare against direct scoring of the same version and signature. Each mode uses the same authorized actor and starts a separate chat thread. Curator signals in `curator/fixtures/signals.json` are independent of the held-out golden questions.
+
+Run `python -m eval.run_eval --policy --output .synapseiq/evaluation.json` in the Curator environment against the intended profile. The report records mode-level accuracy, median elapsed time, authorization results and per-case IDs. Curator compares automatic mode for rollback and also tracks typed mode at baseline and candidate. Dependency outages invalidate the measurement and allow the same decision to resume. The report times the first correct answer using the changed tool and the first newly correct held-out business case. A reader attaching new golden data should regenerate SQL reference results explicitly and review the change. Keep questions opted out of Curator. For production, set the exact suite path per deployed evaluation scope. The bundled retail ground truth requires the bundled version of retail data.
+
+
+For a reviewed view, the candidate receipt must show direct tool use or source provenance from the changed artifact. The Curator restores the previous revision if the artifact is unexercised, the candidate fails the existing automatic-mode guard, or a covered formerly correct case becomes wrong. The proposal marks missing artifact coverage as unverified. Candidate and baseline carry the same suite digest. Restore the original suite file before resuming an interrupted in-flight comparison whose suite changed.
+
+Use `make fixture-acceptance STATE=.synapseiq/fresh-evidence` for full local verification. The standard Curator, metadata and vocabulary exercises each start with fresh synthetic state. This preserves the backend's evaluation quota during back-to-back benchmark runs. The runner reserves its evidence directory before checks begin. A failed run retains that directory and any receipts already written. For a retry, choose a fresh path.
+
+The full runner also evaluates independent analytics phrasings. Those tests derive expected rows from the underlying synthetic orders, customers and returns, and check the order of the ranked projection. Their separate receipt is `alternate-evidence.json`. The main sealed benchmark and its scorer are unchanged.

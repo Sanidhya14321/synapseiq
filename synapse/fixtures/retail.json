@@ -1,0 +1,38 @@
+{
+  "customers": [
+    {"customer_id":1,"segment":"Consumer","city":"Bengaluru","signup_date":"2025-01-01","email":"c1@example.invalid","region":"South"},
+    {"customer_id":2,"segment":"Business","city":"Delhi","signup_date":"2025-02-01","email":"c2@example.invalid","region":"North"},
+    {"customer_id":3,"segment":"Consumer","city":"Chennai","signup_date":"2025-03-01","email":"c3@example.invalid","region":"South"},
+    {"customer_id":4,"segment":"Business","city":"Mumbai","signup_date":"2025-04-01","email":"c4@example.invalid","region":"West"}
+  ],
+  "regions": [
+    {"region_id":1,"region_name":"South","country":"India"},
+    {"region_id":2,"region_name":"North","country":"India"},
+    {"region_id":3,"region_name":"West","country":"India"}
+  ],
+  "orders": [
+    {"order_id":101,"customer_id":1,"order_date":"2026-10-02","category":"Electronics","region":"South","order_amount":100.0},
+    {"order_id":102,"customer_id":2,"order_date":"2026-10-05","category":"Electronics","region":"North","order_amount":200.0},
+    {"order_id":103,"customer_id":3,"order_date":"2026-10-07","category":"Home","region":"South","order_amount":80.0},
+    {"order_id":104,"customer_id":4,"order_date":"2026-10-09","category":"Home","region":"West","order_amount":120.0},
+    {"order_id":105,"customer_id":1,"order_date":"2026-11-02","category":"Electronics","region":"South","order_amount":150.0},
+    {"order_id":106,"customer_id":2,"order_date":"2026-11-05","category":"Electronics","region":"North","order_amount":240.0},
+    {"order_id":107,"customer_id":3,"order_date":"2026-11-07","category":"Home","region":"South","order_amount":90.0},
+    {"order_id":108,"customer_id":4,"order_date":"2026-11-09","category":"Home","region":"West","order_amount":160.0},
+    {"order_id":109,"customer_id":1,"order_date":"2026-11-12","category":"Electronics","region":"South","order_amount":300.0},
+    {"order_id":110,"customer_id":2,"order_date":"2026-11-15","category":"Home","region":"North","order_amount":110.0},
+    {"order_id":111,"customer_id":4,"order_date":"2026-11-17","category":"Electronics","region":"West","order_amount":180.0},
+    {"order_id":112,"customer_id":3,"order_date":"2026-11-20","category":"Electronics","region":"South","order_amount":225.0}
+  ],
+  "returns": [
+    {"return_id":201,"order_id":101,"return_date":"2026-10-12","reason":"Damage","refund_amount":60.0},
+    {"return_id":202,"order_id":105,"return_date":"2026-11-12","reason":"Fit","refund_amount":100.0},
+    {"return_id":203,"order_id":106,"return_date":"2026-11-17","reason":"Damage","refund_amount":120.0},
+    {"return_id":204,"order_id":109,"return_date":"2026-11-20","reason":"Damage","refund_amount":150.0},
+    {"return_id":205,"order_id":112,"return_date":"2026-11-25","reason":"Fit","refund_amount":80.0}
+  ],
+  "vendor_feed": [
+    {"vendor_id":601,"category":"Home","region":"South","units":12},
+    {"vendor_id":602,"category":"Electronics","region":"North","units":18}
+  ]
+}

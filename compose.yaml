@@ -1,0 +1,56 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    env_file: automation/fixtures/backend.env
+    environment:
+      SYNAPSEIQ_PROFILE: fixture
+      SYNAPSEIQ_MODE: fixture
+      SYNAPSEIQ_DATABASE_URL: sqlite:////state/backend.sqlite3
+    volumes:
+      - backend-state:/state
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  curator:
+    build:
+      context: .
+      dockerfile: curator/Dockerfile
+    environment:
+      SYNAPSEIQ_PROFILE: fixture
+      SYNAPSEIQ_MODE: fixture
+      BACKEND_URL: http://backend:8000
+      CHAT_URL: http://chat:8002
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8001:8001"
+  chat:
+    build:
+      context: .
+      dockerfile: ui/Dockerfile
+    environment:
+      SYNAPSEIQ_MODE: local
+      SYNAPSEIQ_BACKEND_URL: http://backend:8000
+      SYNAPSEIQ_CURATOR_URL: http://curator:8001
+      SYNAPSEIQ_CHAT_STATE: /state/chat.sqlite3
+      SYNAPSEIQ_UI_AUTH: fixture
+      SYNAPSEIQ_UI_HOST: 0.0.0.0
+      SYNAPSEIQ_FIXTURE_UI_PASSWORD: ${SYNAPSEIQ_FIXTURE_UI_PASSWORD:-local-demo}
+      CHAINLIT_AUTH_SECRET: ${CHAINLIT_AUTH_SECRET:?Set CHAINLIT_AUTH_SECRET before Docker Compose}
+    volumes:
+      - chat-state:/state
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8002:8002"
+volumes:
+  backend-state:
+  chat-state:

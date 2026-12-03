@@ -1,0 +1,14 @@
+{
+  "job_id": "7eb9627b-c515-4d17-8ef5-1834152cb77e",
+  "workspace_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/demo/providers/microsoft.synapse/workspaces/demo",
+  "actor": "synthetic-operator",
+  "correlation_id": "evaluate-return-risk",
+  "operation": "batch_score",
+  "parameters": {
+    "dataset": "curated.orders_nov",
+    "model_version": "e46042ff-d36a-4dcc-8d3c-cb57b2f7aae0",
+    "regions": [
+      "South"
+    ]
+  }
+}

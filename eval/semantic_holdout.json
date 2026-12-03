@@ -1,0 +1,69 @@
+{
+  "version": "retail-semantic-transfer-v1",
+  "tolerance": 1e-07,
+  "cases": [
+    {
+      "id": "semantic-total",
+      "tier": "business",
+      "question": "What is the total merchant settlement?",
+      "reference_sql": "SELECT SUM(net_amount) FROM curated.order_facts",
+      "expected": [
+        [
+          1445.0
+        ]
+      ]
+    },
+    {
+      "id": "semantic-region",
+      "tier": "business",
+      "question": "Break down merchant settlement by region.",
+      "reference_sql": "SELECT region, SUM(net_amount) FROM curated.order_facts GROUP BY region",
+      "expected": [
+        [
+          "North",
+          430.0
+        ],
+        [
+          "South",
+          555.0
+        ],
+        [
+          "West",
+          460.0
+        ]
+      ]
+    },
+    {
+      "id": "semantic-segment",
+      "tier": "business",
+      "question": "Report merchant settlement for each customer segment.",
+      "reference_sql": "SELECT segment, SUM(net_amount) FROM curated.order_facts GROUP BY segment",
+      "expected": [
+        [
+          "Business",
+          890.0
+        ],
+        [
+          "Consumer",
+          555.0
+        ]
+      ]
+    },
+    {
+      "id": "semantic-category",
+      "tier": "business",
+      "question": "Show merchant settlement across product categories.",
+      "reference_sql": "SELECT category, SUM(net_amount) FROM curated.order_facts GROUP BY category",
+      "expected": [
+        [
+          "Electronics",
+          885.0
+        ],
+        [
+          "Home",
+          560.0
+        ]
+      ]
+    }
+  ]
+}

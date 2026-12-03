@@ -1,0 +1,897 @@
+{
+  "retail": {
+    "datasets": [
+      {
+        "schema": "curated",
+        "name": "customers",
+        "description": "Synthetic retail customers",
+        "columns": [
+          {
+            "name": "customer_id",
+            "type": "integer"
+          },
+          {
+            "name": "segment",
+            "type": "string"
+          },
+          {
+            "name": "city",
+            "type": "string"
+          },
+          {
+            "name": "signup_date",
+            "type": "date"
+          },
+          {
+            "name": "email",
+            "type": "string"
+          },
+          {
+            "name": "region",
+            "type": "string"
+          }
+        ],
+        "rows": [
+          [
+            1,
+            "Consumer",
+            "Bengaluru",
+            "2025-01-01",
+            "c1@example.invalid",
+            "South"
+          ],
+          [
+            2,
+            "Business",
+            "Delhi",
+            "2025-02-01",
+            "c2@example.invalid",
+            "North"
+          ],
+          [
+            3,
+            "Consumer",
+            "Chennai",
+            "2025-03-01",
+            "c3@example.invalid",
+            "South"
+          ],
+          [
+            4,
+            "Business",
+            "Mumbai",
+            "2025-04-01",
+            "c4@example.invalid",
+            "West"
+          ]
+        ]
+      },
+      {
+        "schema": "curated",
+        "name": "regions",
+        "description": "Synthetic retail regions",
+        "columns": [
+          {
+            "name": "region_id",
+            "type": "integer"
+          },
+          {
+            "name": "region_name",
+            "type": "string"
+          },
+          {
+            "name": "country",
+            "type": "string"
+          },
+          {
+            "name": "region",
+            "type": "string"
+          }
+        ],
+        "rows": [
+          [
+            1,
+            "South",
+            "India",
+            "South"
+          ],
+          [
+            2,
+            "North",
+            "India",
+            "North"
+          ],
+          [
+            3,
+            "West",
+            "India",
+            "West"
+          ]
+        ]
+      },
+      {
+        "schema": "curated",
+        "name": "orders",
+        "description": "Synthetic retail orders",
+        "columns": [
+          {
+            "name": "order_id",
+            "type": "integer"
+          },
+          {
+            "name": "customer_id",
+            "type": "integer"
+          },
+          {
+            "name": "order_date",
+            "type": "date"
+          },
+          {
+            "name": "category",
+            "type": "string"
+          },
+          {
+            "name": "region",
+            "type": "string"
+          },
+          {
+            "name": "order_amount",
+            "type": "number"
+          }
+        ],
+        "rows": [
+          [
+            101,
+            1,
+            "2026-10-02",
+            "Electronics",
+            "South",
+            100.0
+          ],
+          [
+            102,
+            2,
+            "2026-10-05",
+            "Electronics",
+            "North",
+            200.0
+          ],
+          [
+            103,
+            3,
+            "2026-10-07",
+            "Home",
+            "South",
+            80.0
+          ],
+          [
+            104,
+            4,
+            "2026-10-09",
+            "Home",
+            "West",
+            120.0
+          ],
+          [
+            105,
+            1,
+            "2026-11-02",
+            "Electronics",
+            "South",
+            150.0
+          ],
+          [
+            106,
+            2,
+            "2026-11-05",
+            "Electronics",
+            "North",
+            240.0
+          ],
+          [
+            107,
+            3,
+            "2026-11-07",
+            "Home",
+            "South",
+            90.0
+          ],
+          [
+            108,
+            4,
+            "2026-11-09",
+            "Home",
+            "West",
+            160.0
+          ],
+          [
+            109,
+            1,
+            "2026-11-12",
+            "Electronics",
+            "South",
+            300.0
+          ],
+          [
+            110,
+            2,
+            "2026-11-15",
+            "Home",
+            "North",
+            110.0
+          ],
+          [
+            111,
+            4,
+            "2026-11-17",
+            "Electronics",
+            "West",
+            180.0
+          ],
+          [
+            112,
+            3,
+            "2026-11-20",
+            "Electronics",
+            "South",
+            225.0
+          ]
+        ]
+      },
+      {
+        "schema": "curated",
+        "name": "returns",
+        "description": "Synthetic retail returns",
+        "columns": [
+          {
+            "name": "return_id",
+            "type": "integer"
+          },
+          {
+            "name": "order_id",
+            "type": "integer"
+          },
+          {
+            "name": "return_date",
+            "type": "date"
+          },
+          {
+            "name": "reason",
+            "type": "string"
+          },
+          {
+            "name": "refund_amount",
+            "type": "number"
+          },
+          {
+            "name": "region",
+            "type": "string"
+          }
+        ],
+        "rows": [
+          [
+            201,
+            101,
+            "2026-10-12",
+            "Damage",
+            60.0,
+            "South"
+          ],
+          [
+            202,
+            105,
+            "2026-11-12",
+            "Fit",
+            100.0,
+            "South"
+          ],
+          [
+            203,
+            106,
+            "2026-11-17",
+            "Damage",
+            120.0,
+            "North"
+          ],
+          [
+            204,
+            109,
+            "2026-11-20",
+            "Damage",
+            150.0,
+            "South"
+          ],
+          [
+            205,
+            112,
+            "2026-11-25",
+            "Fit",
+            80.0,
+            "South"
+          ]
+        ]
+      },
+      {
+        "schema": "landing_views",
+        "name": "vendor_feed",
+        "description": "Synthetic retail vendor feed",
+        "columns": [
+          {
+            "name": "vendor_id",
+            "type": "integer"
+          },
+          {
+            "name": "category",
+            "type": "string"
+          },
+          {
+            "name": "region",
+            "type": "string"
+          },
+          {
+            "name": "units",
+            "type": "integer"
+          }
+        ],
+        "rows": [
+          [
+            601,
+            "Home",
+            "South",
+            12
+          ],
+          [
+            602,
+            "Electronics",
+            "North",
+            18
+          ]
+        ],
+        "event_only": true
+      },
+      {
+        "schema": "curated",
+        "name": "order_facts",
+        "description": "One row per order with customer segment, country and aggregated returns. Order dates use the order grain.",
+        "columns": [
+          {
+            "name": "order_id",
+            "type": "integer"
+          },
+          {
+            "name": "category",
+            "type": "string"
+          },
+          {
+            "name": "region",
+            "type": "string"
+          },
+          {
+            "name": "order_date",
+            "type": "date"
+          },
+          {
+            "name": "segment",
+            "type": "string"
+          },
+          {
+            "name": "country",
+            "type": "string"
+          },
+          {
+            "name": "order_amount",
+            "type": "number"
+          },
+          {
+            "name": "refund_amount",
+            "type": "number"
+          },
+          {
+            "name": "net_amount",
+            "type": "number"
+          },
+          {
+            "name": "returned_flag",
+            "type": "integer"
+          },
+          {
+            "name": "return_count",
+            "type": "integer"
+          }
+        ],
+        "view": "SELECT o.order_id, o.category, o.region, o.order_date, c.segment, d.country, o.order_amount, COALESCE(r.refund_amount, 0) AS refund_amount, o.order_amount - COALESCE(r.refund_amount, 0) AS net_amount, CASE WHEN r.order_id IS NULL THEN 0 ELSE 1 END AS returned_flag, COALESCE(r.return_count, 0) AS return_count FROM curated.orders AS o JOIN curated.customers AS c ON c.customer_id = o.customer_id AND c.region = o.region JOIN curated.regions AS d ON d.region_name = o.region LEFT JOIN (SELECT order_id, region, SUM(refund_amount) AS refund_amount, COUNT(*) AS return_count FROM curated.returns GROUP BY order_id, region) AS r ON r.order_id = o.order_id AND r.region = o.region"
+      },
+      {
+        "schema": "curated",
+        "name": "return_facts",
+        "description": "One row per return event linked to its order, customer segment and country. Use return date and refund amounts.",
+        "columns": [
+          {
+            "name": "return_id",
+            "type": "integer"
+          },
+          {
+            "name": "order_id",
+            "type": "integer"
+          },
+          {
+            "name": "return_date",
+            "type": "date"
+          },
+          {
+            "name": "reason",
+            "type": "string"
+          },
+          {
+            "name": "refund_amount",
+            "type": "number"
+          },
+          {
+            "name": "region",
+            "type": "string"
+          },
+          {
+            "name": "category",
+            "type": "string"
+          },
+          {
+            "name": "segment",
+            "type": "string"
+          },
+          {
+            "name": "country",
+            "type": "string"
+          }
+        ],
+        "view": "SELECT r.return_id, r.order_id, r.return_date, r.reason, r.refund_amount, r.region, o.category, c.segment, d.country FROM curated.returns AS r JOIN curated.orders AS o ON o.order_id = r.order_id AND o.region = r.region JOIN curated.customers AS c ON c.customer_id = o.customer_id AND c.region = o.region JOIN curated.regions AS d ON d.region_name = o.region"
+      },
+      {
+        "schema": "curated",
+        "name": "orders_nov",
+        "description": "Synthetic retail orders nov",
+        "columns": [
+          {
+            "name": "order_id",
+            "type": "integer"
+          },
+          {
+            "name": "customer_id",
+            "type": "integer"
+          },
+          {
+            "name": "order_date",
+            "type": "date"
+          },
+          {
+            "name": "category",
+            "type": "string"
+          },
+          {
+            "name": "region",
+            "type": "string"
+          },
+          {
+            "name": "order_amount",
+            "type": "number"
+          }
+        ],
+        "rows": [
+          [
+            105,
+            1,
+            "2026-11-02",
+            "Electronics",
+            "South",
+            150.0
+          ],
+          [
+            106,
+            2,
+            "2026-11-05",
+            "Electronics",
+            "North",
+            240.0
+          ],
+          [
+            107,
+            3,
+            "2026-11-07",
+            "Home",
+            "South",
+            90.0
+          ],
+          [
+            108,
+            4,
+            "2026-11-09",
+            "Home",
+            "West",
+            160.0
+          ],
+          [
+            109,
+            1,
+            "2026-11-12",
+            "Electronics",
+            "South",
+            300.0
+          ],
+          [
+            110,
+            2,
+            "2026-11-15",
+            "Home",
+            "North",
+            110.0
+          ],
+          [
+            111,
+            4,
+            "2026-11-17",
+            "Electronics",
+            "West",
+            180.0
+          ],
+          [
+            112,
+            3,
+            "2026-11-20",
+            "Electronics",
+            "South",
+            225.0
+          ]
+        ]
+      },
+      {
+        "schema": "curated",
+        "name": "returns_nov",
+        "description": "Synthetic retail returns nov",
+        "columns": [
+          {
+            "name": "return_id",
+            "type": "integer"
+          },
+          {
+            "name": "order_id",
+            "type": "integer"
+          },
+          {
+            "name": "return_date",
+            "type": "date"
+          },
+          {
+            "name": "reason",
+            "type": "string"
+          },
+          {
+            "name": "refund_amount",
+            "type": "number"
+          },
+          {
+            "name": "region",
+            "type": "string"
+          },
+          {
+            "name": "category",
+            "type": "string"
+          },
+          {
+            "name": "order_amount",
+            "type": "number"
+          }
+        ],
+        "rows": [
+          [
+            202,
+            105,
+            "2026-11-12",
+            "Fit",
+            100.0,
+            "South",
+            "Electronics",
+            150.0
+          ],
+          [
+            203,
+            106,
+            "2026-11-17",
+            "Damage",
+            120.0,
+            "North",
+            "Electronics",
+            240.0
+          ],
+          [
+            204,
+            109,
+            "2026-11-20",
+            "Damage",
+            150.0,
+            "South",
+            "Electronics",
+            300.0
+          ],
+          [
+            205,
+            112,
+            "2026-11-25",
+            "Fit",
+            80.0,
+            "South",
+            "Electronics",
+            225.0
+          ]
+        ],
+        "event_only": true
+      },
+      {
+        "schema": "curated",
+        "name": "model_training",
+        "description": "Synthetic retail model training",
+        "columns": [
+          {
+            "name": "order_id",
+            "type": "integer"
+          },
+          {
+            "name": "customer_id",
+            "type": "integer"
+          },
+          {
+            "name": "order_date",
+            "type": "date"
+          },
+          {
+            "name": "category",
+            "type": "string"
+          },
+          {
+            "name": "region",
+            "type": "string"
+          },
+          {
+            "name": "order_amount",
+            "type": "number"
+          },
+          {
+            "name": "segment",
+            "type": "string"
+          },
+          {
+            "name": "return_count",
+            "type": "integer"
+          },
+          {
+            "name": "returned_flag",
+            "type": "integer"
+          },
+          {
+            "name": "refund_amount",
+            "type": "number"
+          },
+          {
+            "name": "net_amount",
+            "type": "number"
+          }
+        ],
+        "rows": [
+          [
+            101,
+            1,
+            "2026-10-02",
+            "Electronics",
+            "South",
+            100.0,
+            "Consumer",
+            1,
+            1,
+            60.0,
+            40.0
+          ],
+          [
+            102,
+            2,
+            "2026-10-05",
+            "Electronics",
+            "North",
+            200.0,
+            "Business",
+            0,
+            0,
+            0,
+            200.0
+          ],
+          [
+            103,
+            3,
+            "2026-10-07",
+            "Home",
+            "South",
+            80.0,
+            "Consumer",
+            0,
+            0,
+            0,
+            80.0
+          ],
+          [
+            104,
+            4,
+            "2026-10-09",
+            "Home",
+            "West",
+            120.0,
+            "Business",
+            0,
+            0,
+            0,
+            120.0
+          ],
+          [
+            105,
+            1,
+            "2026-11-02",
+            "Electronics",
+            "South",
+            150.0,
+            "Consumer",
+            1,
+            1,
+            100.0,
+            50.0
+          ],
+          [
+            106,
+            2,
+            "2026-11-05",
+            "Electronics",
+            "North",
+            240.0,
+            "Business",
+            1,
+            1,
+            120.0,
+            120.0
+          ],
+          [
+            107,
+            3,
+            "2026-11-07",
+            "Home",
+            "South",
+            90.0,
+            "Consumer",
+            0,
+            0,
+            0,
+            90.0
+          ],
+          [
+            108,
+            4,
+            "2026-11-09",
+            "Home",
+            "West",
+            160.0,
+            "Business",
+            0,
+            0,
+            0,
+            160.0
+          ],
+          [
+            109,
+            1,
+            "2026-11-12",
+            "Electronics",
+            "South",
+            300.0,
+            "Consumer",
+            1,
+            1,
+            150.0,
+            150.0
+          ],
+          [
+            110,
+            2,
+            "2026-11-15",
+            "Home",
+            "North",
+            110.0,
+            "Business",
+            0,
+            0,
+            0,
+            110.0
+          ],
+          [
+            111,
+            4,
+            "2026-11-17",
+            "Electronics",
+            "West",
+            180.0,
+            "Business",
+            0,
+            0,
+            0,
+            180.0
+          ],
+          [
+            112,
+            3,
+            "2026-11-20",
+            "Electronics",
+            "South",
+            225.0,
+            "Consumer",
+            1,
+            1,
+            80.0,
+            145.0
+          ]
+        ]
+      },
+      {
+        "schema": "curated",
+        "name": "order_reviews",
+        "description": "Synthetic order review write target",
+        "columns": [
+          {
+            "name": "order_id",
+            "type": "integer"
+          },
+          {
+            "name": "region",
+            "type": "string"
+          },
+          {
+            "name": "decision",
+            "type": "string"
+          }
+        ],
+        "rows": []
+      }
+    ],
+    "models": [
+      {
+        "id": "return_risk",
+        "name": "return_risk",
+        "version": "e46042ff-d36a-4dcc-8d3c-cb57b2f7aae0",
+        "description": "Synthetic return-risk model",
+        "features": {
+          "category": "string",
+          "region": "string",
+          "order_amount": "number"
+        },
+        "score_columns": [
+          "return_probability",
+          "score"
+        ],
+        "batch_operation": "batch_score",
+        "drift_operation": "drift"
+      }
+    ]
+  },
+  "warehouse": {
+    "datasets": [
+      {
+        "schema": "curated",
+        "name": "orders",
+        "columns": [
+          {
+            "name": "order_id",
+            "type": "integer"
+          }
+        ],
+        "rows": [
+          [
+            9001
+          ]
+        ]
+      }
+    ],
+    "models": []
+  }
+}

@@ -1,0 +1,570 @@
+"""SynapseIQ REST and Streamable HTTP MCP entry point."""
+import asyncio
+import base64
+from contextlib import asynccontextmanager, suppress
+from dataclasses import replace
+from datetime import datetime
+import json
+import logging
+import math
+import os
+from pathlib import Path
+import time
+from typing import Literal
+import uuid
+
+import anyio
+from fastapi import FastAPI, Header, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
+from mcp import types
+from mcp.server.lowlevel import NotificationOptions, Server
+from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
+from pydantic import BaseModel, ConfigDict, Field
+from starlette.concurrency import run_in_threadpool
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+
+from backend import records
+from backend.adapters import Azure, FIXTURES, Fixture
+from backend.auth import Auth, PolicyError, identifier, require
+from mcp_server.catalog import Catalog, sql_name
+from mcp_server.relationships import RETAIL_VIEWS, sources_allowed
+from mcp_server.tools import WORKSPACE_ROLES, Tools
+from storage.store import Store, canonical, now
+
+
+logger = logging.getLogger("synapseiq")
+logging.getLogger("mcp.server").setLevel(logging.ERROR)
+
+
+def route_id(workspace):
+    if "/" not in workspace:
+        return workspace
+    return "~" + base64.urlsafe_b64encode(workspace.encode()).decode().rstrip("=")
+
+
+def timestamp(value):
+    try:
+        stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if stamp.tzinfo:
+            return int(stamp.timestamp())
+    except (AttributeError, ValueError, OverflowError):
+        pass
+    raise PolicyError(422, "invalid_timestamp", "Use an ISO date and time with a timezone.")
+
+
+def reviewed_view_metadata(value):
+    require(isinstance(value, dict) and set(value) == {"source", "group_by", "metrics"},
+            422, "invalid_event", "Invalid reviewed view metadata.")
+    source, grouping, metrics = value["source"], value["group_by"], value["metrics"]
+    require(isinstance(source, str) and source.startswith("curated.") and sql_name(source.split(".", 1)[1])
+            and isinstance(grouping, list) and len(grouping) <= 8 and all(sql_name(item) for item in grouping)
+            and isinstance(metrics, dict) and 1 <= len(metrics) <= 12
+            and all(sql_name(alias) and sql_name(column) for alias, column in metrics.items()),
+            422, "invalid_event", "Invalid reviewed view metadata.")
+    require(len(set(grouping)) == len(grouping) and not set(grouping) & metrics.keys(),
+            422, "invalid_event", "Reviewed view fields must be distinct.")
+    return value
+
+
+def event_payload(body, workspace):
+    require(isinstance(body, dict) and len(body) <= 12, 422, "invalid_event", "Invalid catalog event.")
+    required = {"event_id", "workspace_id", "event_type", "source_run_id", "correlation_id"}
+    require(required <= body.keys() and body["workspace_id"] == workspace, 422,
+            "invalid_event", "Required catalog event fields are missing.")
+    values = {key: identifier(body[key]) for key in required - {"workspace_id"}}
+    values["workspace_id"] = workspace
+    kind = values["event_type"]
+    require(kind in {"dataset.published", "dataset.updated", "dataset.removed", "model.registered", "model.drift",
+                     "job.result_published", "dataset_updated", "dataset_removed", "model_updated", "model_removed",
+                     "refresh", "semantic_updated", "semantic_rolled_back",
+                     "fixture.view_published", "fixture.view_removed"},
+            422, "invalid_event", "Unknown catalog event type.")
+    if asset := body.get("asset"):
+        require(isinstance(asset, dict), 422, "invalid_event", "Invalid catalog asset.")
+        asset_kind = asset.get("kind")
+        require(asset_kind in {"dataset", "model", "job"}, 422, "invalid_event", "Invalid catalog asset kind.")
+        name = identifier(asset.get("name"))
+        if asset_kind == "dataset":
+            schema = identifier(asset.get("schema"))
+            value = f"{schema}.{name}"
+        else:
+            value = name
+        asset_id = asset.get("id", "")
+        require(isinstance(asset_id, str) and 1 <= len(asset_id) <= 512,
+                422, "invalid_event", "Invalid catalog asset identity.")
+        values["asset_id"] = asset_id
+        values["object_id"] = asset_id if asset_kind == "model" and workspace.startswith("/") else value
+        if "reviewed_view" in asset:
+            require(asset_kind == "dataset" and asset.get("schema") == "copilot_views",
+                    422, "invalid_event", "Reviewed view metadata requires a curated publication.")
+            values["reviewed_view"] = reviewed_view_metadata(asset["reviewed_view"])
+        if asset.get("version"):
+            values["version"] = identifier(asset["version"])
+        raw_lineage = asset.get("lineage")
+        if isinstance(raw_lineage, list):
+            values["lineage"] = [records.scrub_text(item) for item in raw_lineage[:10]
+                                 if isinstance(item, str) and len(item) <= 512]
+        if kind == "model.drift" and isinstance(asset.get("drift"), dict):
+            values["drift"] = {feature: score for feature, score in list(asset["drift"].items())[:64]
+                               if sql_name(feature) and type(score) in (int, float) and 0 <= score < math.inf}
+    elif "object_id" in body:
+        values["object_id"] = identifier(body["object_id"])
+    if "actor" in body:
+        values["source_actor"] = identifier(body["actor"])
+    if "published_at" in body:
+        values["occurred_at"] = timestamp(body["published_at"])
+    elif "occurred_at" in body:
+        require(type(body["occurred_at"]) is int and 0 <= body["occurred_at"] <= now() + 300,
+                422, "invalid_timestamp", "Invalid event timestamp.")
+        values["occurred_at"] = body["occurred_at"]
+    if values.get("occurred_at"):
+        require(values["occurred_at"] <= now() + 300, 422, "invalid_timestamp", "Event timestamp is in the future.")
+    if kind == "fixture.view_published":
+        require(isinstance(body.get("definition"), dict), 422, "invalid_event", "A view definition is required.")
+        values["definition"] = body["definition"]
+    return values
+
+
+class Envelope(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class Call(Envelope):
+    arguments: dict = Field(default_factory=dict)
+    approval_id: str | None = None
+
+
+class Decision(Envelope):
+    decision: Literal["approved", "declined"]
+
+
+class Record(Envelope):
+    id: str
+    data: dict
+    expected_version: int | None = Field(default=None, ge=0)
+
+
+class RequestLimits:
+    """Bound the complete body, including chunked uploads, before parsing."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        upstream = receive
+        if scope["method"] == "POST":
+            body = bytearray()
+            while True:
+                message = await upstream()
+                if message["type"] == "http.disconnect":
+                    return
+                body.extend(message.get("body", b""))
+                if len(body) > 256_000:
+                    error = PolicyError(413, "request_size", "Request is too large.")
+                    await JSONResponse(error.payload(str(uuid.uuid4())), status_code=413)(scope, upstream, send)
+                    return
+                if not message.get("more_body"):
+                    break
+            delivered = False
+
+            async def receive():
+                nonlocal delivered
+                if not delivered:
+                    delivered = True
+                    return {"type": "http.request", "body": bytes(body), "more_body": False}
+                return await upstream()
+
+        async def send_headers(message):
+            if message["type"] == "http.response.start":
+                headers = message.setdefault("headers", [])
+                cid = scope.get("state", {}).get("correlation")
+                if cid:
+                    headers.append((b"x-correlation-id", cid.encode()))
+                headers.append((b"cache-control", b"no-store"))
+            await send(message)
+
+        await self.app(scope, receive, send_headers)
+
+
+class DynamicServer(Server):
+    def create_initialization_options(self, notification_options=None, experimental_capabilities=None):
+        return super().create_initialization_options(NotificationOptions(tools_changed=True), experimental_capabilities)
+
+
+def discovery_limits(profile, roles):
+    if "evaluator" not in roles:
+        return 120, 60
+    if profile == "fixture":
+        return 4000, 2000
+    return 1000, 500
+
+
+def create_app(settings=None, adapter=None):
+    profile = os.environ.get("SYNAPSEIQ_PROFILE", "fixture")
+    if profile not in {"fixture", "azure"}:
+        raise ValueError("Invalid SYNAPSEIQ_PROFILE")
+    if settings is None:
+
+        path = os.environ.get("SYNAPSEIQ_WORKSPACES_FILE")
+        raw_settings = os.environ.get("SYNAPSEIQ_WORKSPACES_JSON")
+        settings = json.loads(raw_settings or Path(path or FIXTURES / "workspaces.json").read_text())
+        if profile == "azure" and not (path or raw_settings):
+            raise ValueError("Azure mode requires a workspace configuration file")
+    settings = {workspace: value for workspace, value in settings.items()}
+    aliases = {route_id(workspace): workspace for workspace in settings}
+    if len(aliases) != len(settings) or any(
+        not entry["allowed_schemas"] or not 1 <= entry.get("max_rows", 1000) <= 1000
+        for entry in settings.values()
+    ):
+        raise ValueError("Invalid workspace configuration or limits")
+    database = os.environ.get("SYNAPSEIQ_DATABASE_URL", "sqlite:///backend/synapseiq.sqlite")
+    if profile == "azure" and not database.startswith("postgresql+psycopg://"):
+        raise ValueError("Azure mode requires a Postgres database")
+    auth = Auth(profile)
+    store = Store(database)
+    source = adapter or (Azure(settings) if profile == "azure" else Fixture())
+    source.store = store
+    interval = max(1, int(os.environ.get("SYNAPSEIQ_POLL_SECONDS", "300")))
+    catalog = Catalog(store, source, settings, max(interval * 3, 10))
+    tools = Tools(catalog, source, store, settings)
+    server = DynamicServer("synapseiq")
+    manager = StreamableHTTPSessionManager(app=server, json_response=True, stateless=False)
+    sessions = {}
+    stream_sessions = {}
+
+    def resolve(value):
+        result = value if value in settings else aliases.get(value)
+        require(result, 404, "workspace_unavailable", "Workspace unavailable.")
+        return result
+
+    def workspace_access(request, workspace, *roles):
+        key = resolve(workspace)
+        who = auth.authenticate(request.headers.get("Authorization"))
+        who.access(key, *roles)
+        return key, who
+
+    def correlation(request):
+        if not hasattr(request.state, "correlation"):
+            request.state.correlation = identifier(request.headers.get("X-Correlation-ID", str(uuid.uuid4())))
+        return request.state.correlation
+
+    def list_tools(request, workspace, who):
+        limits = discovery_limits(profile, who.access(workspace).roles)
+        store.rate_limit(workspace, who.actor, "discovery", *limits, "discovery")
+        return tools.list(workspace, who)
+
+    async def notify(workspace):
+        for session_id, (session, who, previous) in list(stream_sessions.items()):
+            if session_id not in sessions or (who.expires_at is not None and who.expires_at <= now()):
+                stream_sessions.pop(session_id, None)
+                continue
+            if sessions[session_id][1] != workspace:
+                continue
+            try:
+                # Re-evaluate the scoped revision so restricted changes do not leak.
+                revision = (await run_in_threadpool(tools.list, workspace, who))["revision"]
+                if revision != previous:
+                    with anyio.fail_after(2):
+                        await session.send_tool_list_changed()
+                    stream_sessions[session_id] = (session, who, revision)
+            except (PolicyError, TimeoutError, anyio.BrokenResourceError, anyio.ClosedResourceError):
+                stream_sessions.pop(session_id, None)
+
+    async def poll():
+        while True:
+            for key, owner in list(sessions.items()):
+                if now() - owner[2] > 1200:
+                    async def discard(_):
+                        pass
+
+                    scope = {"type": "http", "method": "DELETE", "path": "/mcp",
+                             "headers": [(b"mcp-session-id", key.encode())]}
+                    try:
+                        await manager.handle_request(scope, None, discard)
+                    except Exception:
+                        logger.warning("mcp_session_cleanup_failed")
+                    sessions.pop(key, None)
+                    stream_sessions.pop(key, None)
+            for workspace in settings:
+                try:
+                    await run_in_threadpool(catalog.refresh, workspace)
+                    await notify(workspace)
+                except Exception:
+                    logger.warning("catalog_refresh_failed", extra={"workspace": workspace})
+            try:
+                await run_in_threadpool(store.prune)
+            except Exception:
+                logger.warning("rate_window_cleanup_failed")
+            await asyncio.sleep(interval)
+
+    @asynccontextmanager
+    async def lifespan(_):
+        if os.environ.get("SYNAPSEIQ_MIGRATE", "1") == "1":
+            await run_in_threadpool(store.migrate)
+        async with manager.run():
+            task = asyncio.create_task(poll())
+            try:
+                yield
+            finally:
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
+        await run_in_threadpool(store.engine.dispose)
+
+    app = FastAPI(title="SynapseIQ governed backend", version="1", lifespan=lifespan,
+                  docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.store, app.state.catalog, app.state.tools = store, catalog, tools
+
+    app.add_middleware(RequestLimits)
+
+    @app.exception_handler(PolicyError)
+    async def policy_error(request, exc):
+        cid = getattr(request.state, "correlation", str(uuid.uuid4()))
+        headers = {"WWW-Authenticate": "Bearer"} if exc.status == 401 else {}
+        if exc.status == 429:
+            headers["Retry-After"] = str(exc.details["retry_after"])
+        return JSONResponse(exc.payload(cid), status_code=exc.status, headers=headers)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request, exc):
+        return await policy_error(request, PolicyError(422, "invalid_request", "Request does not match its schema."))
+
+    @app.exception_handler(Exception)
+    async def server_error(request, exc):
+        logger.error("backend_request_failed", extra={"failure_type": type(exc).__name__})
+        return await policy_error(request, PolicyError(503, "backend_unavailable", "The backend could not finish this request."))
+
+    @app.get("/health")
+    def health():
+        return {"status": "ok", "profile": profile}
+
+    @app.get("/ready")
+    def ready(response: Response):
+        available = all((snapshot := store.snapshot(workspace)) and now() - snapshot["checked_at"] <= catalog.max_age
+                        for workspace in settings)
+        response.status_code = 200 if available else 503
+        return {"status": "ready" if available else "waiting"}
+
+    @app.get("/v1/workspaces")
+    def workspaces(request: Request):
+        who = auth.authenticate(request.headers.get("Authorization"))
+        correlation(request)
+        return {"actor": who.actor, "user": who.user, "workspaces": [
+            {"id": workspace, "route_id": route_id(workspace), "roles": sorted(grant.roles)}
+            for workspace, grant in sorted(who.grants.items()) if workspace in settings
+        ]}
+
+    @app.get("/v1/workspaces/{workspace}/tools")
+    def discover(workspace: str, request: Request):
+        workspace, who = workspace_access(request, workspace, *WORKSPACE_ROLES)
+        correlation(request)
+        return list_tools(request, workspace, who)
+
+    @app.post("/v1/workspaces/{workspace}/tools/{name}")
+    def call(workspace: str, name: str, call: Call, request: Request):
+        workspace, who = workspace_access(request, workspace, *WORKSPACE_ROLES)
+        cid = correlation(request)
+        request_key = identifier(request.headers.get("Idempotency-Key", cid))
+        return tools.execute(workspace, who, identifier(name), call.arguments, cid, request_key, call.approval_id)
+
+    @app.post("/admin/refresh")
+    async def refresh(request: Request):
+        body = bytearray()
+        async for chunk in request.stream():
+            body.extend(chunk)
+            require(len(body) <= 64_000, 413, "request_size", "Notification is too large.")
+        try:
+            raw = json.loads(body)
+        except (ValueError, RecursionError) as exc:
+            raise PolicyError(422, "invalid_event", "Catalog event is invalid JSON.") from exc
+        require(isinstance(raw, dict) and isinstance(raw.get("workspace_id"), str),
+                422, "invalid_event", "Catalog event requires a workspace.")
+        workspace = resolve(raw["workspace_id"])
+        if request.headers.get("Authorization"):
+            workspace, who = await run_in_threadpool(workspace_access, request, workspace, "notifier", "curator")
+        else:
+            who = auth.event_actor(workspace, request.headers.get("X-SynapseIQ-Timestamp", ""),
+                                   request.headers.get("X-SynapseIQ-Signature", ""), bytes(body), time.time())
+        event = event_payload(raw, workspace)
+        request.state.correlation = event["correlation_id"]
+        require(request.headers.get("Idempotency-Key", event["event_id"]) == event["event_id"]
+                and request.headers.get("X-Correlation-ID", event["correlation_id"]) == event["correlation_id"],
+                422, "invalid_event", "Event identifiers disagree with request headers.")
+        if event["event_type"].startswith("fixture."):
+            require(profile == "fixture", 403, "forbidden", "Synthetic publication is available only in fixture mode.")
+            who.access(workspace, "curator")
+        result = await run_in_threadpool(catalog.refresh, workspace, event, who.actor)
+        await notify(workspace)
+        return result
+
+    @app.get("/v1/workspaces/{workspace}/events")
+    def events(workspace: str, request: Request, after: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=200), since: str | None = None):
+        workspace, who = workspace_access(request, workspace, *WORKSPACE_ROLES)
+        grant = who.access(workspace)
+        correlation(request)
+        rows = store.records(workspace, "catalog_events", after=after, limit=limit, since=timestamp(since) if since else None)
+        visible_rows = []
+        can_see_relationships = False
+        visible_views = {}
+        if any(change["object_id"] in RETAIL_VIEWS or change["object_id"].startswith("copilot_views.")
+               for row in rows for change in row["data"]["changes"]):
+            try:
+                visible_views, _, _, _ = catalog.view(workspace, grant)
+                can_see_relationships = sources_allowed(visible_views, grant.row_scopes)
+            except PolicyError as exc:
+                if exc.code != "catalog_stale":
+                    raise
+        for row in rows:
+            data = row["data"]
+            changes = []
+            for change in data["changes"]:
+                allowed = grant.datasets if change["kind"] == "datasets" else grant.models
+                object_name = change["object_id"]
+                if object_name.startswith("copilot_outputs."):
+                    continue
+                if object_name in RETAIL_VIEWS and not can_see_relationships:
+                    continue
+                if (object_name.startswith("copilot_views.") and change["change"] != "removed"
+                        and object_name not in visible_views):
+                    continue
+                scoped = change["kind"] == "datasets" and grant.row_scopes
+                allowed_scope = (not scoped or (change["scope"] in grant.row_scopes)
+                                 or change["object_id"] in settings[workspace].get("public_datasets", []))
+                if allowed_scope and (allowed is None or change["object_id"] in allowed or change["stable_id"] in allowed):
+                    changes.append(change)
+            event = data.get("event", {})
+            object_id = event.get("object_id")
+            known_ids = {entry["object_id"] for entry in changes}
+            event_access = object_id in known_ids or event.get("event_type") == "model.drift" and (
+                grant.models is None or object_id in grant.models)
+            if changes or event_access:
+                info = {key: value for key, value in event.items() if key not in {"reviewed_view", "definition"}} if event_access else {}
+                visible_rows.append({"id": row["id"], "seq": row["seq"], "created_at": row["created_at"],
+                                     "data": {"changes": changes, **info}, **info,
+                                     "changes": changes, "workspace_id": workspace})
+        return {"events": visible_rows, "next_after": rows[-1]["seq"] if rows else after}
+
+    @app.get("/v1/workspaces/{workspace}/approvals")
+    def list_approvals(workspace: str, request: Request, limit: int = Query(50, ge=1, le=100)):
+        workspace, who = workspace_access(request, workspace, *WORKSPACE_ROLES)
+        return {"approvals": tools.approvals(workspace, who, limit)}
+
+    @app.get("/v1/workspaces/{workspace}/approvals/{approval_id}")
+    def get_approval(workspace: str, approval_id: str, request: Request):
+        workspace, who = workspace_access(request, workspace)
+        return tools.approval(workspace, who, approval_id, correlation(request))
+
+    @app.post("/v1/workspaces/{workspace}/approvals/{approval_id}")
+    def decide(workspace: str, approval_id: str, decision: Decision, request: Request):
+        workspace, who = workspace_access(request, workspace, "approver")
+        return tools.approval(workspace, who, approval_id, correlation(request), decision.decision)
+
+    @app.get("/v1/workspaces/{workspace}/records/{kind}")
+    def read_records(workspace: str, kind: str, request: Request, id: str | None = None,
+                     after: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=200),
+                     since: str | None = None, status: str | None = None):
+        workspace, who = workspace_access(request, workspace)
+        correlation(request)
+        rows = records.read(store, workspace, who, kind, record_id=identifier(id) if id else None,
+                            after=after, limit=limit, since=timestamp(since) if since else None, status=identifier(status) if status else None)
+        return {"records": rows, "next_after": rows[-1]["seq"] if len(rows) == limit and not id else None}
+
+    @app.post("/v1/workspaces/{workspace}/records/{kind}")
+    async def write_record(workspace: str, kind: str, record: Record, request: Request):
+        workspace, who = await run_in_threadpool(workspace_access, request, workspace)
+        result = await run_in_threadpool(records.write, store, workspace, who, kind, record.id, record.data,
+                                         record.expected_version, correlation(request))
+        if kind == "semantic":
+            await notify(workspace)
+        return result
+
+    @app.get("/v1/workspaces/{workspace}/glossary")
+    def glossary(workspace: str, request: Request):
+        workspace, who = workspace_access(request, workspace, *WORKSPACE_ROLES)
+        grant = who.access(workspace)
+        allowed, _, _, _ = catalog.view(workspace, grant)
+        correlation(request)
+        result = store.records(workspace, "glossary", latest=True, limit=200)
+        return {"workspace_id": workspace, "untrusted_content": True, "entries": [
+            {"id": row["id"], "version": row["version"], **records.scrub(row["data"])}
+            for row in result if row["data"].get("status") != "inactive"
+            and (not row["data"].get("object_name") or row["data"]["object_name"] in allowed)
+        ]}
+
+    def mcp_context():
+        context = server.request_context
+        request = context.request
+        return request, context.session, request.scope["synapseiq"]
+
+    @server.list_tools()
+    async def mcp_list():
+        request, session, (workspace, who, cid, _) = mcp_context()
+        try:
+            result = await run_in_threadpool(list_tools, request, workspace, who)
+        except PolicyError as exc:
+            from mcp.shared.exceptions import McpError
+            raise McpError(types.ErrorData(code=-32000, message=exc.message, data=exc.payload(cid))) from exc
+        key = request.headers.get("Mcp-Session-Id")
+        if key:
+            stream_sessions[key] = (session, replace(who, assertion=""), result["revision"])
+        return [types.Tool(name=item["name"], description=item["description"], inputSchema=item["inputSchema"],
+                           _meta={key: item[key] for key in ("dataset_id", "model_id", "model_version", "source", "untrusted_catalog_description",
+                                                             "row_grain", "source_dataset_ids", "reviewed_view") if key in item})
+                for item in result["tools"]]
+
+    @server.call_tool(validate_input=False)
+    async def mcp_call(name, arguments):
+        _, _, (workspace, who, cid, request_key) = mcp_context()
+        failed = False
+        try:
+            payload = await run_in_threadpool(tools.execute, workspace, who, identifier(name), arguments, cid, request_key)
+        except PolicyError as exc:
+            payload, failed = exc.payload(cid), True
+        return types.CallToolResult(content=[types.TextContent(type="text", text=canonical(payload))],
+                                    structuredContent=payload, isError=failed)
+
+    class MCPTransport:
+        async def __call__(self, scope, receive, send):
+            request = Request(scope, receive)
+            cid = str(uuid.uuid4())
+            try:
+                cid = correlation(request)
+                workspace, who = await run_in_threadpool(workspace_access, request,
+                                                         request.headers.get("X-Workspace-ID", ""), *WORKSPACE_ROLES)
+                request_key = identifier(request.headers.get("Idempotency-Key", cid))
+                session_id = request.headers.get("Mcp-Session-Id")
+                if session_id:
+                    owner = sessions.get(session_id)
+                    require(owner and owner[:2] == (who.actor, workspace), 404, "session_not_found", "Session unavailable.")
+                    sessions[session_id] = (*owner[:2], now())
+                else:
+                    require(len(sessions) < 2000, 503, "session_limit", "MCP session capacity is temporarily reached.")
+                    limits = discovery_limits(profile, who.access(workspace).roles)
+                    await run_in_threadpool(store.rate_limit, workspace, who.actor, "mcp/session",
+                                            *limits, "discovery")
+                if request.method == "GET":
+                    require(session_id, 400, "session_required", "Initialize an MCP session first.")
+                scope["synapseiq"] = workspace, who, cid, request_key
+                async def mark(message):
+                    if message["type"] == "http.response.start":
+                        for name, value in message.get("headers", []):
+                            if name.lower() == b"mcp-session-id":
+                                sessions[value.decode()] = (who.actor, workspace, now())
+                        if request.method == "DELETE" and 200 <= message["status"] < 300:
+                            sessions.pop(session_id, None)
+                            stream_sessions.pop(session_id, None)
+                    await send(message)
+                await manager.handle_request(scope, receive, mark)
+            except PolicyError as exc:
+                await JSONResponse(exc.payload(cid), status_code=exc.status)(scope, receive, send)
+
+    app.router.routes.append(Route("/mcp", MCPTransport(), methods=["GET", "POST", "DELETE"]))
+    return app
+
+
+app = create_app()

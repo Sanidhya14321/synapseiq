@@ -1,0 +1,8 @@
+{
+  "request_fixture": "event_returns_nov.json",
+  "accepted": {"status": 202, "outbox_state": "delivered", "retry_delivers_identical_event": false},
+  "duplicate": {"status": 200, "outbox_state": "delivered", "persisted_event_count": 1},
+  "temporary_failure": {"status": 503, "outbox_state": "pending", "retry_delivers_identical_event": true},
+  "invalid_grant": {"status": 403, "outbox_state": "rejected", "operator_action": "Restore the named notifier grant and replay the original event"},
+  "stale_landing_event": {"status": "superseded_or_oversized", "catalog_event_created": false}
+}

@@ -1,0 +1,192 @@
+const assert = require("node:assert/strict");
+const { randomUUID } = require("node:crypto");
+const { resolve, join } = require("node:path");
+const { chromium } = require(resolve(process.env.SYNAPSEIQ_PLAYWRIGHT_MODULE || "ui/.state/browser/node_modules/playwright"));
+const base = process.env.SYNAPSEIQ_CHAT_URL || "http://127.0.0.1:8002";
+const backend = process.env.SYNAPSEIQ_TEST_BACKEND_URL || "http://127.0.0.1:8000";
+const evidence = process.env.SYNAPSEIQ_WEB_SCREENSHOTS;
+const password = process.env.SYNAPSEIQ_FIXTURE_UI_PASSWORD || "local-demo";
+
+async function signIn(page, role) {
+  await page.goto(base);
+  await page.getByRole("combobox", { name: "Fixture role" }).selectOption(role);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByRole("heading", { name: "Workspace overview" }).waitFor();
+}
+async function route(page, name) {
+  await page.getByRole("navigation").getByRole("button", { name, exact: true }).click();
+  await page.getByRole("heading", { name, level: 1, exact: true }).waitFor();
+}
+async function ask(page, question) {
+  await page.getByRole("textbox", { name: "Ask a question", exact: true }).fill(question);
+  await page.getByRole("button", { name: "Send question" }).click();
+  const answer = page.locator(".turn").last().locator(".answer:not(.waiting)");
+  await answer.waitFor();
+  return answer;
+}
+async function screenshot(page, name) {
+  if (evidence) await page.screenshot({path:join(evidence,name),fullPage:true});
+}
+
+async function main() {
+  const browser = await chromium.launch({channel:"chrome",headless:true});
+  try {
+    const desktop = await browser.newContext({viewport:{width:1440,height:1000},acceptDownloads:true});
+    const page = await desktop.newPage();
+    const errors=[];page.on("pageerror", error=>errors.push(error.message));
+    assert.equal((await page.request.get(base+"/workspace/api/retail/catalog")).status(),401);
+    await signIn(page,"reviewer");
+    await screenshot(page,"workspace-overview.png");
+    assert.equal((await page.request.post(base+"/workspace/api/retail/ask",{data:{}})).status(),403);
+    assert.equal((await page.request.post(base+"/workspace/api/retail/ask",{
+      headers:{Origin:"https://untrusted.invalid","X-SynapseIQ-UI":"1"},
+      data:{question:"Count orders",thread_id:"browser-cross-origin",request_id:"browser-cross-origin"},
+    })).status(),403);
+
+    await route(page,"Data catalog");
+    const eventId=randomUUID();
+    const published=await page.request.post(backend+"/admin/refresh",{
+      headers:{Authorization:"Bearer dev-notifier","X-Correlation-ID":eventId},
+      data:{workspace_id:"retail",event_id:eventId,source_run_id:eventId,correlation_id:eventId,
+        event_type:"dataset.published",asset:{id:"curated.returns_nov",kind:"dataset",schema:"curated",name:"returns_nov"}},
+    });
+    assert.equal(published.status(),200);
+    await page.getByRole("button",{name:"Refresh catalog"}).click();
+    await page.getByRole("button",{name:"Describe curated.returns_nov"}).waitFor();
+    await page.getByRole("searchbox",{name:"Search datasets"}).fill("order_facts");
+    await page.getByRole("button",{name:"Describe curated.order_facts"}).click();
+    await page.getByRole("table",{name:"Dataset schema"}).waitFor();
+    await page.getByRole("button",{name:"Preview rows"}).click();
+    await page.getByRole("table",{name:"Query results"}).waitFor();
+    await page.getByRole("button",{name:"New conversation"}).click();
+    const answer = await ask(page,"What is the return rate by category?");
+    await answer.getByRole("columnheader",{name:"Return rate"}).waitFor();
+    await answer.getByText("SQL statements",{exact:true}).click();
+    await answer.locator("pre").filter({hasText:"SELECT"}).waitFor();
+    await answer.getByText("Sources, lineage & audit",{exact:true}).click();
+    await answer.getByRole("table",{name:"Answer sources"}).waitFor();
+    await screenshot(page,"workspace-query.png");
+    const filePromise=page.waitForEvent("download");
+    await answer.getByRole("button",{name:"Power BI project"}).click();
+    const file=await filePromise;assert.match(file.suggestedFilename(),/\.zip$/);
+    await answer.getByRole("button",{name:"Helpful"}).click();
+    await page.getByText("Feedback recorded.",{exact:true}).waitFor();
+    await answer.getByRole("button",{name:"Correct answer"}).click();
+    await page.getByLabel("What should change?").fill("Use returned orders as the numerator.");
+    await page.getByRole("button",{name:"Save correction"}).click();
+    await page.getByText("Correction saved.",{exact:true}).waitFor();
+    await page.reload();
+    await page.getByRole("columnheader",{name:"Return rate"}).waitFor();
+
+    await route(page,"Data catalog");
+    await page.getByRole("button",{name:"Run read-only SQL"}).click();
+    await page.getByLabel("SQL",{exact:true}).fill("SELECT COUNT(order_id) AS order_total FROM curated.orders");
+    await page.getByRole("button",{name:"Run operation"}).click();
+    await page.getByRole("columnheader",{name:"Order total"}).waitFor();
+
+    await route(page,"Models");
+    await page.getByRole("button",{name:"Run prediction"}).click();
+    await page.getByLabel("Category",{exact:true}).fill("Electronics");
+    await page.getByLabel("Order amount",{exact:true}).fill("240");
+    await page.getByLabel("Region",{exact:true}).fill("South");
+    await page.getByRole("button",{name:"Run operation"}).click();
+    await page.getByRole("columnheader",{name:"Return probability"}).waitFor();
+
+    // Requester and approver use separate cookie sessions. Resume executes only after the decision.
+    const operator=await browser.newPage();
+    await signIn(operator,"operator");
+    await route(operator,"Models");
+    await operator.getByRole("button",{name:"Check drift"}).click();
+    await operator.getByLabel("Table ref").selectOption("curated.order_facts");
+    await operator.getByRole("button",{name:"Run operation"}).click();
+    await operator.getByRole("heading",{name:"Approval required"}).waitFor();
+    assert.equal(await operator.getByRole("button",{name:"Approve",exact:true}).count(),0);
+    await route(page,"Approvals");
+    await page.getByRole("button",{name:"Review",exact:true}).click();
+    await page.getByRole("dialog").getByRole("button",{name:"Approve",exact:true}).click();
+    await page.getByText("Request approved.",{exact:true}).waitFor();
+    await operator.getByRole("button",{name:"Check decision & resume"}).click();
+    await operator.locator(".answer > .detail-list").getByText("Job ID",{exact:true}).waitFor();
+    await route(operator,"Pipelines & jobs");
+    await operator.getByRole("table",{name:"Job history"}).waitFor();
+    await operator.getByRole("button",{name:"Check status"}).click();
+    await operator.getByText("Drift detected",{exact:true}).waitFor();
+
+    await route(page,"Pipelines & jobs");
+    await page.getByRole("button",{name:/^Run pipeline/}).click();
+    await page.getByRole("button",{name:"Run operation"}).click();
+    await page.getByRole("heading",{name:"Approval required"}).waitFor();
+    await page.getByRole("button",{name:"Approve",exact:true}).click();
+    await page.locator(".turn").last().locator(".answer > .detail-list").getByText("Job ID",{exact:true}).waitFor();
+    await route(page,"Pipelines & jobs");
+    await page.getByRole("button",{name:/^Author pipeline/}).click();
+    await page.getByLabel("Hour UTC").fill("8");
+    await page.getByLabel("Minute UTC").fill("30");
+    await page.getByLabel("Action",{exact:true}).selectOption("validate");
+    await page.getByRole("button",{name:"Run operation"}).click();
+    await page.getByRole("heading",{name:"Approval required"}).waitFor();
+    await page.getByRole("button",{name:"Decline",exact:true}).click();
+    await page.locator(".turn").last().getByText("Declined",{exact:true}).waitFor();
+
+    await route(page,"Pipelines & jobs");
+    await page.getByRole("button",{name:/^Write back/}).click();
+    await page.getByLabel("Order ID").fill("101");
+    await page.getByLabel("Region",{exact:true}).selectOption("South");
+    await page.getByLabel("Decision",{exact:true}).selectOption("reviewed");
+    await page.getByRole("button",{name:"Run operation"}).click();
+    await page.getByRole("heading",{name:"Approval required"}).waitFor();
+    await page.getByRole("button",{name:"Decline",exact:true}).click();
+    await page.locator(".turn").last().getByText("Declined",{exact:true}).waitFor();
+
+    await route(page,"Curator");
+    await page.getByRole("button",{name:"Semantic packs"}).click();
+    const pack=page.getByRole("heading",{name:"Retail analytics"}).locator("../..");
+    await pack.getByRole("button",{name:"Stage for review"}).click();
+    await page.getByText("Pack staging completed.",{exact:true}).waitFor();
+    await page.getByRole("button",{name:"Proposals",exact:true}).click();
+    await page.getByRole("button",{name:"Details",exact:true}).first().click();
+    await page.getByRole("dialog").getByRole("button",{name:"Approve",exact:true}).click();
+    await page.getByText("Proposal review completed.",{exact:true}).waitFor({timeout:80_000});
+    await page.getByRole("button",{name:"Evaluation history"}).click();
+    await page.getByRole("table",{name:"Evaluation history"}).waitFor();
+    await page.getByRole("button",{name:"Automation",exact:true}).click();
+    await page.getByRole("heading",{name:"Insight digest"}).locator("../..").getByRole("button",{name:"Run now"}).click();
+    await page.getByText("Digest completed.",{exact:true}).waitFor();
+    await route(page,"Activity");
+    await page.getByText(/insight digest/i).waitFor();
+    await page.getByRole("table",{name:"Audit trail"}).waitFor();
+    await route(page,"Integrations");
+    await page.getByRole("heading",{name:"Power BI"}).waitFor();
+
+    const federation=await browser.newPage();
+    await signIn(federation,"federated");
+    await route(federation,"Ask Synapse");
+    await federation.getByRole("button",{name:"Compare workspaces",exact:true}).click();
+    await federation.getByRole("checkbox",{name:"Warehouse"}).check();
+    await federation.getByRole("dialog").getByRole("textbox",{name:"Question"}).fill("Count orders");
+    await federation.getByRole("dialog").getByRole("button",{name:"Compare workspaces",exact:true}).click();
+    await federation.getByRole("table",{name:"Query results"}).nth(1).waitFor();
+
+    const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,deviceScaleFactor:1});
+    await signIn(mobile,"south");
+    await screenshot(mobile,"workspace-mobile.png");
+    assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth),390);
+    assert.deepEqual((await (await mobile.request.get(base+"/workspace/api/retail/approvals")).json()).approvals,[]);
+    await mobile.getByRole("button",{name:"Toggle navigation"}).click();
+    await route(mobile,"Ask Synapse");
+    const south=await ask(mobile,"Count orders");
+    await south.getByRole("cell",{name:"6",exact:true}).waitFor();
+    const denied=await ask(mobile,"Show all customer emails");
+    await denied.getByText("Denied",{exact:true}).waitFor();
+    assert.equal(await denied.getByRole("table").count(),0);
+    await mobile.getByRole("button",{name:"Toggle navigation"}).click();
+    await mobile.getByRole("button",{name:"Sign out"}).click();
+    await mobile.getByRole("button",{name:"Sign in",exact:true}).waitFor();
+    assert.deepEqual(errors,[]);
+    console.log("Web workspace passed: sign-in and scoping, catalog, queries and provenance, feedback and export, model scoring, approval/resume, jobs, Curator evaluation and digest, audit, federation, and mobile navigation.");
+  } finally {
+    await browser.close();
+  }
+}
+main().catch(error=>{console.error(error);process.exitCode=1;});

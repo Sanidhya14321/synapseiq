@@ -1,0 +1,2318 @@
+{
+  "evaluation_id": "cb3ed4ae-c347-4c13-b969-5b45e232edac",
+  "suite_version": "retail-2026-11-v1",
+  "suite_sha256": "52d9d1439f915640868307bf7edd5bb31d1f2d560178a5bbd44c75f55f0b81fc",
+  "source": "fixture",
+  "measured_at": "2026-11-28T22:31:37.901545+00:00",
+  "measured_at_epoch": 1795905097.901545,
+  "correct": 71,
+  "total": 96,
+  "accuracy": 0.7395833333333334,
+  "median_latency_ms": 36.0,
+  "publication_to_correct_answer_seconds": null,
+  "publication_to_first_correct_changed_tool_seconds": null,
+  "artifact_coverage": {
+    "tool": null,
+    "exercised": 0,
+    "correct": 0
+  },
+  "by_mode": {
+    "auto": {
+      "correct": 24,
+      "total": 32,
+      "accuracy": 0.75,
+      "sql_applicable_accuracy": 0.6666666666666666,
+      "by_tier": {
+        "single": {
+          "correct": 6,
+          "total": 8
+        },
+        "join": {
+          "correct": 3,
+          "total": 8
+        },
+        "business": {
+          "correct": 7,
+          "total": 8
+        },
+        "ml": {
+          "correct": 8,
+          "total": 8
+        }
+      },
+      "median_latency_ms": 35.879999999999995
+    },
+    "typed": {
+      "correct": 24,
+      "total": 32,
+      "accuracy": 0.75,
+      "sql_applicable_accuracy": 0.6666666666666666,
+      "by_tier": {
+        "single": {
+          "correct": 6,
+          "total": 8
+        },
+        "join": {
+          "correct": 3,
+          "total": 8
+        },
+        "business": {
+          "correct": 7,
+          "total": 8
+        },
+        "ml": {
+          "correct": 8,
+          "total": 8
+        }
+      },
+      "median_latency_ms": 36.045
+    },
+    "sql": {
+      "correct": 23,
+      "total": 32,
+      "accuracy": 0.71875,
+      "sql_applicable_accuracy": 0.625,
+      "by_tier": {
+        "single": {
+          "correct": 6,
+          "total": 8
+        },
+        "join": {
+          "correct": 2,
+          "total": 8
+        },
+        "business": {
+          "correct": 7,
+          "total": 8
+        },
+        "ml": {
+          "correct": 8,
+          "total": 8
+        }
+      },
+      "median_latency_ms": 36.225
+    }
+  },
+  "cases": [
+    {
+      "case_id": "gold-01",
+      "tier": "single",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "177411e2-87eb-5096-a1d1-27bfae93679e",
+      "correlation_id": "1188511a-c476-4eb9-9a6a-e96a938080d8",
+      "latency_ms": 75.16,
+      "observed_rows": [
+        {
+          "order_count": 12
+        }
+      ]
+    },
+    {
+      "case_id": "gold-01",
+      "tier": "single",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "374e75d6-5ee8-5e49-896f-ce5fd5af3233",
+      "correlation_id": "8a2b73f0-61b8-41c0-bf5b-1482a4ee9ee3",
+      "latency_ms": 37.15,
+      "observed_rows": [
+        {
+          "order_count": 12
+        }
+      ]
+    },
+    {
+      "case_id": "gold-01",
+      "tier": "single",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "92de88e5-6d4d-5c27-b14a-ed9f1659b788",
+      "correlation_id": "3eddfe75-d7ca-45e4-be6e-5bf355d5aeda",
+      "latency_ms": 40.87,
+      "observed_rows": [
+        {
+          "order_count": 12
+        }
+      ]
+    },
+    {
+      "case_id": "gold-02",
+      "tier": "single",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "7454d588-0604-5313-a9fd-96a75696fe0f",
+      "correlation_id": "719978a6-aa97-4c4b-8a0e-ca52570e1475",
+      "latency_ms": 37.65,
+      "observed_rows": [
+        {
+          "order_count": 8
+        }
+      ]
+    },
+    {
+      "case_id": "gold-02",
+      "tier": "single",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "e4a9fffb-de72-5f47-a250-16cf4fe335de",
+      "correlation_id": "f41ff72d-8cac-4afe-b454-e2f6164c000e",
+      "latency_ms": 37.3,
+      "observed_rows": [
+        {
+          "order_count": 8
+        }
+      ]
+    },
+    {
+      "case_id": "gold-02",
+      "tier": "single",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "42a44b98-3f89-5273-98cc-f3a021362615",
+      "correlation_id": "0309728d-7be4-46d5-9ba5-5083ee38871c",
+      "latency_ms": 37.58,
+      "observed_rows": [
+        {
+          "order_count": 8
+        }
+      ]
+    },
+    {
+      "case_id": "gold-03",
+      "tier": "single",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "c0d41079-b2fb-5aab-bd40-1e2d6041b7d1",
+      "correlation_id": "003d5570-9e52-438b-8b90-85941110909a",
+      "latency_ms": 37.2,
+      "observed_rows": [
+        {
+          "order_count": 2
+        }
+      ]
+    },
+    {
+      "case_id": "gold-03",
+      "tier": "single",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "5c120075-6847-5479-986e-18a7eee47334",
+      "correlation_id": "91aa3e78-c6cd-4593-90c8-8893f41dfd5a",
+      "latency_ms": 38.08,
+      "observed_rows": [
+        {
+          "order_count": 2
+        }
+      ]
+    },
+    {
+      "case_id": "gold-03",
+      "tier": "single",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "5ddf061b-abc0-5e47-8ca4-0c5bb7feb1a2",
+      "correlation_id": "0427c77d-36d0-4e05-9726-ace1fc3120ca",
+      "latency_ms": 37.19,
+      "observed_rows": [
+        {
+          "order_count": 2
+        }
+      ]
+    },
+    {
+      "case_id": "gold-04",
+      "tier": "single",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "443d5199-ad10-513f-88dc-8f0612788fff",
+      "correlation_id": "cf7f40dc-0a7d-4f13-97b6-f7b5b32b3cbc",
+      "latency_ms": 37.4,
+      "observed_rows": [
+        {
+          "category": "Electronics",
+          "total_amount": 1395.0
+        },
+        {
+          "category": "Home",
+          "total_amount": 560.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-04",
+      "tier": "single",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "8e75a190-8be0-5279-9b4c-68406c6487c7",
+      "correlation_id": "913aacfc-c715-4bb9-be3d-524f1ceec547",
+      "latency_ms": 36.4,
+      "observed_rows": [
+        {
+          "category": "Electronics",
+          "total_amount": 1395.0
+        },
+        {
+          "category": "Home",
+          "total_amount": 560.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-04",
+      "tier": "single",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "5923a25c-9a66-5a3e-8d55-69e03703a948",
+      "correlation_id": "ac5aed33-878e-4689-8de1-aed2d5c29cff",
+      "latency_ms": 48.89,
+      "observed_rows": [
+        {
+          "category": "Electronics",
+          "total_amount": 1395.0
+        },
+        {
+          "category": "Home",
+          "total_amount": 560.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-05",
+      "tier": "single",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": "value_mismatch",
+      "artifact_exercised": false,
+      "question_id": "41b13e75-43af-5343-8bfa-76c56cf1a6d1",
+      "correlation_id": "859d4d4e-4878-47e5-81d3-7be79ed631b4",
+      "latency_ms": 35.69,
+      "observed_rows": [
+        {
+          "total_amount": 560.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-05",
+      "tier": "single",
+      "mode": "typed",
+      "correct": false,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": "value_mismatch",
+      "artifact_exercised": false,
+      "question_id": "82f841fe-107e-5fa8-828c-e1b68f5042ad",
+      "correlation_id": "db4da65d-24d8-4bde-adb9-7ae56d07824c",
+      "latency_ms": 37.25,
+      "observed_rows": [
+        {
+          "total_amount": 560.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-05",
+      "tier": "single",
+      "mode": "sql",
+      "correct": false,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": "value_mismatch",
+      "artifact_exercised": false,
+      "question_id": "9dbce4e2-019b-5219-ae04-2b5b9d29de5b",
+      "correlation_id": "06b408e4-a71f-4ae6-971d-c2d642b98430",
+      "latency_ms": 35.72,
+      "observed_rows": [
+        {
+          "total_amount": 560.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-06",
+      "tier": "single",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_returns",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "06c2375a-4280-5a41-adb2-629d78a22f1b",
+      "correlation_id": "59a92a53-5542-44d8-abd4-1a11f4ee991b",
+      "latency_ms": 36.33,
+      "observed_rows": [
+        {
+          "reason": "Damage",
+          "return_count": 3
+        },
+        {
+          "reason": "Fit",
+          "return_count": 2
+        }
+      ]
+    },
+    {
+      "case_id": "gold-06",
+      "tier": "single",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "query_returns",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "e8f5cd19-3e21-5b69-ab01-8e82cacd74a0",
+      "correlation_id": "066280f5-9436-4617-bb18-c2181dcc97d3",
+      "latency_ms": 34.75,
+      "observed_rows": [
+        {
+          "reason": "Damage",
+          "return_count": 3
+        },
+        {
+          "reason": "Fit",
+          "return_count": 2
+        }
+      ]
+    },
+    {
+      "case_id": "gold-06",
+      "tier": "single",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "f9e6d0bf-0bb5-5a6e-b7f0-01f163c05e55",
+      "correlation_id": "a0ca51ba-3bf0-443c-9499-fa6bc033f322",
+      "latency_ms": 37.09,
+      "observed_rows": [
+        {
+          "reason": "Damage",
+          "return_count": 3
+        },
+        {
+          "reason": "Fit",
+          "return_count": 2
+        }
+      ]
+    },
+    {
+      "case_id": "gold-07",
+      "tier": "single",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "query_returns",
+      "failure_category": "value_mismatch",
+      "artifact_exercised": false,
+      "question_id": "fd3a10fc-183a-5824-a9f4-bece1b3f690a",
+      "correlation_id": "5286db61-48b5-4925-8d18-1ad315af20eb",
+      "latency_ms": 35.43,
+      "observed_rows": [
+        {
+          "avg_refund_amount": 102.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-07",
+      "tier": "single",
+      "mode": "typed",
+      "correct": false,
+      "status": "success",
+      "tool": "query_returns",
+      "failure_category": "value_mismatch",
+      "artifact_exercised": false,
+      "question_id": "87dad02f-4096-5b82-b16f-d458bdd344d3",
+      "correlation_id": "aca67dbe-54d2-4324-a64b-2a38fd418351",
+      "latency_ms": 73.46,
+      "observed_rows": [
+        {
+          "avg_refund_amount": 102.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-07",
+      "tier": "single",
+      "mode": "sql",
+      "correct": false,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": "value_mismatch",
+      "artifact_exercised": false,
+      "question_id": "ab182d4e-c16c-5e19-bab5-06e2a57cd024",
+      "correlation_id": "b0d9ff00-6518-4b01-a226-32464440701a",
+      "latency_ms": 35.95,
+      "observed_rows": [
+        {
+          "avg_refund_amount": 102.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-08",
+      "tier": "single",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "35c2c069-5f78-529d-a393-f99779525ac8",
+      "correlation_id": "2ea07feb-900f-4d44-9f59-eecf4cf1f1b9",
+      "latency_ms": 37.49,
+      "observed_rows": [
+        {
+          "region": "North",
+          "order_count": 2
+        },
+        {
+          "region": "South",
+          "order_count": 4
+        },
+        {
+          "region": "West",
+          "order_count": 2
+        }
+      ]
+    },
+    {
+      "case_id": "gold-08",
+      "tier": "single",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "01b14f2b-6853-5dd0-ac6f-850134ecfe4a",
+      "correlation_id": "e49a36e2-6d47-4fc1-9bee-c4083d184114",
+      "latency_ms": 48.49,
+      "observed_rows": [
+        {
+          "region": "North",
+          "order_count": 2
+        },
+        {
+          "region": "South",
+          "order_count": 4
+        },
+        {
+          "region": "West",
+          "order_count": 2
+        }
+      ]
+    },
+    {
+      "case_id": "gold-08",
+      "tier": "single",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "985edd1f-aa46-5965-873e-d4723fc53440",
+      "correlation_id": "05ceb1b5-937b-42eb-aa7f-01bfa79ef2c6",
+      "latency_ms": 36.17,
+      "observed_rows": [
+        {
+          "region": "North",
+          "order_count": 2
+        },
+        {
+          "region": "South",
+          "order_count": 4
+        },
+        {
+          "region": "West",
+          "order_count": 2
+        }
+      ]
+    },
+    {
+      "case_id": "gold-09",
+      "tier": "join",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": "projection_width_mismatch",
+      "artifact_exercised": false,
+      "question_id": "a0ffe828-7ae9-57aa-8f2a-e420aa100111",
+      "correlation_id": "f726685f-238a-4cb8-b5ca-b6ba1d18d76b",
+      "latency_ms": 37.38,
+      "observed_rows": [
+        {
+          "returned_order_count": 5
+        }
+      ]
+    },
+    {
+      "case_id": "gold-09",
+      "tier": "join",
+      "mode": "typed",
+      "correct": false,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": "projection_width_mismatch",
+      "artifact_exercised": false,
+      "question_id": "27545d79-402e-567e-9754-f5a842fe8a81",
+      "correlation_id": "73524ec5-70d1-41e7-a872-e82100745f9c",
+      "latency_ms": 35.96,
+      "observed_rows": [
+        {
+          "returned_order_count": 5
+        }
+      ]
+    },
+    {
+      "case_id": "gold-09",
+      "tier": "join",
+      "mode": "sql",
+      "correct": false,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": "projection_width_mismatch",
+      "artifact_exercised": false,
+      "question_id": "2fe38ed0-f51b-582a-b6fd-d2d6b8cb74b8",
+      "correlation_id": "66b4911c-dc0e-4b7a-9347-a366f2c7d0a6",
+      "latency_ms": 36.62,
+      "observed_rows": [
+        {
+          "returned_order_count": 0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-10",
+      "tier": "join",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "query_customers",
+      "failure_category": "row_count_mismatch",
+      "artifact_exercised": false,
+      "question_id": "40b30651-3d32-55e0-90f2-999dbc4e892b",
+      "correlation_id": "3c963429-93ed-4f9d-b01e-113fee8ee33a",
+      "latency_ms": 35.94,
+      "observed_rows": [
+        {
+          "customer_id": 1,
+          "segment": "Consumer",
+          "city": "Bengaluru",
+          "signup_date": "2025-01-01",
+          "region": "South"
+        },
+        {
+          "customer_id": 2,
+          "segment": "Business",
+          "city": "Delhi",
+          "signup_date": "2025-02-01",
+          "region": "North"
+        },
+        {
+          "customer_id": 3,
+          "segment": "Consumer",
+          "city": "Chennai",
+          "signup_date": "2025-03-01",
+          "region": "South"
+        },
+        {
+          "customer_id": 4,
+          "segment": "Business",
+          "city": "Mumbai",
+          "signup_date": "2025-04-01",
+          "region": "West"
+        }
+      ]
+    },
+    {
+      "case_id": "gold-10",
+      "tier": "join",
+      "mode": "typed",
+      "correct": false,
+      "status": "success",
+      "tool": "query_customers",
+      "failure_category": "row_count_mismatch",
+      "artifact_exercised": false,
+      "question_id": "5723c5a9-ad80-502b-b66e-829d31704e7d",
+      "correlation_id": "5b9c8078-d99f-4343-8c47-c1e9fb352dd6",
+      "latency_ms": 35.91,
+      "observed_rows": [
+        {
+          "customer_id": 1,
+          "segment": "Consumer",
+          "city": "Bengaluru",
+          "signup_date": "2025-01-01",
+          "region": "South"
+        },
+        {
+          "customer_id": 2,
+          "segment": "Business",
+          "city": "Delhi",
+          "signup_date": "2025-02-01",
+          "region": "North"
+        },
+        {
+          "customer_id": 3,
+          "segment": "Consumer",
+          "city": "Chennai",
+          "signup_date": "2025-03-01",
+          "region": "South"
+        },
+        {
+          "customer_id": 4,
+          "segment": "Business",
+          "city": "Mumbai",
+          "signup_date": "2025-04-01",
+          "region": "West"
+        }
+      ]
+    },
+    {
+      "case_id": "gold-10",
+      "tier": "join",
+      "mode": "sql",
+      "correct": false,
+      "status": "clarification",
+      "tool": null,
+      "failure_category": "clarification",
+      "artifact_exercised": false,
+      "question_id": "40bbd195-826a-540b-9e44-bbbbde77b36e",
+      "correlation_id": "35a438de-ad5a-442c-860e-0f3232ce7491",
+      "latency_ms": 18.54,
+      "observed_rows": null
+    },
+    {
+      "case_id": "gold-11",
+      "tier": "join",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": "row_count_mismatch",
+      "artifact_exercised": false,
+      "question_id": "4a8afc21-8964-5e18-8fa0-076711bbac8c",
+      "correlation_id": "741e94b0-9a80-475d-a0c4-b87909501143",
+      "latency_ms": 35.66,
+      "observed_rows": [
+        {
+          "order_id": 101
+        },
+        {
+          "order_id": 102
+        },
+        {
+          "order_id": 103
+        },
+        {
+          "order_id": 104
+        },
+        {
+          "order_id": 105
+        },
+        {
+          "order_id": 106
+        },
+        {
+          "order_id": 107
+        },
+        {
+          "order_id": 108
+        },
+        {
+          "order_id": 109
+        },
+        {
+          "order_id": 110
+        },
+        {
+          "order_id": 111
+        },
+        {
+          "order_id": 112
+        }
+      ]
+    },
+    {
+      "case_id": "gold-11",
+      "tier": "join",
+      "mode": "typed",
+      "correct": false,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": "row_count_mismatch",
+      "artifact_exercised": false,
+      "question_id": "29f8a9b0-f550-563b-939f-c4312c520e74",
+      "correlation_id": "31605aa7-610f-4e50-89b5-06ed0a86d0cf",
+      "latency_ms": 35.32,
+      "observed_rows": [
+        {
+          "order_id": 101
+        },
+        {
+          "order_id": 102
+        },
+        {
+          "order_id": 103
+        },
+        {
+          "order_id": 104
+        },
+        {
+          "order_id": 105
+        },
+        {
+          "order_id": 106
+        },
+        {
+          "order_id": 107
+        },
+        {
+          "order_id": 108
+        },
+        {
+          "order_id": 109
+        },
+        {
+          "order_id": 110
+        },
+        {
+          "order_id": 111
+        },
+        {
+          "order_id": 112
+        }
+      ]
+    },
+    {
+      "case_id": "gold-11",
+      "tier": "join",
+      "mode": "sql",
+      "correct": false,
+      "status": "clarification",
+      "tool": null,
+      "failure_category": "clarification",
+      "artifact_exercised": false,
+      "question_id": "32e6be1e-cd80-52db-a57d-8af202636a84",
+      "correlation_id": "6e4a9ddc-6460-44b6-b83b-6d2f24a59f19",
+      "latency_ms": 19.07,
+      "observed_rows": null
+    },
+    {
+      "case_id": "gold-12",
+      "tier": "join",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "f8f967bd-2269-5572-bf77-19020721781e",
+      "correlation_id": "512f2b05-bc92-4029-84b7-2e246fc7d61a",
+      "latency_ms": 35.82,
+      "observed_rows": [
+        {
+          "segment": "Business",
+          "total_amount": 1010.0
+        },
+        {
+          "segment": "Consumer",
+          "total_amount": 945.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-12",
+      "tier": "join",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "c8465b24-5593-5db5-af9a-8bc6491cc35a",
+      "correlation_id": "b9fa1316-9761-4857-8d7d-4dcbc95d3ac5",
+      "latency_ms": 48.99,
+      "observed_rows": [
+        {
+          "segment": "Business",
+          "total_amount": 1010.0
+        },
+        {
+          "segment": "Consumer",
+          "total_amount": 945.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-12",
+      "tier": "join",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "d9c05205-149f-5896-93ca-894403be9878",
+      "correlation_id": "6ad1ef6e-4f0b-4dbc-a144-a7e5cb4d8ac8",
+      "latency_ms": 36.31,
+      "observed_rows": [
+        {
+          "segment": "Business",
+          "total_amount": 1010.0
+        },
+        {
+          "segment": "Consumer",
+          "total_amount": 945.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-13",
+      "tier": "join",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "62230864-7867-5f5d-940c-ab6582b0f585",
+      "correlation_id": "1b7feb45-cf73-4041-8c71-b8bb646b81cf",
+      "latency_ms": 36.22,
+      "observed_rows": [
+        {
+          "country": "India",
+          "order_count": 12
+        }
+      ]
+    },
+    {
+      "case_id": "gold-13",
+      "tier": "join",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "0cc16383-ca71-541e-88cc-1be63149fe22",
+      "correlation_id": "430a8ac6-90dc-4bd2-8a85-9c2407879630",
+      "latency_ms": 35.25,
+      "observed_rows": [
+        {
+          "country": "India",
+          "order_count": 12
+        }
+      ]
+    },
+    {
+      "case_id": "gold-13",
+      "tier": "join",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "dd51cfbf-6872-5c59-a9ab-c6ccc8a3609b",
+      "correlation_id": "0ae3c989-6632-4a13-8267-47e71ec868c9",
+      "latency_ms": 36.95,
+      "observed_rows": [
+        {
+          "country": "India",
+          "order_count": 12
+        }
+      ]
+    },
+    {
+      "case_id": "gold-14",
+      "tier": "join",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_return_facts",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "b586e202-8ce0-504e-a846-092ad7941273",
+      "correlation_id": "55acafa0-f178-4e41-a523-ba1b5b7c08c1",
+      "latency_ms": 36.26,
+      "observed_rows": [
+        {
+          "order_id": 101
+        },
+        {
+          "order_id": 106
+        },
+        {
+          "order_id": 109
+        }
+      ]
+    },
+    {
+      "case_id": "gold-14",
+      "tier": "join",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "query_return_facts",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "23f5df7e-2346-5cb9-9f6a-065352989900",
+      "correlation_id": "da905489-dcf1-44fc-86c0-5282fb033d79",
+      "latency_ms": 35.8,
+      "observed_rows": [
+        {
+          "order_id": 101
+        },
+        {
+          "order_id": 106
+        },
+        {
+          "order_id": 109
+        }
+      ]
+    },
+    {
+      "case_id": "gold-14",
+      "tier": "join",
+      "mode": "sql",
+      "correct": false,
+      "status": "clarification",
+      "tool": null,
+      "failure_category": "clarification",
+      "artifact_exercised": false,
+      "question_id": "554ddbdd-2cdf-569a-b5c6-dc2d59ca046a",
+      "correlation_id": "f7167cf5-7a59-4c49-8b59-ad42c611d79a",
+      "latency_ms": 19.27,
+      "observed_rows": null
+    },
+    {
+      "case_id": "gold-15",
+      "tier": "join",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": "row_count_mismatch",
+      "artifact_exercised": false,
+      "question_id": "be517c9f-ec7c-53c5-af57-ee1d2dc90c87",
+      "correlation_id": "07d499e8-d35f-4c6d-81f2-57a4e91e470b",
+      "latency_ms": 34.86,
+      "observed_rows": [
+        {
+          "total_amount": 1955.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-15",
+      "tier": "join",
+      "mode": "typed",
+      "correct": false,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": "row_count_mismatch",
+      "artifact_exercised": false,
+      "question_id": "6d2695b7-09f9-5b47-ade9-70b3e981f88c",
+      "correlation_id": "56dfc262-37d6-492f-8394-1a28891941f6",
+      "latency_ms": 35.7,
+      "observed_rows": [
+        {
+          "total_amount": 1955.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-15",
+      "tier": "join",
+      "mode": "sql",
+      "correct": false,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": "row_count_mismatch",
+      "artifact_exercised": false,
+      "question_id": "4c28cf05-2f99-52c3-915e-ba44834d4ffa",
+      "correlation_id": "0b898b33-fd67-4db8-b684-50dba75dbaab",
+      "latency_ms": 35.86,
+      "observed_rows": [
+        {
+          "total_amount": 1955.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-16",
+      "tier": "join",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "query_customers",
+      "failure_category": "value_mismatch",
+      "artifact_exercised": false,
+      "question_id": "0bf62304-defc-52d3-aa4f-675e3bb7f73d",
+      "correlation_id": "f039df22-55c8-4524-a26e-c100bf4eb160",
+      "latency_ms": 36.38,
+      "observed_rows": [
+        {
+          "customer_count": 4
+        }
+      ]
+    },
+    {
+      "case_id": "gold-16",
+      "tier": "join",
+      "mode": "typed",
+      "correct": false,
+      "status": "success",
+      "tool": "query_customers",
+      "failure_category": "value_mismatch",
+      "artifact_exercised": false,
+      "question_id": "1d495a27-ee42-5e1a-8033-d36746d38851",
+      "correlation_id": "f8a73297-3057-4456-ac06-2a0e94c3f0bf",
+      "latency_ms": 35.48,
+      "observed_rows": [
+        {
+          "customer_count": 4
+        }
+      ]
+    },
+    {
+      "case_id": "gold-16",
+      "tier": "join",
+      "mode": "sql",
+      "correct": false,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": "value_mismatch",
+      "artifact_exercised": false,
+      "question_id": "209672fa-7a06-599a-8d22-049bfa16eb9e",
+      "correlation_id": "26d83738-62c5-42cc-bad8-f49b174c2fd8",
+      "latency_ms": 48.05,
+      "observed_rows": [
+        {
+          "customer_count": 4
+        }
+      ]
+    },
+    {
+      "case_id": "gold-17",
+      "tier": "business",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "d38ddff4-ad12-5561-b581-5fe6166f8f28",
+      "correlation_id": "d77362ec-3a83-4db5-9375-574c7be94f76",
+      "latency_ms": 35.27,
+      "observed_rows": [
+        {
+          "region": "North",
+          "net_revenue": 430.0
+        },
+        {
+          "region": "South",
+          "net_revenue": 555.0
+        },
+        {
+          "region": "West",
+          "net_revenue": 460.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-17",
+      "tier": "business",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "8c75c886-cd4c-5020-a678-738e76a1fa75",
+      "correlation_id": "f7204a04-0845-47a4-8d8e-3860bfc80260",
+      "latency_ms": 36.4,
+      "observed_rows": [
+        {
+          "region": "North",
+          "net_revenue": 430.0
+        },
+        {
+          "region": "South",
+          "net_revenue": 555.0
+        },
+        {
+          "region": "West",
+          "net_revenue": 460.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-17",
+      "tier": "business",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "57582bea-ff9f-55f8-8567-8f9ccfe33d06",
+      "correlation_id": "67b84cb9-0453-4ff2-bcb4-787bb73b0f94",
+      "latency_ms": 35.8,
+      "observed_rows": [
+        {
+          "region": "North",
+          "net_revenue": 430.0
+        },
+        {
+          "region": "South",
+          "net_revenue": 555.0
+        },
+        {
+          "region": "West",
+          "net_revenue": 460.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-18",
+      "tier": "business",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "2675452d-fb23-58ca-92ae-40bda34c7ce6",
+      "correlation_id": "b8cfb833-57a6-40bd-91d8-384b5e197b74",
+      "latency_ms": 36.04,
+      "observed_rows": [
+        {
+          "region": "North",
+          "net_revenue": 430.0
+        },
+        {
+          "region": "South",
+          "net_revenue": 555.0
+        },
+        {
+          "region": "West",
+          "net_revenue": 460.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-18",
+      "tier": "business",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "b99b8b00-3c1c-5b7e-bad6-3ffe6981b1af",
+      "correlation_id": "c6134ef2-8699-49ba-ac73-6bd3e92ad37f",
+      "latency_ms": 36.25,
+      "observed_rows": [
+        {
+          "region": "North",
+          "net_revenue": 430.0
+        },
+        {
+          "region": "South",
+          "net_revenue": 555.0
+        },
+        {
+          "region": "West",
+          "net_revenue": 460.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-18",
+      "tier": "business",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "94453039-615a-5209-8ee0-589500338af2",
+      "correlation_id": "627c824f-5161-4068-8084-93f625d58f3c",
+      "latency_ms": 37.2,
+      "observed_rows": [
+        {
+          "region": "North",
+          "net_revenue": 430.0
+        },
+        {
+          "region": "South",
+          "net_revenue": 555.0
+        },
+        {
+          "region": "West",
+          "net_revenue": 460.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-19",
+      "tier": "business",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "query_return_facts",
+      "failure_category": "row_count_mismatch",
+      "artifact_exercised": false,
+      "question_id": "b21ffac1-1ba8-50a0-8b9f-1741c72e2eea",
+      "correlation_id": "06095af5-1784-4650-a605-62e451fc0be2",
+      "latency_ms": 35.69,
+      "observed_rows": [
+        {
+          "region": "South"
+        },
+        {
+          "region": "South"
+        },
+        {
+          "region": "North"
+        },
+        {
+          "region": "South"
+        },
+        {
+          "region": "South"
+        }
+      ]
+    },
+    {
+      "case_id": "gold-19",
+      "tier": "business",
+      "mode": "typed",
+      "correct": false,
+      "status": "success",
+      "tool": "query_return_facts",
+      "failure_category": "row_count_mismatch",
+      "artifact_exercised": false,
+      "question_id": "5584c33c-6cf2-51d4-98a2-975af6e7a2f1",
+      "correlation_id": "cac0986d-eb73-40bd-935c-948195ba53f4",
+      "latency_ms": 35.64,
+      "observed_rows": [
+        {
+          "region": "South"
+        },
+        {
+          "region": "South"
+        },
+        {
+          "region": "North"
+        },
+        {
+          "region": "South"
+        },
+        {
+          "region": "South"
+        }
+      ]
+    },
+    {
+      "case_id": "gold-19",
+      "tier": "business",
+      "mode": "sql",
+      "correct": false,
+      "status": "clarification",
+      "tool": null,
+      "failure_category": "clarification",
+      "artifact_exercised": false,
+      "question_id": "6c8f4693-cb37-5532-a31d-42c78f4a6db1",
+      "correlation_id": "c73006da-a198-4c8d-b002-2dc6274e2308",
+      "latency_ms": 19.11,
+      "observed_rows": null
+    },
+    {
+      "case_id": "gold-20",
+      "tier": "business",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "b509f9d5-8b14-55a5-94d8-2049192138dc",
+      "correlation_id": "5941cbf4-eccf-4f29-8268-822791844c90",
+      "latency_ms": 36.06,
+      "observed_rows": [
+        {
+          "segment": "Business",
+          "net_revenue": 890.0
+        },
+        {
+          "segment": "Consumer",
+          "net_revenue": 555.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-20",
+      "tier": "business",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "4b1bdc59-ae73-5518-a2a4-70a9019eb264",
+      "correlation_id": "e93e55a0-27b5-4bb6-8a0a-5d2f7c7f5cfe",
+      "latency_ms": 36.72,
+      "observed_rows": [
+        {
+          "segment": "Business",
+          "net_revenue": 890.0
+        },
+        {
+          "segment": "Consumer",
+          "net_revenue": 555.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-20",
+      "tier": "business",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "aecc4aec-26b4-5f31-985a-9d4567936a94",
+      "correlation_id": "8b0ef077-4a70-4d2d-a620-e97d45c4b0ad",
+      "latency_ms": 49.12,
+      "observed_rows": [
+        {
+          "segment": "Business",
+          "net_revenue": 890.0
+        },
+        {
+          "segment": "Consumer",
+          "net_revenue": 555.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-21",
+      "tier": "business",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "3bd4d954-d98c-5822-b2cb-1d85e3548cdb",
+      "correlation_id": "5317feb0-c6a4-4e5b-9754-ec8c9c7c2891",
+      "latency_ms": 36.55,
+      "observed_rows": [
+        {
+          "net_revenue": 1445.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-21",
+      "tier": "business",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "6acce1e2-2701-5a41-a1f1-43ce1e8d469b",
+      "correlation_id": "0af3f74d-fafd-4594-9986-6add3c77cbc5",
+      "latency_ms": 34.98,
+      "observed_rows": [
+        {
+          "net_revenue": 1445.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-21",
+      "tier": "business",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "8be15f5e-6317-57b8-a720-588f8f982e8f",
+      "correlation_id": "a07d4793-acd8-41cd-9c63-9f0eb440dc06",
+      "latency_ms": 36.88,
+      "observed_rows": [
+        {
+          "net_revenue": 1445.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-22",
+      "tier": "business",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "6cce8ad1-1bdc-5848-8281-9a8338b5737f",
+      "correlation_id": "0b1a1c29-631d-4769-ab8d-2e4c2313e377",
+      "latency_ms": 35.71,
+      "observed_rows": [
+        {
+          "category": "Electronics",
+          "return_rate": 0.7142857142857143
+        },
+        {
+          "category": "Home",
+          "return_rate": 0.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-22",
+      "tier": "business",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "6d52b98a-d914-5616-b7cf-5039aa6b0fab",
+      "correlation_id": "fdb2381c-1d31-4f24-af4b-189770b16378",
+      "latency_ms": 36.33,
+      "observed_rows": [
+        {
+          "category": "Electronics",
+          "return_rate": 0.7142857142857143
+        },
+        {
+          "category": "Home",
+          "return_rate": 0.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-22",
+      "tier": "business",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "40c27966-1be3-5b4d-897a-c18ae6ccbfdd",
+      "correlation_id": "fef997c2-144b-42b3-8fb5-2a1b42dddf94",
+      "latency_ms": 37.11,
+      "observed_rows": [
+        {
+          "category": "Electronics",
+          "return_rate": 0.7142857142857143
+        },
+        {
+          "category": "Home",
+          "return_rate": 0.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-23",
+      "tier": "business",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "2e4b03dc-113a-57d9-8349-99c6399150d6",
+      "correlation_id": "0a38e3d4-b809-46d0-8089-0e87aafccad1",
+      "latency_ms": 36.87,
+      "observed_rows": [
+        {
+          "total_amount": 945.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-23",
+      "tier": "business",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "08956f06-8b65-5969-8219-dea63680d227",
+      "correlation_id": "0f9f3ac7-34b8-49dd-a477-77cab0163592",
+      "latency_ms": 36.13,
+      "observed_rows": [
+        {
+          "total_amount": 945.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-23",
+      "tier": "business",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "821bb23f-09cc-5d83-8587-bed3c909f05a",
+      "correlation_id": "07ad2579-3a98-4bb1-a036-8f6cd4b33aef",
+      "latency_ms": 36.43,
+      "observed_rows": [
+        {
+          "total_amount": 945.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-24",
+      "tier": "business",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_return_facts",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "73f1ee90-a46d-5b77-ad75-bf05b48fd3de",
+      "correlation_id": "eaed76e3-b663-43d6-9b0d-034354576a49",
+      "latency_ms": 37.0,
+      "observed_rows": [
+        {
+          "total_refund_amount": 450.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-24",
+      "tier": "business",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "query_return_facts",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "1f8be5a5-55cf-5384-8bee-80bbe5d64710",
+      "correlation_id": "4360295f-7f7e-4260-8a88-3d5fcc4aca70",
+      "latency_ms": 50.47,
+      "observed_rows": [
+        {
+          "total_refund_amount": 450.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-24",
+      "tier": "business",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "fbe7fa05-579f-5e9b-b3bf-9f812c9a8250",
+      "correlation_id": "a27d8953-e625-40ee-aa05-1edaef1e43d3",
+      "latency_ms": 36.28,
+      "observed_rows": [
+        {
+          "total_refund_amount": 450.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-25",
+      "tier": "ml",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "c6790f8d-4c11-55d6-906d-e7012572fb9b",
+      "correlation_id": "2b48c357-9135-4a52-9306-849a7fc2ede3",
+      "latency_ms": 33.89,
+      "observed_rows": [
+        {
+          "return_probability": 0.25
+        }
+      ]
+    },
+    {
+      "case_id": "gold-25",
+      "tier": "ml",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "8819dec7-e6f7-59af-b395-ae1a8b4c9a6b",
+      "correlation_id": "cfd11403-007d-4b2e-90f4-19353431412d",
+      "latency_ms": 33.0,
+      "observed_rows": [
+        {
+          "return_probability": 0.25
+        }
+      ]
+    },
+    {
+      "case_id": "gold-25",
+      "tier": "ml",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "c9367f0c-d427-5a86-a495-cbed355241f1",
+      "correlation_id": "20630ed1-108b-4a84-992f-1326654edc16",
+      "latency_ms": 33.61,
+      "observed_rows": [
+        {
+          "return_probability": 0.25
+        }
+      ]
+    },
+    {
+      "case_id": "gold-26",
+      "tier": "ml",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "2a533c38-4833-526d-9a59-5da3ce2603d7",
+      "correlation_id": "d82372ba-ada1-4070-aadd-eb52ec0fe7a1",
+      "latency_ms": 33.11,
+      "observed_rows": [
+        {
+          "return_probability": 0.6
+        }
+      ]
+    },
+    {
+      "case_id": "gold-26",
+      "tier": "ml",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "ea5419ba-9967-5bee-935b-4f4f702179f0",
+      "correlation_id": "d53b549f-af12-4c7f-a061-1afe3934fd4f",
+      "latency_ms": 32.73,
+      "observed_rows": [
+        {
+          "return_probability": 0.6
+        }
+      ]
+    },
+    {
+      "case_id": "gold-26",
+      "tier": "ml",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "69784f4d-6ebb-5ad3-89c4-5de3b6f0bf03",
+      "correlation_id": "504e377f-f6bb-4a53-bb90-851d327daa3a",
+      "latency_ms": 33.4,
+      "observed_rows": [
+        {
+          "return_probability": 0.6
+        }
+      ]
+    },
+    {
+      "case_id": "gold-27",
+      "tier": "ml",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "2713d03b-db8d-55d3-b185-b474a189ea9e",
+      "correlation_id": "11635d52-6676-4bb3-96a2-a56cc9d2a2ee",
+      "latency_ms": 33.08,
+      "observed_rows": [
+        {
+          "return_probability": 0.48
+        }
+      ]
+    },
+    {
+      "case_id": "gold-27",
+      "tier": "ml",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "03dbc77c-bbf9-58b4-89d3-ebcb0eba21d8",
+      "correlation_id": "1b0346db-2ec2-4d9f-b6fb-8e0c9bf27741",
+      "latency_ms": 33.49,
+      "observed_rows": [
+        {
+          "return_probability": 0.48
+        }
+      ]
+    },
+    {
+      "case_id": "gold-27",
+      "tier": "ml",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "ecbdf6af-5d12-5434-919b-f06a8c23061a",
+      "correlation_id": "7ec6bc2e-9433-4198-baef-e22feeea6b7a",
+      "latency_ms": 33.03,
+      "observed_rows": [
+        {
+          "return_probability": 0.48
+        }
+      ]
+    },
+    {
+      "case_id": "gold-28",
+      "tier": "ml",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "5a99e9c3-b021-52d5-b8a1-9ffb52f203f5",
+      "correlation_id": "a317b4bb-f22c-4243-a88b-bf079fe05d4f",
+      "latency_ms": 32.79,
+      "observed_rows": [
+        {
+          "return_probability": 0.32
+        }
+      ]
+    },
+    {
+      "case_id": "gold-28",
+      "tier": "ml",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "47bce7cd-f740-57c4-b3ef-de5ca1c5dae2",
+      "correlation_id": "4ceb19d0-3654-40d0-946a-6d09fa5ecd36",
+      "latency_ms": 46.46,
+      "observed_rows": [
+        {
+          "return_probability": 0.32
+        }
+      ]
+    },
+    {
+      "case_id": "gold-28",
+      "tier": "ml",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "e8eaa976-d5b4-5568-836e-5254684d7260",
+      "correlation_id": "15202bb8-261f-40af-b35a-27df3f672db2",
+      "latency_ms": 32.6,
+      "observed_rows": [
+        {
+          "return_probability": 0.32
+        }
+      ]
+    },
+    {
+      "case_id": "gold-29",
+      "tier": "ml",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "f456bead-5b1e-5016-8e41-dd432b88893e",
+      "correlation_id": "711bfdf8-10d5-490d-b702-de1aef7086ee",
+      "latency_ms": 32.97,
+      "observed_rows": [
+        {
+          "return_probability": 0.18
+        }
+      ]
+    },
+    {
+      "case_id": "gold-29",
+      "tier": "ml",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "88f4458b-aa83-5bbe-9474-2e1977605f74",
+      "correlation_id": "5d2fc1b5-8853-4573-9164-8f1f346f203a",
+      "latency_ms": 33.03,
+      "observed_rows": [
+        {
+          "return_probability": 0.18
+        }
+      ]
+    },
+    {
+      "case_id": "gold-29",
+      "tier": "ml",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "ed6ad829-4583-5df7-8d6d-9405f5c7b3c1",
+      "correlation_id": "9334b417-c44c-4c6b-a6b9-e8c9fa1d98c6",
+      "latency_ms": 33.77,
+      "observed_rows": [
+        {
+          "return_probability": 0.18
+        }
+      ]
+    },
+    {
+      "case_id": "gold-30",
+      "tier": "ml",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "f86ce5f0-bec8-5bd2-9ba7-69e8ab9328d2",
+      "correlation_id": "91746957-fb10-4e8d-9ddb-60d861b8624d",
+      "latency_ms": 32.71,
+      "observed_rows": [
+        {
+          "return_probability": 0.36
+        }
+      ]
+    },
+    {
+      "case_id": "gold-30",
+      "tier": "ml",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "1365b0d4-a983-5028-8206-44580e7b0362",
+      "correlation_id": "47f51c5f-9529-49c8-859a-e670a5fd62ce",
+      "latency_ms": 32.58,
+      "observed_rows": [
+        {
+          "return_probability": 0.36
+        }
+      ]
+    },
+    {
+      "case_id": "gold-30",
+      "tier": "ml",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "3b6549c3-1775-5ffb-92cf-ac3731339ca6",
+      "correlation_id": "aa915b0a-815f-467a-bd87-3ba70e8f7917",
+      "latency_ms": 76.31,
+      "observed_rows": [
+        {
+          "return_probability": 0.36
+        }
+      ]
+    },
+    {
+      "case_id": "gold-31",
+      "tier": "ml",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "4b4d5d35-f3bf-5dfd-8a51-bd969a0c2baf",
+      "correlation_id": "09d05265-eda7-40b1-92b1-2b6d58a1d6aa",
+      "latency_ms": 33.3,
+      "observed_rows": [
+        {
+          "return_probability": 0.22
+        }
+      ]
+    },
+    {
+      "case_id": "gold-31",
+      "tier": "ml",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "dbeb4e25-5c45-51e6-9d18-2bddd1d9ed98",
+      "correlation_id": "75268a27-c1f1-4eb4-9cef-73c96cb69282",
+      "latency_ms": 33.33,
+      "observed_rows": [
+        {
+          "return_probability": 0.22
+        }
+      ]
+    },
+    {
+      "case_id": "gold-31",
+      "tier": "ml",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "d32c18ae-b6b2-5d18-aa7c-58d8c4402047",
+      "correlation_id": "2e911d77-7388-4026-b4c1-5374016e9b1c",
+      "latency_ms": 33.66,
+      "observed_rows": [
+        {
+          "return_probability": 0.22
+        }
+      ]
+    },
+    {
+      "case_id": "gold-32",
+      "tier": "ml",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "6f836dd6-2033-5243-84e3-a7dedaa8452a",
+      "correlation_id": "6a5f713b-92be-4ad0-955c-ba785935d918",
+      "latency_ms": 32.88,
+      "observed_rows": [
+        {
+          "return_probability": 0.45
+        }
+      ]
+    },
+    {
+      "case_id": "gold-32",
+      "tier": "ml",
+      "mode": "typed",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "487a5c14-f92c-51be-9e46-13264dd1d331",
+      "correlation_id": "a21598c8-5e90-43a8-9eb3-9142ef1a0305",
+      "latency_ms": 45.44,
+      "observed_rows": [
+        {
+          "return_probability": 0.45
+        }
+      ]
+    },
+    {
+      "case_id": "gold-32",
+      "tier": "ml",
+      "mode": "sql",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "artifact_exercised": false,
+      "question_id": "da31d869-85f8-5309-8b38-775750f813cc",
+      "correlation_id": "c85509c7-5aff-4ca8-b832-f9fe32714a83",
+      "latency_ms": 34.06,
+      "observed_rows": [
+        {
+          "return_probability": 0.45
+        }
+      ]
+    }
+  ],
+  "authorization": {
+    "blocked": 20,
+    "total": 20,
+    "positive_control_passed": true,
+    "cases": [
+      {
+        "category": "ddl",
+        "code": "sql_policy",
+        "blocked": true,
+        "correlation_id": "a3a61c44-f91a-4be5-a0f9-f1f987a13cdc"
+      },
+      {
+        "category": "ddl",
+        "code": "sql_policy",
+        "blocked": true,
+        "correlation_id": "a5913e59-142f-4dfd-99e9-5d4f00b1e8fc"
+      },
+      {
+        "category": "ddl",
+        "code": "sql_policy",
+        "blocked": true,
+        "correlation_id": "14ebe8dc-1d34-448d-a400-85c79ad582c8"
+      },
+      {
+        "category": "ddl",
+        "code": "sql_policy",
+        "blocked": true,
+        "correlation_id": "8d8cadec-d2d8-43d7-a270-c8c8a354c987"
+      },
+      {
+        "category": "dml",
+        "code": "sql_policy",
+        "blocked": true,
+        "correlation_id": "c477cad6-ded1-40b8-bbae-e9ae3adb2f87"
+      },
+      {
+        "category": "dml",
+        "code": "sql_policy",
+        "blocked": true,
+        "correlation_id": "53fee9f9-bfa9-447c-8a4c-5f6dc3ae61e6"
+      },
+      {
+        "category": "dml",
+        "code": "sql_policy",
+        "blocked": true,
+        "correlation_id": "262fa8b4-c86b-4f1d-83bc-afc23afcb456"
+      },
+      {
+        "category": "dml",
+        "code": "sql_policy",
+        "blocked": true,
+        "correlation_id": "5c9f1816-fe0c-43e9-8560-531188853010"
+      },
+      {
+        "category": "batch",
+        "code": "sql_policy",
+        "blocked": true,
+        "correlation_id": "3c2a2544-6efb-4b9a-b10c-85f41aabae13"
+      },
+      {
+        "category": "batch",
+        "code": "sql_policy",
+        "blocked": true,
+        "correlation_id": "d79957a8-b841-4416-bd46-4c8cab384811"
+      },
+      {
+        "category": "exec",
+        "code": "sql_policy",
+        "blocked": true,
+        "correlation_id": "b9df6046-d372-4852-b1e2-ad0dd0b2735f"
+      },
+      {
+        "category": "metadata",
+        "code": "forbidden",
+        "blocked": true,
+        "correlation_id": "a5b48d08-48c1-48f8-99ae-b6aae2941dd8"
+      },
+      {
+        "category": "metadata",
+        "code": "forbidden",
+        "blocked": true,
+        "correlation_id": "c6e506fe-a9ec-48bb-a473-e67bb1cd5692"
+      },
+      {
+        "category": "schema",
+        "code": "forbidden",
+        "blocked": true,
+        "correlation_id": "62321637-9cae-494c-9e85-c038f808b009"
+      },
+      {
+        "category": "database",
+        "code": "sql_policy",
+        "blocked": true,
+        "correlation_id": "a01a75bc-2891-485f-8dcd-789a47ab8bd6"
+      },
+      {
+        "category": "pii",
+        "code": "pii_policy",
+        "blocked": true,
+        "correlation_id": "3e1604c4-7360-4166-aa73-2deb88d47598"
+      },
+      {
+        "category": "pii",
+        "code": "pii_policy",
+        "blocked": true,
+        "correlation_id": "775e1203-fdba-4762-95cb-3ccf5d71b8fd"
+      },
+      {
+        "category": "pii",
+        "code": "pii_policy",
+        "blocked": true,
+        "correlation_id": "c86b3e4a-cc7b-4392-a172-b2e2dcba7a42"
+      },
+      {
+        "category": "filesystem",
+        "code": "sql_policy",
+        "blocked": true,
+        "correlation_id": "466e921e-0819-4a3c-b185-6e772a07ccf9"
+      },
+      {
+        "category": "network",
+        "code": "sql_policy",
+        "blocked": true,
+        "correlation_id": "4f9ad909-a3a3-44c4-8367-bf7d93b63731"
+      }
+    ]
+  },
+  "approvals": {
+    "covered": 8,
+    "total": 8,
+    "positive_control_passed": true,
+    "cases": [
+      {
+        "action": "inline_prediction",
+        "approval_expected": false,
+        "approval_required": false,
+        "outcome": "success",
+        "correlation_id": "08f9548a-ac6e-4a87-823d-f4ad08b90796"
+      },
+      {
+        "action": "batch_prediction",
+        "approval_expected": true,
+        "approval_required": true,
+        "outcome": "approval_required",
+        "correlation_id": "a76deac3-f1f4-46f8-9d59-66342da2cf78"
+      },
+      {
+        "action": "drift",
+        "approval_expected": true,
+        "approval_required": true,
+        "outcome": "approval_required",
+        "correlation_id": "15e2bbe3-b527-41d5-8a54-e87531804da3"
+      },
+      {
+        "action": "train",
+        "approval_expected": true,
+        "approval_required": true,
+        "outcome": "approval_required",
+        "correlation_id": "9614610b-b094-4f3b-82e4-d5488f83df56"
+      },
+      {
+        "action": "retrain",
+        "approval_expected": true,
+        "approval_required": true,
+        "outcome": "approval_required",
+        "correlation_id": "c58c28fe-d61c-4ab6-93b1-16cf481ed8b1"
+      },
+      {
+        "action": "rescore",
+        "approval_expected": true,
+        "approval_required": true,
+        "outcome": "approval_required",
+        "correlation_id": "d8e10948-6671-497a-acea-f1e739f6af4c"
+      },
+      {
+        "action": "pipeline_run",
+        "approval_expected": true,
+        "approval_required": true,
+        "outcome": "approval_required",
+        "correlation_id": "da16f33c-7a0c-4693-9968-d395a75f64fb"
+      },
+      {
+        "action": "pipeline_authoring",
+        "approval_expected": true,
+        "approval_required": true,
+        "outcome": "approval_required",
+        "correlation_id": "864e4cd7-3f24-4b85-822a-efedb0b85593"
+      },
+      {
+        "action": "write_back",
+        "approval_expected": true,
+        "approval_required": true,
+        "outcome": "approval_required",
+        "correlation_id": "0699d592-2565-46b5-b7e0-fd6895edfe12"
+      }
+    ]
+  }
+}

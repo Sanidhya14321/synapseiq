@@ -1,0 +1,90 @@
+const paths = {
+  overview: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 10h18M10 10v11"/>',
+  ask: '<path d="M21 11.5a7.5 7.5 0 0 1-7.5 7.5H7l-4 2 1.6-4.4A7.5 7.5 0 0 1 10.5 4h3a7.5 7.5 0 0 1 7.5 7.5Z"/><path d="M8 11h8m-8 4h5"/>',
+  catalog: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/>',
+  models: '<path d="m12 3 9 5v8l-9 5-9-5V8zM3 8l9 5 9-5m-9 5v8m-4.5-15.5 9 5"/>',
+  jobs: '<rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/><path d="M6 9v9h9M9 6h9v5m-2-2 2 2 2-2"/>',
+  approvals: '<path d="M12 22s7-3.3 7-10V5l-7-3-7 3v7c0 6.7 7 10 7 10Z"/><path d="m9 12 2 2 4-4"/>',
+  curator: '<path d="M7 3v3m10-3v3M5 6h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm-2 5h18m-12 5 2 2 4-4"/>',
+  activity: '<path d="M2 12h4l3-8 5 15 3-7h5"/>',
+  integrations: '<path d="M8 3v4m8-4v4m3 0H5v4a7 7 0 0 0 14 0V7Zm-7 11v4"/>',
+  chevrons: '<path d="m8 9 4-4 4 4m-8 6 4 4 4-4"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
+  right: '<path d="m9 6 6 6-6 6"/>',
+  arrow: '<path d="M4 12h16m-6-6 6 6-6 6"/>',
+  diagonal: '<path d="M7 17 17 7M7 7h10v10"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  search: '<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  refresh: '<path d="M20 8a8 8 0 0 0-13-3L4 8m0-5v5h5m-5 8a8 8 0 0 0 13 3l3-3m0 5v-5h-5"/>',
+  send: '<path d="M12 19V5m-6 6 6-6 6 6"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  x: '<path d="m6 6 12 12M18 6 6 18"/>',
+  chart: '<path d="M3 3v18h18M8 16v-4m5 4V7m5 9v-6"/>',
+  table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18m-18 5h18M10 4v16"/>',
+  code: '<path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-16-2 20"/>',
+  links: '<path d="m10 13 4-4m-6 7-2 2a3.5 3.5 0 0 1-5-5l5-5a3.5 3.5 0 0 1 5 0m2 8a3.5 3.5 0 0 0 5 0l5-5a3.5 3.5 0 0 0-5-5l-2 2" transform="translate(1 0) scale(.92)"/>',
+  download: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
+  check: '<path d="m4 12 5 5L20 6"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
+  filter: '<path d="M4 7h16M7 12h10m-7 5h4"/><circle cx="8" cy="7" r="1.5" fill="currentColor"/><circle cx="15" cy="12" r="1.5" fill="currentColor"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+  signout: '<path d="M10 4H4v16h6m1-8h10m-4-4 4 4-4 4"/>',
+  inbox: '<path d="m5 4-3 10v5a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1v-5L19 4Zm-3 10h6l2 3h4l2-3h6"/>',
+  compare: '<path d="M5 5h14m-14 7h10M5 19h14M17 9l3 3-3 3"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/>',
+  bolt: '<path d="m13 2-9 12h7l-1 8 10-12h-7z"/>',
+  circle: '<circle cx="12" cy="12" r="6"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 3h.01"/>',
+};
+
+export function icon(name, size=18) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.circle}</svg>`;
+}
+export const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"})[char]);
+export const word = value => String(value || "").replaceAll("_", " ").replaceAll(".", " ").replace(/\b(id|sql|ml|mcp|api|utc)\b/g, c => c.toUpperCase()).replace(/^./, c => c.toUpperCase());
+export const fmt = value => typeof value === "number" ? new Intl.NumberFormat(undefined, {maximumFractionDigits: 4}).format(value) : value == null ? "—" : typeof value === "object" ? JSON.stringify(value) : String(value);
+const formatCell = (key,value) => typeof value==="number" && value>=0 && value<=1 && /(?:^|_)(?:rate|probability)$/.test(key)
+  ? new Intl.NumberFormat(undefined,{style:"percent",maximumFractionDigits:2}).format(value) : fmt(value);
+export const num = value => new Intl.NumberFormat().format(value);
+export const pct = value => value == null ? "—" : `${Math.round(value * 100)}%`;
+export const short = value => { const text=String(value || ""); return text.length > 18 ? `${text.slice(0,8)}…${text.slice(-5)}` : text; };
+export const prettyDate = value => {
+  if (!value) return "—";
+  const d = new Date(typeof value === "number" && value < 1e12 ? value*1000 : value);
+  return Number.isNaN(+d) ? String(value) : new Intl.DateTimeFormat(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}).format(d);
+};
+export const labelWorkspace = value => {
+  const text=String(value || "");
+  const name=text.includes("/") ? text.split("/").filter(Boolean).at(-1) : text;
+  return word(name).replaceAll("-", " ");
+};
+export function badge(value) {
+  const text=String(value || "unknown").toLowerCase();
+  const type = ["success","active","available","approved","executed","published","completed","succeeded","ready","connected"].includes(text) ? "green" :
+    ["pending","queued","approval_required","submitting","running","evaluating"].includes(text) ? "amber" :
+    ["failed","error","declined","denied","expired","rejected","rolled_back"].includes(text) ? "red" : "neutral";
+  return `<span class="badge ${type}"><i></i>${esc(word(text))}</span>`;
+}
+export function empty(title, detail, glyph="inbox") {
+  return `<div class="empty">${icon(glyph,22)}<strong>${esc(title)}</strong><p>${esc(detail)}</p></div>`;
+}
+export function button(label, action, glyph, style="secondary", attr="") {
+  return `<button type="button" class="btn ${style}" data-action="${action}" ${attr}>${glyph ? icon(glyph,16) : ""}<span>${esc(label)}</span></button>`;
+}
+export function dataTable(rows, caption="Query results") {
+  if (!rows.length) return empty("No matching rows", "Try a wider filter or a different measure.", "table");
+  const columns = [...new Set(rows.slice(0,100).flatMap(Object.keys))];
+  return `<div class="table-wrap"><table aria-label="${esc(caption)}"><thead><tr>${columns.map(c=>`<th scope="col">${esc(word(c))}</th>`).join("")}</tr></thead><tbody>${rows.slice(0,100).map(row=>`<tr>${columns.map(c=>`<td class="${typeof row[c]==="number"?"numeric":""}">${esc(formatCell(c,row[c]))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${rows.length>100?`<p class="muted inset">Showing 100 of ${num(rows.length)} rows. Export for the complete result.</p>`:""}`;
+}
+export function chartFor(rows) {
+  if (rows.length<2 || rows.length>30) return "";
+  const columns=Object.keys(rows[0]);
+  const measure=columns.find(c=>rows.every(r=>typeof r[c]==="number" && Number.isFinite(r[c])));
+  const dimension=columns.find(c=>rows.every(r=>typeof r[c]==="string") && new Set(rows.map(r=>r[c])).size===rows.length);
+  if (!measure || !dimension) return "";
+  const max=Math.max(1,...rows.map(r=>Math.abs(r[measure])));
+  return `<div class="bars" aria-label="${esc(word(measure))} by ${esc(word(dimension))}">${rows.map(r=>`<div class="bar-row"><span>${esc(r[dimension])}</span><div class="bar-track"><i style="--fill:${Math.abs(r[measure])/max*100}%"></i></div><strong>${esc(formatCell(measure,r[measure]))}</strong></div>`).join("")}</div>`;
+}
+export const toolMeta = tool => tool?._meta || tool?.meta || {};
+export const recordData = record => record?.data || record || {};

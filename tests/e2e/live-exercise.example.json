@@ -1,0 +1,73 @@
+{
+  "onboarding_pipeline": "pl_ingest_returns",
+  "onboarding_tool": "query_returns_nov",
+  "onboarding_question": "How many rows are in the newly published November returns dataset?",
+  "removal_pipeline": "pl_remove_returns",
+  "raw_container": "landing",
+  "raw_blob": "vendor_synapseiq_e2e.parquet",
+  "raw_fixture": ".synapseiq/azure-seed/vendor_feed.parquet",
+  "raw_tool": "query_vendor_synapseiq_e2e",
+  "registration_job": {
+    "tool": "submit_spark_job",
+    "arguments": {
+      "operation": "train",
+      "parameters": {}
+    }
+  },
+  "model_tool": "predict_return_risk",
+  "model_row": {
+    "category": "Electronics",
+    "region": "South",
+    "order_amount": 210
+  },
+  "approved_jobs": [
+    {
+      "tool": "check_drift_return_risk",
+      "arguments": {
+        "table_ref": "curated.orders_nov"
+      }
+    },
+    {
+      "tool": "predict_return_risk",
+      "arguments": {
+        "table_ref": "curated.orders_nov"
+      }
+    },
+    {
+      "tool": "author_pipeline",
+      "arguments": {
+        "operation": "author_pipeline",
+        "parameters": {
+          "template": "daily_retail_refresh",
+          "hour_utc": 4,
+          "minute_utc": 30,
+          "action": "validate"
+        }
+      }
+    },
+    {
+      "tool": "write_back",
+      "arguments": {
+        "operation": "write_back",
+        "parameters": {
+          "order_id": 1,
+          "region": "East",
+          "decision": "reviewed"
+        }
+      }
+    }
+  ],
+  "curator_signal_questions": [
+    "How much net sales did each region retain after refunds?",
+    "Net revenue after deducting refunds by region"
+  ],
+  "curator_correction": "Use net order amounts after refunds without counting an order twice.",
+  "curator_pipeline": "pl_nightly_curator",
+  "digest_pipeline": "pl_daily_digest",
+  "anomaly_pipeline": "pl_daily_anomaly",
+  "onboarding_expected": [
+    [
+      69
+    ]
+  ]
+}

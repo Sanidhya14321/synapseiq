@@ -1,0 +1,19 @@
+{
+  "event_id": "0595d78b5fd6a8d422dbe7a77f4f0d86fdc00093706b5eb96581b59baffba742",
+  "event_type": "dataset.published",
+  "workspace_id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/demo/providers/microsoft.synapse/workspaces/demo",
+  "source_run_id": "synthetic-returns_nov-run",
+  "actor": "synthetic-publisher",
+  "correlation_id": "synthetic-returns_nov-run",
+  "published_at": "2026-11-28T00:00:00Z",
+  "asset": {
+    "kind": "dataset",
+    "name": "returns_nov",
+    "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/demo/providers/microsoft.synapse/workspaces/demo/datasets/synapseiq/curated/returns_nov",
+    "database": "synapseiq",
+    "schema": "curated",
+    "lineage": [
+      "lake/returns_nov.parquet"
+    ]
+  }
+}

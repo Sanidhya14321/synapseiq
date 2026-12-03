@@ -1,0 +1,10 @@
+{
+  "name": "retail",
+  "version": "1.0.0",
+  "distribution": "synthetic-example",
+  "proposals": [
+    {"type":"glossary","key":"net revenue","definition":{"term":"net revenue","definition":"Order amount less refunds, at order grain.","object_name":"curated.order_facts","sql_expression":"SUM(net_amount)"}},
+    {"type":"description","key":"curated.order_facts.returned_flag","definition":{"object_name":"curated.order_facts","column_name":"returned_flag","description":"1 when one or more returns are recorded against the order, 0 otherwise."}},
+    {"type":"view","key":"v_net_by_region","definition":{"source":"curated.order_facts","group_by":["region"],"metrics":{"net_revenue":["sum","net_amount"]}}}
+  ]
+}

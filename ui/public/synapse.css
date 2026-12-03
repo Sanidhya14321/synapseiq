@@ -1,0 +1,26 @@
+:root {
+  --primary: 173 74% 36%;
+  --radius: .75rem;
+}
+
+.dark {
+  --background: 218 38% 10%;
+  --card: 219 34% 14%;
+  --popover: 219 34% 14%;
+  --secondary: 218 28% 19%;
+  --muted: 218 28% 19%;
+  --border: 217 26% 24%;
+  --primary: 167 65% 50%;
+}
+
+#chat-input {
+  border-radius: 1rem;
+}
+
+table {
+  font-variant-numeric: tabular-nums;
+}
+
+table th {
+  text-align: left;
+}

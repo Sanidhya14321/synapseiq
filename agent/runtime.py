@@ -1,0 +1,312 @@
+import asyncio
+import json
+import logging
+import os
+import time
+from contextlib import asynccontextmanager
+
+import aiosqlite
+import httpx
+from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+from langgraph.types import Command
+
+from agent.config import Settings
+from agent.gateway import Actor, Gateway, ServiceError
+from agent.graph import Context, compile_graph, stable_id
+from agent.planner import AzurePlanner, DemoPlanner
+
+logger = logging.getLogger("synapseiq.chat")
+
+
+class Experience:
+    def __init__(self, gateway: Gateway, planner, graph, journal: aiosqlite.Connection):
+        self.gateway, self.planner, self.graph, self.journal = gateway, planner, graph, journal
+        # Bounded lock striping protects in-process graph replay and thread ordering.
+        self.locks = [asyncio.Lock() for _ in range(128)]
+
+    async def initialize(self):
+        await self.journal.execute("PRAGMA journal_mode=WAL")
+        await self.journal.execute("""
+            CREATE TABLE IF NOT EXISTS conversation_turn (
+                conversation TEXT NOT NULL,
+                question_id TEXT NOT NULL PRIMARY KEY,
+                input TEXT NOT NULL,
+                started REAL NOT NULL,
+                response TEXT,
+                status TEXT NOT NULL,
+                approval_id TEXT,
+                telemetry_pending INTEGER NOT NULL DEFAULT 0
+            )
+        """)
+        async with self.journal.execute("PRAGMA table_info(conversation_turn)") as cursor:
+            columns = {row["name"] for row in await cursor.fetchall()}
+        if "telemetry_pending" not in columns:
+            await self.journal.execute("ALTER TABLE conversation_turn ADD COLUMN telemetry_pending INTEGER NOT NULL DEFAULT 0")
+        await self.journal.execute("CREATE INDEX IF NOT EXISTS conversation_turn_lookup ON conversation_turn(conversation, started)")
+        await self.journal.commit()
+
+    @staticmethod
+    def conversation(actor: Actor, thread_id: str) -> str:
+        return stable_id("conversation", actor.workspace_id, actor.id, thread_id)
+
+    def lock(self, conversation: str):
+        return self.locks[hash(conversation) % len(self.locks)]
+
+    async def row(self, query: str, arguments: tuple) -> aiosqlite.Row | None:
+        async with self.journal.execute(query, arguments) as cursor:
+            return await cursor.fetchone()
+
+    async def history(self, conversation: str, current_id: str) -> list[dict]:
+        async with self.journal.execute(
+            "SELECT input, response FROM conversation_turn WHERE conversation=? AND question_id!=?"
+            " AND response IS NOT NULL ORDER BY started DESC LIMIT 4", (conversation, current_id),
+        ) as cursor:
+            rows = await cursor.fetchall()
+        return [
+            {"question": json.loads(row["input"])["question"], "tool": json.loads(row["response"])["tool"],
+             "status": json.loads(row["response"])["status"]}
+            for row in reversed(rows)
+        ]
+
+    async def ask(
+        self, actor: Actor, thread_id: str, question: str, request_id: str,
+        mode: str = "auto", curator_opt_in: bool = False, correlation_id: str | None = None,
+    ) -> dict:
+        conversation = self.conversation(actor, thread_id)
+        question_id = stable_id(conversation, request_id)
+        correlation = correlation_id or question_id
+        config = {"configurable": {"thread_id": question_id}}
+        request = {"question": question, "mode": mode, "curator_opt_in": curator_opt_in, "correlation_id": correlation}
+        async with self.lock(conversation):
+            row = await self.row("SELECT * FROM conversation_turn WHERE question_id=?", (question_id,))
+            if row and json.loads(row["input"]) != request:
+                raise ServiceError(409, "request_conflict", "That request ID has already been used.")
+            if row and row["response"]:
+                prior = json.loads(row["response"])
+                # If a process stopped after graph progress, prefer the persisted graph.
+                state = await self.graph.aget_state(config)
+                if prior["status"] != "approval_required" or state.interrupts:
+                    await self.sync_telemetry(actor, row)
+                    return prior
+            if not row:
+                active = await self.row(
+                    "SELECT status, approval_id FROM conversation_turn WHERE conversation=? "
+                    "AND status IN ('approval_required','running') ORDER BY started DESC LIMIT 1", (conversation,),
+                )
+                if active:
+                    code = "approval_pending" if active["status"] == "approval_required" else "request_pending"
+                    raise ServiceError(409, code, "Resolve or retry the active turn before starting a new one.",
+                                       {"approval_id": active["approval_id"]})
+                await self.journal.execute(
+                    "INSERT INTO conversation_turn (conversation, question_id, input, started, status) "
+                    "VALUES (?, ?, ?, ?, 'running')",
+                    (conversation, question_id, json.dumps(request), time.time()),
+                )
+                await self.journal.commit()
+                row = await self.row("SELECT * FROM conversation_turn WHERE question_id=?", (question_id,))
+            state = await self.graph.aget_state(config)
+            if not state.values or (state.next and not state.interrupts):
+                graph_input = None if state.values else {
+                    "question": question, "question_id": question_id, "correlation_id": correlation,
+                    "mode": mode, "history": await self.history(conversation, question_id), "attempts": 0,
+                }
+                await self.graph.ainvoke(graph_input, config, context=Context(actor, self.gateway, self.planner))
+            return await self.finish(actor, thread_id, row, config)
+
+    async def finish(self, actor: Actor, thread_id: str, row: aiosqlite.Row, config: dict) -> dict:
+        state = await self.graph.aget_state(config)
+        values = state.values
+        status = "approval_required" if state.interrupts else values["status"]
+        request = json.loads(row["input"])
+        response = {
+            "status": status, "question_id": row["question_id"], "correlation_id": request["correlation_id"],
+            "thread_id": thread_id, "workspace_id": actor.workspace_id, "actor": actor.id,
+            "answer": "This operation needs approval." if state.interrupts else values.get("answer", ""),
+            "tool": values.get("tool"), "result": values.get("result"),
+            "approval": values.get("approval") if state.interrupts else None,
+            "attempts": values.get("attempts", 0),
+            "latency_ms": round((time.time() - row["started"]) * 1000),
+        }
+        if status == "error" and values.get("failure_code"):
+            response["failure_code"] = values["failure_code"]
+        approval_id = values.get("approval", {}).get("approval_id") if values.get("approval") else None
+        if status != "approval_required" and row["approval_id"]:
+            # Waiting for a human is recorded separately from answer latency.
+            response["latency_ms"] = json.loads(row["response"])["latency_ms"]
+        needs_record = status != "approval_required"
+        await self.journal.execute(
+            "UPDATE conversation_turn SET response=?, status=?, approval_id=?, telemetry_pending=? WHERE question_id=?",
+            (json.dumps(response, ensure_ascii=False), status, approval_id, needs_record, row["question_id"]),
+        )
+        await self.journal.commit()
+        if needs_record:
+            await self.sync_telemetry(actor, await self.row(
+                "SELECT * FROM conversation_turn WHERE question_id=?", (row["question_id"],)))
+        logger.info(
+            "chat_turn workspace_id=%s actor=%s question_id=%s correlation_id=%s tool=%s status=%s",
+            actor.workspace_id, actor.id, row["question_id"], request["correlation_id"], values.get("tool"), status,
+        )
+        return response
+
+    async def sync_telemetry(self, actor: Actor, row: aiosqlite.Row):
+        if not row["telemetry_pending"]:
+            return
+        response = json.loads(row["response"])
+        request = json.loads(row["input"])
+        await self.telemetry(actor, response, request)
+        await self.journal.execute("UPDATE conversation_turn SET telemetry_pending=0 WHERE question_id=?",
+                                   (row["question_id"],))
+        await self.journal.commit()
+
+    async def telemetry(self, actor: Actor, response: dict, request: dict):
+        result = response.get("result") or {}
+        rows = result.get("rows")
+        sources = [item for item in (result.get("sources") or []) if isinstance(item, dict)]
+        await self.gateway.record(actor, "questions", response["question_id"], {
+            "workspace_id": actor.workspace_id, "actor": actor.id, "question_id": response["question_id"],
+            "thread_id": response["thread_id"], "question": request["question"], "status": response["status"],
+            "curator_opt_in": request["curator_opt_in"], "latency_ms": response["latency_ms"],
+            "tools_used": [response["tool"]] if response["tool"] else [],
+            "retries": max(0, response["attempts"] - 1),
+            "sql": result.get("sql"),
+            "row_count": min(1000, len(rows)) if isinstance(rows, list) else None,
+            "source_run_id": result.get("source_run_id") or next(
+                (source["source_run_id"] for source in sources if source.get("source_run_id")), None),
+            "dataset_ids": result.get("dataset_ids") or [source["dataset_id"] for source in sources if source.get("dataset_id")],
+            "sources": [source["object_name"] for source in sources if source.get("object_name")],
+            "model_id": result.get("model_id"), "correlation_id": response["correlation_id"],
+        }, response["correlation_id"])
+
+    async def pending(self, actor: Actor, thread_id: str) -> list[dict]:
+        conversation = self.conversation(actor, thread_id)
+        async with self.journal.execute(
+            "SELECT response FROM conversation_turn WHERE conversation=? AND status='approval_required'", (conversation,),
+        ) as cursor:
+            rows = await cursor.fetchall()
+        return [json.loads(row["response"]) for row in rows]
+
+    async def decide(self, actor: Actor, thread_id: str, approval_id: str, decision: str) -> dict:
+        conversation = self.conversation(actor, thread_id)
+        async with self.lock(conversation):
+            row = await self.row(
+                "SELECT * FROM conversation_turn WHERE conversation=? AND approval_id=?", (conversation, approval_id),
+            )
+            if not row:
+                raise ServiceError(404, "approval_not_found", "Approval is unavailable for this conversation.")
+            previous = json.loads(row["response"]) if row["response"] else None
+            if row["status"] != "approval_required" and previous:
+                resolved = "declined" if previous["status"] == "declined" else "approved"
+                if decision not in ("resume", resolved):
+                    raise ServiceError(409, "approval_conflict", "This approval has already been decided.")
+                await self.sync_telemetry(actor, row)
+                return previous
+            config = {"configurable": {"thread_id": row["question_id"]}}
+            correlation_id = json.loads(row["input"])["correlation_id"]
+            current = await self.graph.aget_state(config)
+            if current.interrupts:
+                # The backend authenticates and audits the approver before resumption.
+                response = await self.gateway.approval(
+                    actor, approval_id, correlation_id, None if decision == "resume" else decision,
+                )
+                body = response.get("data", response)
+                resolved = body.get("status") or body.get("decision") or body.get("state")
+                if resolved not in ("approved", "declined", "submitted", "consumed", "executed"):
+                    raise ServiceError(409, "approval_pending", "The action is still waiting for approval.")
+                graph_decision = "declined" if resolved == "declined" else "approved"
+                await self.graph.ainvoke(Command(resume=graph_decision), config, context=Context(actor, self.gateway, self.planner))
+            elif current.next:
+                # Replays a previously authorized, interrupted submission using its stable execution ID.
+                await self.graph.ainvoke(None, config, context=Context(actor, self.gateway, self.planner))
+            return await self.finish(actor, thread_id, row, config)
+
+    async def recover(self, actor: Actor, thread_id: str) -> dict | None:
+        conversation = self.conversation(actor, thread_id)
+        async with self.lock(conversation):
+            row = await self.row(
+                "SELECT * FROM conversation_turn WHERE conversation=? ORDER BY started DESC LIMIT 1", (conversation,),
+            )
+            if not row:
+                return None
+            config = {"configurable": {"thread_id": row["question_id"]}}
+            state = await self.graph.aget_state(config)
+            if row["response"] and not state.next:
+                await self.sync_telemetry(actor, row)
+                return json.loads(row["response"])
+            if state.interrupts:
+                if row["response"]:
+                    return json.loads(row["response"])
+                return await self.finish(actor, thread_id, row, config)
+            if not state.values or state.next:
+                request = json.loads(row["input"])
+                graph_input = None if state.values else {
+                    "question": request["question"], "question_id": row["question_id"],
+                    "correlation_id": request["correlation_id"], "mode": request["mode"],
+                    "history": await self.history(conversation, row["question_id"]), "attempts": 0,
+                }
+                await self.graph.ainvoke(graph_input, config, context=Context(actor, self.gateway, self.planner))
+            return await self.finish(actor, thread_id, row, config)
+
+    async def turn(self, actor: Actor, thread_id: str, question_id: str) -> dict:
+        row = await self.row(
+            "SELECT response FROM conversation_turn WHERE conversation=? AND question_id=?",
+            (self.conversation(actor, thread_id), question_id),
+        )
+        if not row or not row["response"]:
+            raise ServiceError(404, "question_not_found", "This question is unavailable in the current conversation.")
+        return json.loads(row["response"])
+
+    async def timeline(self, actor: Actor, thread_id: str) -> list[dict]:
+        async with self.journal.execute(
+            "SELECT input, response FROM conversation_turn WHERE conversation=? AND response IS NOT NULL "
+            "ORDER BY started DESC LIMIT 100", (self.conversation(actor, thread_id),),
+        ) as cursor:
+            rows = await cursor.fetchall()
+        return [{"question": json.loads(row["input"])["question"], "turn": json.loads(row["response"])}
+                for row in reversed(rows)]
+
+    async def feedback(self, actor: Actor, thread_id: str, question_id: str, rating: int, correction: str | None) -> dict:
+        turn = await self.turn(actor, thread_id, question_id)
+        if turn["status"] == "approval_required":
+            raise ServiceError(409, "approval_pending", "Resolve this turn before adding feedback.")
+        feedback_id = stable_id(question_id, str(rating), correction or "")
+        data = {
+            "question_id": question_id, "rating": rating, "correction": correction,
+            "workspace_id": actor.workspace_id, "actor": actor.id, "correlation_id": turn["correlation_id"],
+        }
+        return await self.gateway.record(actor, "feedback", feedback_id, data, turn["correlation_id"])
+
+    async def activity(self, actor: Actor, after: int = 0) -> dict:
+        catalog = await self.gateway.events(actor, after)
+        curated = {}
+        if self.gateway.curator_url:
+            try:
+                curated = await self.gateway.curate(actor, "GET", "activity")
+            except ServiceError as exc:
+                if exc.status not in {401, 403, 404, 503}:
+                    raise
+        return {"catalog": catalog, "curator": curated}
+
+
+@asynccontextmanager
+async def open_experience(settings: Settings | None = None, planner=None, gateway=None):
+    settings = settings or Settings.from_env()
+    planner = planner or (DemoPlanner() if settings.demo else AzurePlanner())
+    settings.state_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    # SQLite files are readable only to the service owner in new deployments.
+    settings.state_path.touch(mode=0o600, exist_ok=True)
+    os.chmod(settings.state_path, 0o600)
+    try:
+        async with (
+            httpx.AsyncClient(timeout=httpx.Timeout(70, connect=5), trust_env=False) as client,
+            aiosqlite.connect(settings.state_path) as journal,
+            AsyncSqliteSaver.from_conn_string(str(settings.state_path)) as saver,
+        ):
+            journal.row_factory = aiosqlite.Row
+            await journal.execute("PRAGMA busy_timeout=10000")
+            gateway = gateway or Gateway(client, settings.backend_url, settings.curator_url)
+            experience = Experience(gateway, planner, compile_graph(saver), journal)
+            await experience.initialize()
+            yield experience
+    finally:
+        if isinstance(planner, AzurePlanner):
+            await planner.close()

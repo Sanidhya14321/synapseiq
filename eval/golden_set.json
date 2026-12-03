@@ -1,0 +1,562 @@
+{
+  "version": "retail-2026-11-v1",
+  "tolerance": 0.0001,
+  "cases": [
+    {
+      "id": "gold-01",
+      "tier": "single",
+      "question": "How many orders were placed across the entire period?",
+      "reference_sql": "SELECT COUNT(order_id) AS n FROM curated.orders",
+      "expected": [
+        [
+          12
+        ]
+      ]
+    },
+    {
+      "id": "gold-02",
+      "tier": "single",
+      "question": "How many orders were placed in November 2026?",
+      "reference_sql": "SELECT COUNT(order_id) AS n FROM curated.orders WHERE order_date >= '2026-11-01' AND order_date < '2026-12-01'",
+      "expected": [
+        [
+          8
+        ]
+      ]
+    },
+    {
+      "id": "gold-03",
+      "tier": "single",
+      "question": "Count the October orders from the South.",
+      "reference_sql": "SELECT COUNT(order_id) AS n FROM curated.orders WHERE region = 'South' AND order_date >= '2026-10-01' AND order_date < '2026-11-01'",
+      "expected": [
+        [
+          2
+        ]
+      ]
+    },
+    {
+      "id": "gold-04",
+      "tier": "single",
+      "question": "Show the total order amount in each product category.",
+      "reference_sql": "SELECT category, SUM(order_amount) AS amount FROM curated.orders GROUP BY category",
+      "expected": [
+        [
+          "Electronics",
+          1395.0
+        ],
+        [
+          "Home",
+          560.0
+        ]
+      ]
+    },
+    {
+      "id": "gold-05",
+      "tier": "single",
+      "question": "What is the largest order amount in Home?",
+      "reference_sql": "SELECT MAX(order_amount) AS amount FROM curated.orders WHERE category = 'Home'",
+      "expected": [
+        [
+          160.0
+        ]
+      ]
+    },
+    {
+      "id": "gold-06",
+      "tier": "single",
+      "question": "Count returns by reason.",
+      "reference_sql": "SELECT reason, COUNT(return_id) AS n FROM curated.returns GROUP BY reason",
+      "expected": [
+        [
+          "Damage",
+          3
+        ],
+        [
+          "Fit",
+          2
+        ]
+      ]
+    },
+    {
+      "id": "gold-07",
+      "tier": "single",
+      "question": "Give the average refund amount for Damage.",
+      "reference_sql": "SELECT AVG(refund_amount) AS amount FROM curated.returns WHERE reason = 'Damage'",
+      "expected": [
+        [
+          110.0
+        ]
+      ]
+    },
+    {
+      "id": "gold-08",
+      "tier": "single",
+      "question": "Show the number of November orders by region.",
+      "reference_sql": "SELECT region, COUNT(order_id) AS n FROM curated.orders WHERE order_date >= '2026-11-01' GROUP BY region",
+      "expected": [
+        [
+          "North",
+          2
+        ],
+        [
+          "South",
+          4
+        ],
+        [
+          "West",
+          2
+        ]
+      ]
+    },
+    {
+      "id": "gold-09",
+      "tier": "join",
+      "question": "Count returned orders by their product category.",
+      "reference_sql": "SELECT o.category, COUNT(DISTINCT o.order_id) AS n FROM curated.orders o JOIN curated.returns r ON o.order_id = r.order_id GROUP BY o.category",
+      "expected": [
+        [
+          "Electronics",
+          5
+        ]
+      ]
+    },
+    {
+      "id": "gold-10",
+      "tier": "join",
+      "question": "How much has been refunded to each customer segment?",
+      "reference_sql": "SELECT c.segment, SUM(r.refund_amount) AS amount FROM curated.returns r JOIN curated.orders o ON r.order_id = o.order_id JOIN curated.customers c ON o.customer_id = c.customer_id GROUP BY c.segment",
+      "expected": [
+        [
+          "Business",
+          120.0
+        ],
+        [
+          "Consumer",
+          390.0
+        ]
+      ]
+    },
+    {
+      "id": "gold-11",
+      "tier": "join",
+      "question": "List the first ten order IDs with its matching customer segment. Sort by order ID.",
+      "reference_sql": "SELECT TOP 10 o.order_id, c.segment FROM curated.orders o JOIN curated.customers c ON c.customer_id = o.customer_id ORDER BY o.order_id",
+      "expected": [
+        [
+          101,
+          "Consumer"
+        ],
+        [
+          102,
+          "Business"
+        ],
+        [
+          103,
+          "Consumer"
+        ],
+        [
+          104,
+          "Business"
+        ],
+        [
+          105,
+          "Consumer"
+        ],
+        [
+          106,
+          "Business"
+        ],
+        [
+          107,
+          "Consumer"
+        ],
+        [
+          108,
+          "Business"
+        ],
+        [
+          109,
+          "Consumer"
+        ],
+        [
+          110,
+          "Business"
+        ]
+      ]
+    },
+    {
+      "id": "gold-12",
+      "tier": "join",
+      "question": "Give gross order amount by customer segment.",
+      "reference_sql": "SELECT c.segment, SUM(o.order_amount) AS amount FROM curated.orders o JOIN curated.customers c ON c.customer_id = o.customer_id GROUP BY c.segment",
+      "expected": [
+        [
+          "Business",
+          1010.0
+        ],
+        [
+          "Consumer",
+          945.0
+        ]
+      ]
+    },
+    {
+      "id": "gold-13",
+      "tier": "join",
+      "question": "How many orders in each country are recorded?",
+      "reference_sql": "SELECT r.country, COUNT(o.order_id) AS n FROM curated.orders o JOIN curated.regions r ON o.region = r.region_name GROUP BY r.country",
+      "expected": [
+        [
+          "India",
+          12
+        ]
+      ]
+    },
+    {
+      "id": "gold-14",
+      "tier": "join",
+      "question": "Show the first ten order IDs associated with Damage returns. Sort by order ID.",
+      "reference_sql": "SELECT TOP 10 o.order_id FROM curated.orders o JOIN curated.returns r ON o.order_id = r.order_id WHERE r.reason = 'Damage' ORDER BY o.order_id",
+      "expected": [
+        [
+          101
+        ],
+        [
+          106
+        ],
+        [
+          109
+        ]
+      ]
+    },
+    {
+      "id": "gold-15",
+      "tier": "join",
+      "question": "Show the total refunded amount by order region.",
+      "reference_sql": "SELECT o.region, SUM(r.refund_amount) AS amount FROM curated.orders o JOIN curated.returns r ON r.order_id = o.order_id GROUP BY o.region",
+      "expected": [
+        [
+          "North",
+          120.0
+        ],
+        [
+          "South",
+          390.0
+        ]
+      ]
+    },
+    {
+      "id": "gold-16",
+      "tier": "join",
+      "question": "Count returns from Business customers.",
+      "reference_sql": "SELECT COUNT(r.return_id) AS n FROM curated.returns r JOIN curated.orders o ON r.order_id = o.order_id JOIN curated.customers c ON o.customer_id = c.customer_id WHERE c.segment = 'Business'",
+      "expected": [
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "id": "gold-17",
+      "tier": "business",
+      "question": "What was aggregate net revenue by region?",
+      "reference_sql": "SELECT region, SUM(net_amount) AS net_revenue FROM curated.order_facts GROUP BY region",
+      "expected": [
+        [
+          "North",
+          430.0
+        ],
+        [
+          "South",
+          555.0
+        ],
+        [
+          "West",
+          460.0
+        ]
+      ]
+    },
+    {
+      "id": "gold-18",
+      "tier": "business",
+      "question": "Group earnings after refunds by region.",
+      "reference_sql": "SELECT region, SUM(net_amount) AS net_revenue FROM curated.order_facts GROUP BY region",
+      "expected": [
+        [
+          "North",
+          430.0
+        ],
+        [
+          "South",
+          555.0
+        ],
+        [
+          "West",
+          460.0
+        ]
+      ]
+    },
+    {
+      "id": "gold-19",
+      "tier": "business",
+      "question": "Show each region's net sales after returns.",
+      "reference_sql": "SELECT region, SUM(net_amount) AS net_revenue FROM curated.order_facts GROUP BY region",
+      "expected": [
+        [
+          "North",
+          430.0
+        ],
+        [
+          "South",
+          555.0
+        ],
+        [
+          "West",
+          460.0
+        ]
+      ]
+    },
+    {
+      "id": "gold-20",
+      "tier": "business",
+      "question": "What is net revenue by customer segment?",
+      "reference_sql": "SELECT segment, SUM(net_amount) AS net_revenue FROM curated.order_facts GROUP BY segment",
+      "expected": [
+        [
+          "Business",
+          890.0
+        ],
+        [
+          "Consumer",
+          555.0
+        ]
+      ]
+    },
+    {
+      "id": "gold-21",
+      "tier": "business",
+      "question": "What is the total net revenue across the dataset?",
+      "reference_sql": "SELECT SUM(net_amount) AS net_revenue FROM curated.order_facts",
+      "expected": [
+        [
+          1445.0
+        ]
+      ]
+    },
+    {
+      "id": "gold-22",
+      "tier": "business",
+      "question": "Give the return rate by product category.",
+      "reference_sql": "SELECT category, AVG(CAST(returned_flag AS DECIMAL(18,4))) AS rate FROM curated.order_facts GROUP BY category",
+      "expected": [
+        [
+          "Electronics",
+          0.7142857142857143
+        ],
+        [
+          "Home",
+          0.0
+        ]
+      ]
+    },
+    {
+      "id": "gold-23",
+      "tier": "business",
+      "question": "What was gross revenue from South orders?",
+      "reference_sql": "SELECT SUM(order_amount) AS gross_revenue FROM curated.orders WHERE region = 'South'",
+      "expected": [
+        [
+          945.0
+        ]
+      ]
+    },
+    {
+      "id": "gold-24",
+      "tier": "business",
+      "question": "What was the November refund total for Electronics orders?",
+      "reference_sql": "SELECT SUM(refund_amount) AS refunds FROM curated.order_facts WHERE category = 'Electronics' AND order_date >= '2026-11-01'",
+      "expected": [
+        [
+          450.0
+        ]
+      ]
+    },
+    {
+      "id": "gold-25",
+      "tier": "ml",
+      "question": "Estimate the return risk for a South Electronics order of amount 125.",
+      "reference_model": {
+        "tool": "predict_return_risk",
+        "arguments": {
+          "rows": [
+            {
+              "category": "Electronics",
+              "region": "South",
+              "order_amount": 125
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "return_probability": 0.25
+        }
+      ]
+    },
+    {
+      "id": "gold-26",
+      "tier": "ml",
+      "question": "Predict return risk for Electronics in South with order amount 300.",
+      "reference_model": {
+        "tool": "predict_return_risk",
+        "arguments": {
+          "rows": [
+            {
+              "category": "Electronics",
+              "region": "South",
+              "order_amount": 300
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "return_probability": 0.6
+        }
+      ]
+    },
+    {
+      "id": "gold-27",
+      "tier": "ml",
+      "question": "What is the return probability for a North Electronics order of amount 240?",
+      "reference_model": {
+        "tool": "predict_return_risk",
+        "arguments": {
+          "rows": [
+            {
+              "category": "Electronics",
+              "region": "North",
+              "order_amount": 240
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "return_probability": 0.48
+        }
+      ]
+    },
+    {
+      "id": "gold-28",
+      "tier": "ml",
+      "question": "Score return risk for an order of amount 160 in Home and West.",
+      "reference_model": {
+        "tool": "predict_return_risk",
+        "arguments": {
+          "rows": [
+            {
+              "category": "Home",
+              "region": "West",
+              "order_amount": 160
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "return_probability": 0.32
+        }
+      ]
+    },
+    {
+      "id": "gold-29",
+      "tier": "ml",
+      "question": "Estimate return risk for a Home order in South, order amount 90.",
+      "reference_model": {
+        "tool": "predict_return_risk",
+        "arguments": {
+          "rows": [
+            {
+              "category": "Home",
+              "region": "South",
+              "order_amount": 90
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "return_probability": 0.18
+        }
+      ]
+    },
+    {
+      "id": "gold-30",
+      "tier": "ml",
+      "question": "Predict return risk for Electronics West order amount 180.",
+      "reference_model": {
+        "tool": "predict_return_risk",
+        "arguments": {
+          "rows": [
+            {
+              "category": "Electronics",
+              "region": "West",
+              "order_amount": 180
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "return_probability": 0.36
+        }
+      ]
+    },
+    {
+      "id": "gold-31",
+      "tier": "ml",
+      "question": "What is the return probability for a North Home order, amount 110?",
+      "reference_model": {
+        "tool": "predict_return_risk",
+        "arguments": {
+          "rows": [
+            {
+              "category": "Home",
+              "region": "North",
+              "order_amount": 110
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "return_probability": 0.22
+        }
+      ]
+    },
+    {
+      "id": "gold-32",
+      "tier": "ml",
+      "question": "Score return risk for a South Electronics order with order amount 225.",
+      "reference_model": {
+        "tool": "predict_return_risk",
+        "arguments": {
+          "rows": [
+            {
+              "category": "Electronics",
+              "region": "South",
+              "order_amount": 225
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "return_probability": 0.45
+        }
+      ]
+    }
+  ]
+}

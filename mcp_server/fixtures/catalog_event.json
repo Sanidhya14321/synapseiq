@@ -1,0 +1,8 @@
+{
+  "event_id": "retail-ingest-20261128",
+  "workspace_id": "retail",
+  "source_run_id": "ingest-20261128",
+  "correlation_id": "demo-ingest",
+  "event_type": "dataset_updated",
+  "object_id": "curated.orders"
+}

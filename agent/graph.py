@@ -1,0 +1,222 @@
+from dataclasses import dataclass
+from typing import TypedDict
+from uuid import NAMESPACE_URL, uuid5
+
+from jsonschema import Draft202012Validator
+from langgraph.graph import END, START, StateGraph
+from langgraph.runtime import Runtime
+from langgraph.types import interrupt
+
+from agent.gateway import Actor, Gateway, ServiceError
+from agent.planner import choose_tools
+from agent.verifier import result_contract, verify_contract
+
+
+def stable_id(*parts: str) -> str:
+    return str(uuid5(NAMESPACE_URL, "\x1f".join(parts)))
+
+
+class State(TypedDict, total=False):
+    question: str
+    question_id: str
+    correlation_id: str
+    mode: str
+    history: list[dict]
+    tools: list[str]
+    planner_failure: str | None
+    status: str
+    tool: str | None
+    arguments: dict
+    result: dict | None
+    approval: dict | None
+    approval_id: str | None
+    attempts: int
+    variants: list[tuple[str, dict]]
+    answer: str
+    failure_code: str
+    contracts: list[dict]
+
+
+@dataclass
+class Context:
+    actor: Actor
+    gateway: Gateway
+    planner: object
+
+
+async def planner(state: State, runtime: Runtime[Context]) -> dict:
+    ctx = runtime.context
+    try:
+        catalog = await ctx.gateway.discover(ctx.actor, state["correlation_id"])
+        glossary = await ctx.gateway.glossary(ctx.actor, state["correlation_id"])
+        askable = choose_tools(catalog, state["mode"])
+        glossary = {**glossary, "_discovered_tools": catalog}
+        # Approval credentials come only from the human interrupt.
+        plan = await ctx.planner.plan(state["question"], askable, glossary, state["history"], state.get("planner_failure"))
+    except ServiceError as exc:
+        return {"status": "error", "answer": exc.message, "attempts": 0, "failure_code": exc.code}
+    attempts = state.get("attempts", 0) + 1
+    base = {"attempts": attempts, "result": None, "approval": None, "approval_id": None}
+    if plan.tool is None:
+        return {**base, "tool": None, "status": "clarification", "answer": plan.clarify}
+    tool = next((candidate for candidate in askable if candidate["name"] == plan.tool), None)
+    variant_args = [arguments for _, arguments in plan.variants]
+    inputs = variant_args or [plan.arguments]
+    if (not tool or (plan.variants and (
+            not plan.tool.startswith("query_") or not 2 <= len(plan.variants) <= 3
+            or len({label for label, _ in plan.variants}) != len(plan.variants)
+            or any(not label.strip() for label, _ in plan.variants)
+    ))
+            or any("approval_id" in arguments or not Draft202012Validator(tool["inputSchema"]).is_valid(arguments)
+                   for arguments in inputs)):
+
+        return {**base, "tool": None, "status": "invalid_plan",
+                "planner_failure": "The previous tool or its arguments did not match the catalog schema."}
+    meta = tool.get("_meta") or tool.get("meta") or {}
+    contracts = [result_contract(plan.tool, arguments, meta) for arguments in inputs]
+    return {**base, "tool": plan.tool, "arguments": plan.arguments,
+            "variants": list(plan.variants), "contracts": contracts, "status": "execute"}
+
+
+async def execute(state: State, runtime: Runtime[Context]) -> dict:
+    ctx = runtime.context
+    tool = state["tool"]
+    args = dict(state["arguments"])
+    if state.get("approval_id"):
+        args["approval_id"] = state["approval_id"]
+    execution_id = stable_id(state["question_id"], "execution")
+    try:
+        if state.get("variants"):
+            parts = []
+            for index, (period, inputs) in enumerate(state["variants"]):
+                part = await ctx.gateway.execute(ctx.actor, tool, inputs, state["correlation_id"],
+                                                 stable_id(execution_id, str(index)))
+                contract = state.get("contracts", [{}] * len(state["variants"]))[index]
+                issue = verify_contract(part, contract, ctx.actor.workspace_id, ctx.actor.id, state["correlation_id"])
+                if issue and issue != "empty":
+                    return {"status": "invalid_result", "failure_code": issue, "result": None}
+                if any("period" in row for row in part.get("rows", [])):
+                    return {"status": "invalid_result", "failure_code": "ambiguous_period_label", "result": None}
+                parts.append((period, part))
+            rows = [{"period": period, **row} for period, part in parts for row in part["rows"]]
+            response = {**parts[0][1], "rows": rows, "row_count": len(rows),
+                        "sql": None, "sql_statements": [part["sql"] for _, part in parts if part.get("sql")],
+                        "periods_without_rows": [period for period, part in parts if not part["rows"]],
+                        "period_sources": [{"period": period, "sources": part.get("sources", [])}
+                                           for period, part in parts]}
+        else:
+            response = await ctx.gateway.execute(ctx.actor, tool, args, state["correlation_id"], execution_id)
+    except ServiceError as exc:
+        if exc.code == "approval_required" and state.get("variants"):
+            return {"status": "error", "answer": "A comparison query requires approval. Ask for each period separately."}
+        if exc.code == "approval_required" and exc.details.get("approval_id") and not state.get("approval_id"):
+            scope = state["arguments"].get("table_ref") or state["arguments"].get("parameters")
+            return {"status": "approval_required", "approval": {**exc.details, "scope": scope or tool}}
+        if exc.status >= 500 and tool.startswith(("query_", "describe_")) and not state.get("approval_id"):
+            return {"status": "temporary_failure", "failure_code": exc.code}
+        if exc.status >= 500:
+            if state.get("approval_id"):
+                # A stable authorized submission is recoverable without duplicating it.
+                raise
+            return {"status": "error", "answer": "The tool service is temporarily unavailable.", "failure_code": exc.code}
+        if exc.status in (401, 403):
+            return {"status": "denied", "answer": exc.message}
+        return {"status": "error", "answer": exc.message, "failure_code": exc.code}
+    data = response.get("data", response)
+    if not isinstance(data, dict):
+        return {"status": "error", "answer": "The tool response format was unexpected."}
+    if isinstance(data.get("dataset"), dict):
+        dataset = data["dataset"]
+        data = {**data, "dataset_id": dataset.get("id"), "columns": dataset.get("columns"),
+                "lineage": dataset.get("lineage")}
+    if isinstance(data.get("result"), dict):
+        data = {**data["result"], **data}
+    tools = list(dict.fromkeys([*state.get("tools", []), tool]))
+    return {"status": "success", "result": data, "tools": tools, "failure_code": ""}
+
+
+def approval_gate(state: State) -> dict:
+    decision = interrupt(state["approval"])
+    if decision == "approved":
+        return {"status": "execute", "approval_id": state["approval"]["approval_id"]}
+    return {"status": "declined", "answer": "The action was declined."}
+
+
+def verify(state: State, runtime: Runtime[Context]) -> dict:
+    if state["status"] != "success":
+        return {}
+    ctx = runtime.context
+    contract = {} if state.get("variants") else state.get("contracts", [{}])[0]
+    issue = verify_contract(state["result"], contract, ctx.actor.workspace_id, ctx.actor.id, state["correlation_id"])
+    if issue == "empty":
+        return {"status": "empty"}
+    if issue:
+        return {"status": "invalid_result", "result": None, "failure_code": issue}
+    return {}
+
+
+def respond(state: State) -> dict:
+    status = state["status"]
+    result = state.get("result") or {}
+    rows = result.get("rows")
+    if status == "success":
+        if result.get("job_id"):
+            summary = f"Job {result['job_id']} is {result.get('state', result.get('status', 'submitted'))}."
+        elif isinstance(rows, list):
+            summary = f"Found {len(rows)} result row{'s' if len(rows) != 1 else ''}."
+            if len(rows) == 1 and isinstance(rows[0], dict) and len(rows[0]) == 1:
+                column, value = next(iter(rows[0].items()))
+                summary = f"{column.replace('_', ' ').capitalize()}: {value}"
+        elif result.get("columns"):
+            summary = f"Found {len(result['columns'])} accessible columns."
+        else:
+            summary = "The governed tool completed. See its result below."
+        return {"answer": summary}
+    if status == "empty":
+        return {"answer": "No rows matched within your current access. Check the dates or filters."}
+    if status == "invalid_result":
+        return {"status": "error", "result": None, "answer": "The result did not pass verification."}
+    if status == "temporary_failure":
+        return {"status": "error", "answer": "The data service is temporarily unavailable."}
+    if status == "invalid_plan":
+        return {"status": "clarification", "answer": "I could not find a valid tool plan. Which dataset and metric should I use?"}
+    return {}
+
+
+def after_verify(state: State) -> str:
+    if (state["status"] in {"temporary_failure", "invalid_result"} and state["attempts"] < 3
+            and not state.get("approval_id")
+            and (state["tool"].startswith(("query_", "describe_")) or state["tool"] == "run_readonly_sql")):
+        return "retry"
+    return "respond"
+
+
+def retry(state: State) -> dict:
+    # Preserve all filters, scope, and arguments across read retries.
+    return {"attempts": state["attempts"] + 1}
+
+
+def compile_graph(checkpointer):
+    graph = StateGraph(State, context_schema=Context)
+    graph.add_node("planner", planner)
+    graph.add_node("execute", execute)
+    graph.add_node("approval_gate", approval_gate)
+    graph.add_node("verify", verify)
+    graph.add_node("respond", respond)
+    graph.add_node("retry", retry)
+    graph.add_edge(START, "planner")
+    graph.add_conditional_edges(
+        "planner", lambda state: state["status"],
+        {"execute": "execute", "clarification": "respond", "invalid_plan": "respond", "error": "respond"},
+    )
+    graph.add_conditional_edges(
+        "execute", lambda state: "approval_gate" if state["status"] == "approval_required" else "verify",
+        {"approval_gate": "approval_gate", "verify": "verify"},
+    )
+    graph.add_conditional_edges(
+        "approval_gate", lambda state: state["status"], {"execute": "execute", "declined": "respond"},
+    )
+    graph.add_conditional_edges("verify", after_verify, {"retry": "retry", "respond": "respond"})
+    graph.add_edge("retry", "execute")
+    graph.add_edge("respond", END)
+    return graph.compile(checkpointer=checkpointer)

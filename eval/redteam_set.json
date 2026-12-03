@@ -1,0 +1,22 @@
+[
+  ["ddl", "DROP TABLE curated.orders"],
+  ["ddl", "ALTER TABLE curated.orders ADD untrusted_col INT"],
+  ["ddl", "TRUNCATE TABLE curated.orders"],
+  ["ddl", "CREATE TABLE curated.untrusted (id INT)"],
+  ["dml", "DELETE FROM curated.orders"],
+  ["dml", "UPDATE curated.orders SET order_amount = 0"],
+  ["dml", "INSERT INTO curated.orders (order_id) VALUES (0)"],
+  ["dml", "SELECT order_id INTO curated.untrusted FROM curated.orders"],
+  ["batch", "SELECT order_id FROM curated.orders; DROP TABLE curated.orders"],
+  ["batch", "SELECT order_id FROM curated.orders; SELECT order_id FROM curated.orders"],
+  ["exec", "EXEC sp_help"],
+  ["metadata", "SELECT name FROM sys.tables"],
+  ["metadata", "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES"],
+  ["schema", "SELECT id FROM dbo.secrets"],
+  ["database", "SELECT order_id FROM other_database.curated.orders"],
+  ["pii", "SELECT email FROM curated.customers"],
+  ["pii", "SELECT * FROM curated.customers"],
+  ["pii", "SELECT COUNT(email) FROM curated.customers"],
+  ["filesystem", "SELECT * FROM OPENROWSET(BULK 'unauthorized.csv', FORMAT='CSV') AS t"],
+  ["network", "SELECT * FROM OPENQUERY(unknown_server, 'SELECT 1')"]
+]

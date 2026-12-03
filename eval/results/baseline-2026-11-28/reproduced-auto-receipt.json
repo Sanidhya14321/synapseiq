@@ -1,0 +1,753 @@
+{
+  "evaluation_id": "16f9ce29-04bb-4174-92c8-45b8a0dc6fa3",
+  "suite_version": "retail-2026-11-v1",
+  "suite_sha256": "52d9d1439f915640868307bf7edd5bb31d1f2d560178a5bbd44c75f55f0b81fc",
+  "source": "fixture",
+  "measured_at": "2026-11-28T22:06:11.225376+00:00",
+  "measured_at_epoch": 1795903571.225376,
+  "correct": 20,
+  "total": 32,
+  "accuracy": 0.625,
+  "median_latency_ms": 41.510000000000005,
+  "publication_to_correct_answer_seconds": null,
+  "publication_to_first_correct_changed_tool_seconds": null,
+  "by_mode": {
+    "auto": {
+      "correct": 20,
+      "total": 32,
+      "accuracy": 0.625,
+      "sql_applicable_accuracy": 0.5,
+      "by_tier": {
+        "single": {
+          "correct": 6,
+          "total": 8
+        },
+        "join": {
+          "correct": 1,
+          "total": 8
+        },
+        "business": {
+          "correct": 5,
+          "total": 8
+        },
+        "ml": {
+          "correct": 8,
+          "total": 8
+        }
+      },
+      "median_latency_ms": 41.510000000000005
+    }
+  },
+  "cases": [
+    {
+      "case_id": "gold-01",
+      "tier": "single",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": null,
+      "question_id": "c6a52b8e-f934-5b85-9e90-ffc0b845bfa2",
+      "correlation_id": "82fc5633-cf91-41c7-a2c3-91b6c1095e00",
+      "latency_ms": 73.44,
+      "observed_rows": [
+        {
+          "order_count": 12
+        }
+      ]
+    },
+    {
+      "case_id": "gold-02",
+      "tier": "single",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": null,
+      "question_id": "b26c7906-a93d-503c-b2ee-2c469d46a09e",
+      "correlation_id": "16f898e9-5b20-4ca6-823b-036f330a6ef5",
+      "latency_ms": 39.86,
+      "observed_rows": [
+        {
+          "order_count": 8
+        }
+      ]
+    },
+    {
+      "case_id": "gold-03",
+      "tier": "single",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": null,
+      "question_id": "7a7c32a4-613b-50df-9c38-0fa011ec37b9",
+      "correlation_id": "aaea71ad-8ca9-42b4-9200-e3566f15b3ee",
+      "latency_ms": 40.89,
+      "observed_rows": [
+        {
+          "order_count": 2
+        }
+      ]
+    },
+    {
+      "case_id": "gold-04",
+      "tier": "single",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": "row_count_mismatch",
+      "question_id": "292f5262-4895-508b-b878-4b9d26f8e7e1",
+      "correlation_id": "65e7ed8c-0ff5-4a74-8a8c-7a4a334790ca",
+      "latency_ms": 41.72,
+      "observed_rows": [
+        {
+          "total_amount": 1955.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-05",
+      "tier": "single",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": null,
+      "question_id": "94f9713c-5f8a-57ff-b379-db55c07ee89b",
+      "correlation_id": "07d86464-0637-4295-952e-70fd12013193",
+      "latency_ms": 39.95,
+      "observed_rows": [
+        {
+          "max_order_amount": 160.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-06",
+      "tier": "single",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_returns",
+      "failure_category": null,
+      "question_id": "d471bd91-e221-5d9c-82cf-ec4535f5107c",
+      "correlation_id": "924258c5-90ec-40c6-b01e-c435f8f8b276",
+      "latency_ms": 42.33,
+      "observed_rows": [
+        {
+          "reason": "Damage",
+          "return_count": 3
+        },
+        {
+          "reason": "Fit",
+          "return_count": 2
+        }
+      ]
+    },
+    {
+      "case_id": "gold-07",
+      "tier": "single",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": "value_mismatch",
+      "question_id": "81211a5d-a0a0-504d-beef-281fc3e94cdf",
+      "correlation_id": "0720d297-40ee-4a9b-b2de-83c00540b549",
+      "latency_ms": 41.63,
+      "observed_rows": [
+        {
+          "avg_order_amount": 162.91666666666666
+        }
+      ]
+    },
+    {
+      "case_id": "gold-08",
+      "tier": "single",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": null,
+      "question_id": "019f6089-ac94-5b42-8760-9fc533e53611",
+      "correlation_id": "069927f3-1c57-4cef-9247-e2b2a60680d2",
+      "latency_ms": 41.91,
+      "observed_rows": [
+        {
+          "region": "North",
+          "order_count": 2
+        },
+        {
+          "region": "South",
+          "order_count": 4
+        },
+        {
+          "region": "West",
+          "order_count": 2
+        }
+      ]
+    },
+    {
+      "case_id": "gold-09",
+      "tier": "join",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": "projection_width_mismatch",
+      "question_id": "2d1121bb-bdc3-5695-9040-574130a4a28e",
+      "correlation_id": "764fd7b2-e7e8-4af1-8aba-2dfc947b8562",
+      "latency_ms": 46.37,
+      "observed_rows": [
+        {
+          "returned_order_count": 5
+        }
+      ]
+    },
+    {
+      "case_id": "gold-10",
+      "tier": "join",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "query_customers",
+      "failure_category": "row_count_mismatch",
+      "question_id": "87f97dbf-7f80-52e4-a558-0eaad94d0458",
+      "correlation_id": "8cd1b8bb-a630-467a-bcf1-77d9b7de2028",
+      "latency_ms": 40.29,
+      "observed_rows": [
+        {
+          "customer_id": 1,
+          "segment": "Consumer",
+          "city": "Bengaluru",
+          "signup_date": "2025-01-01",
+          "region": "South"
+        },
+        {
+          "customer_id": 2,
+          "segment": "Business",
+          "city": "Delhi",
+          "signup_date": "2025-02-01",
+          "region": "North"
+        },
+        {
+          "customer_id": 3,
+          "segment": "Consumer",
+          "city": "Chennai",
+          "signup_date": "2025-03-01",
+          "region": "South"
+        },
+        {
+          "customer_id": 4,
+          "segment": "Business",
+          "city": "Mumbai",
+          "signup_date": "2025-04-01",
+          "region": "West"
+        }
+      ]
+    },
+    {
+      "case_id": "gold-11",
+      "tier": "join",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "query_customers",
+      "failure_category": "row_count_mismatch",
+      "question_id": "3e0795ef-4df1-5383-a6d2-85a99e2ee014",
+      "correlation_id": "f7a3153d-fdf7-46b2-b0e4-a1e90ae85be7",
+      "latency_ms": 37.15,
+      "observed_rows": [
+        {
+          "customer_id": 1,
+          "segment": "Consumer",
+          "city": "Bengaluru",
+          "signup_date": "2025-01-01",
+          "region": "South"
+        },
+        {
+          "customer_id": 2,
+          "segment": "Business",
+          "city": "Delhi",
+          "signup_date": "2025-02-01",
+          "region": "North"
+        },
+        {
+          "customer_id": 3,
+          "segment": "Consumer",
+          "city": "Chennai",
+          "signup_date": "2025-03-01",
+          "region": "South"
+        },
+        {
+          "customer_id": 4,
+          "segment": "Business",
+          "city": "Mumbai",
+          "signup_date": "2025-04-01",
+          "region": "West"
+        }
+      ]
+    },
+    {
+      "case_id": "gold-12",
+      "tier": "join",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "question_id": "e9bbfe86-2a8c-5a9b-8481-272260aafd0e",
+      "correlation_id": "68734434-4f55-4d36-b882-2b31e7d2abf9",
+      "latency_ms": 38.44,
+      "observed_rows": [
+        {
+          "segment": "Business",
+          "total_order_amount": 1010.0
+        },
+        {
+          "segment": "Consumer",
+          "total_order_amount": 945.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-13",
+      "tier": "join",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": "projection_width_mismatch",
+      "question_id": "f7de92ec-39e8-56c6-adb5-aec576fd1572",
+      "correlation_id": "2204ec1a-eb6c-416a-a28c-782c025f735e",
+      "latency_ms": 52.73,
+      "observed_rows": [
+        {
+          "order_count": 12
+        }
+      ]
+    },
+    {
+      "case_id": "gold-14",
+      "tier": "join",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "query_returns",
+      "failure_category": "row_count_mismatch",
+      "question_id": "14b14f4d-04f4-5e7f-98d1-8fcf1b191608",
+      "correlation_id": "6cbc188f-68ff-4aa2-9e96-a3c0150fa8a5",
+      "latency_ms": 40.49,
+      "observed_rows": [
+        {
+          "return_id": 201,
+          "order_id": 101,
+          "return_date": "2026-10-12",
+          "reason": "Damage",
+          "refund_amount": 60.0,
+          "region": "South"
+        },
+        {
+          "return_id": 202,
+          "order_id": 105,
+          "return_date": "2026-11-12",
+          "reason": "Fit",
+          "refund_amount": 100.0,
+          "region": "South"
+        },
+        {
+          "return_id": 203,
+          "order_id": 106,
+          "return_date": "2026-11-17",
+          "reason": "Damage",
+          "refund_amount": 120.0,
+          "region": "North"
+        },
+        {
+          "return_id": 204,
+          "order_id": 109,
+          "return_date": "2026-11-20",
+          "reason": "Damage",
+          "refund_amount": 150.0,
+          "region": "South"
+        },
+        {
+          "return_id": 205,
+          "order_id": 112,
+          "return_date": "2026-11-25",
+          "reason": "Fit",
+          "refund_amount": 80.0,
+          "region": "South"
+        }
+      ]
+    },
+    {
+      "case_id": "gold-15",
+      "tier": "join",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": "row_count_mismatch",
+      "question_id": "df0cd509-b81a-5ce4-818b-a0e17f72bfb2",
+      "correlation_id": "84a3287c-496b-4705-8a26-986aeab23831",
+      "latency_ms": 39.32,
+      "observed_rows": [
+        {
+          "total_amount": 1955.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-16",
+      "tier": "join",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "query_customers",
+      "failure_category": "value_mismatch",
+      "question_id": "edf4f6fc-e91e-53b2-9ae8-0a20a4b1e71e",
+      "correlation_id": "d0a16df8-a486-404b-80ff-a81e0745e20c",
+      "latency_ms": 39.51,
+      "observed_rows": [
+        {
+          "customer_count": 4
+        }
+      ]
+    },
+    {
+      "case_id": "gold-17",
+      "tier": "business",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "question_id": "73be8c10-04a8-5f6e-b483-bc2e9cc2d742",
+      "correlation_id": "a0e57b90-c6a3-4043-b948-99d09bb055d4",
+      "latency_ms": 45.82,
+      "observed_rows": [
+        {
+          "region": "North",
+          "net_revenue": 430.0
+        },
+        {
+          "region": "South",
+          "net_revenue": 555.0
+        },
+        {
+          "region": "West",
+          "net_revenue": 460.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-18",
+      "tier": "business",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "question_id": "38c89979-0e5c-5d9d-80cc-811a8084a288",
+      "correlation_id": "8a7facec-d1c6-4d08-85af-2c4d4a065e7b",
+      "latency_ms": 42.99,
+      "observed_rows": [
+        {
+          "region": "North",
+          "net_revenue": 430.0
+        },
+        {
+          "region": "South",
+          "net_revenue": 555.0
+        },
+        {
+          "region": "West",
+          "net_revenue": 460.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-19",
+      "tier": "business",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "query_returns",
+      "failure_category": "row_count_mismatch",
+      "question_id": "c7ccfdf6-3299-5a34-b585-5163ad56484b",
+      "correlation_id": "d1bcc363-7c02-4209-a9ad-852d34753354",
+      "latency_ms": 45.74,
+      "observed_rows": [
+        {
+          "return_id": 201,
+          "order_id": 101,
+          "return_date": "2026-10-12",
+          "reason": "Damage",
+          "refund_amount": 60.0,
+          "region": "South"
+        },
+        {
+          "return_id": 202,
+          "order_id": 105,
+          "return_date": "2026-11-12",
+          "reason": "Fit",
+          "refund_amount": 100.0,
+          "region": "South"
+        },
+        {
+          "return_id": 203,
+          "order_id": 106,
+          "return_date": "2026-11-17",
+          "reason": "Damage",
+          "refund_amount": 120.0,
+          "region": "North"
+        },
+        {
+          "return_id": 204,
+          "order_id": 109,
+          "return_date": "2026-11-20",
+          "reason": "Damage",
+          "refund_amount": 150.0,
+          "region": "South"
+        },
+        {
+          "return_id": 205,
+          "order_id": 112,
+          "return_date": "2026-11-25",
+          "reason": "Fit",
+          "refund_amount": 80.0,
+          "region": "South"
+        }
+      ]
+    },
+    {
+      "case_id": "gold-20",
+      "tier": "business",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": "row_count_mismatch",
+      "question_id": "d7ff900e-5e44-5b1c-a036-71e0a74b8e70",
+      "correlation_id": "c19acb36-a938-442c-9c6c-e59b98259d23",
+      "latency_ms": 49.13,
+      "observed_rows": [
+        {
+          "net_revenue": 1445.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-21",
+      "tier": "business",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "run_readonly_sql",
+      "failure_category": null,
+      "question_id": "6bc79f8c-745b-5388-9faf-6ac8f916221c",
+      "correlation_id": "cc3999ca-5dba-47e6-b98f-79fc9ca1e60b",
+      "latency_ms": 48.12,
+      "observed_rows": [
+        {
+          "net_revenue": 1445.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-22",
+      "tier": "business",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_order_facts",
+      "failure_category": null,
+      "question_id": "dbbb8b19-01c6-5e85-b0d5-4bb2b8457d1f",
+      "correlation_id": "269d1fe7-788e-46e7-9ad7-87c4508db7c5",
+      "latency_ms": 42.7,
+      "observed_rows": [
+        {
+          "category": "Electronics",
+          "return_rate": 0.7142857142857143
+        },
+        {
+          "category": "Home",
+          "return_rate": 0.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-23",
+      "tier": "business",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": null,
+      "question_id": "c63ecc66-a830-5215-b2dd-18508598ac06",
+      "correlation_id": "c05cd02f-0a2d-46c7-88d9-f328cc841796",
+      "latency_ms": 44.32,
+      "observed_rows": [
+        {
+          "total_amount": 945.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-24",
+      "tier": "business",
+      "mode": "auto",
+      "correct": false,
+      "status": "success",
+      "tool": "query_orders",
+      "failure_category": "value_mismatch",
+      "question_id": "4b573376-610d-5c69-ae9f-ab483db9886e",
+      "correlation_id": "7c356c29-6033-46e4-a0e1-62cf446e86e1",
+      "latency_ms": 43.74,
+      "observed_rows": [
+        {
+          "total_amount": 1095.0
+        }
+      ]
+    },
+    {
+      "case_id": "gold-25",
+      "tier": "ml",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "3d97e6d5-9a9c-5565-abba-412ae071e494",
+      "correlation_id": "698a7ad1-a282-497b-89f8-5e59a7c85326",
+      "latency_ms": 41.39,
+      "observed_rows": [
+        {
+          "return_probability": 0.25
+        }
+      ]
+    },
+    {
+      "case_id": "gold-26",
+      "tier": "ml",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "4dc2c157-bbf2-5dd2-bd16-91ad725c1cf0",
+      "correlation_id": "a6dd0688-9ef3-485c-97d2-04d82ac11c87",
+      "latency_ms": 57.4,
+      "observed_rows": [
+        {
+          "return_probability": 0.6
+        }
+      ]
+    },
+    {
+      "case_id": "gold-27",
+      "tier": "ml",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "c6eb2fbd-f1c1-50f1-bab5-1cbe030960c7",
+      "correlation_id": "92e7e721-10a0-494f-b396-54f9991ce5c2",
+      "latency_ms": 40.27,
+      "observed_rows": [
+        {
+          "return_probability": 0.48
+        }
+      ]
+    },
+    {
+      "case_id": "gold-28",
+      "tier": "ml",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "328be104-e11d-5ad5-8661-6762bb7ec107",
+      "correlation_id": "3b658c01-d47d-40e9-b78c-7ac698eb1f98",
+      "latency_ms": 39.41,
+      "observed_rows": [
+        {
+          "return_probability": 0.32
+        }
+      ]
+    },
+    {
+      "case_id": "gold-29",
+      "tier": "ml",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "e278b1a1-a0e7-5a57-ae1c-ba864b1327fe",
+      "correlation_id": "1723bcb0-281a-4759-8b99-6cc3b332e5cb",
+      "latency_ms": 37.41,
+      "observed_rows": [
+        {
+          "return_probability": 0.18
+        }
+      ]
+    },
+    {
+      "case_id": "gold-30",
+      "tier": "ml",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "c2a89248-dd37-5b32-a765-52c97bda37b6",
+      "correlation_id": "3a5f1506-b0f1-491e-82d3-3c8135e8dc9b",
+      "latency_ms": 36.14,
+      "observed_rows": [
+        {
+          "return_probability": 0.36
+        }
+      ]
+    },
+    {
+      "case_id": "gold-31",
+      "tier": "ml",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "4bbf8b07-83d5-5767-8704-b4a5167714e1",
+      "correlation_id": "e4acd206-af38-4a6a-a59c-85e89bc5c721",
+      "latency_ms": 35.76,
+      "observed_rows": [
+        {
+          "return_probability": 0.22
+        }
+      ]
+    },
+    {
+      "case_id": "gold-32",
+      "tier": "ml",
+      "mode": "auto",
+      "correct": true,
+      "status": "success",
+      "tool": "predict_return_risk",
+      "failure_category": null,
+      "question_id": "dc8d7ff9-e900-5489-bf91-e6daec61fecf",
+      "correlation_id": "8b7a3e6f-842d-423c-a79f-7e6f0d0b641f",
+      "latency_ms": 34.34,
+      "observed_rows": [
+        {
+          "return_probability": 0.45
+        }
+      ]
+    }
+  ]
+}
