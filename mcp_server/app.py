@@ -527,7 +527,7 @@ def create_app(settings=None, adapter=None):
             stream_sessions[key] = (session, replace(who, assertion=""), result["revision"])
         return [types.Tool(name=item["name"], description=item["description"], inputSchema=item["inputSchema"],
                            _meta={key: item[key] for key in ("dataset_id", "model_id", "model_version", "source", "untrusted_catalog_description",
-                                                             "row_grain", "source_dataset_ids", "reviewed_view") if key in item})
+                                                             "row_grain", "source_dataset_ids", "reviewed_view", "column_values") if key in item})
                 for item in result["tools"]]
 
     @server.call_tool(validate_input=False)

@@ -71,8 +71,14 @@ class Catalog:
                                or (approved is not None and col["name"] not in approved)
                                or (approved is None and self.adapter.mode == "azure"
                                    and schema not in config.get("classified_public_schemas", [])))
-                    columns.append({"name": col["name"], "type": col["type"], "pii": private,
-                                    "description": str(col.get("description") or "")[:1000]})
+                    entry = {"name": col["name"], "type": col["type"], "pii": private,
+                             "description": str(col.get("description") or "")[:1000]}
+                    values = col.get("values")
+                    # Profiled values are kept only for readable, low-cardinality text columns.
+                    if (not private and col["type"] == "string" and isinstance(values, list) and 0 < len(values) <= 25
+                            and all(isinstance(value, str) and 0 < len(value) <= 100 for value in values)):
+                        entry["values"] = sorted(set(values))
+                    columns.append(entry)
                 if not any(not col["pii"] for col in columns):
                     continue
                 stable = f"{workspace}/datasets/{config['database']}/{schema}/{name}" if workspace.startswith("/") else key

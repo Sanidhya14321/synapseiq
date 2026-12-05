@@ -68,6 +68,12 @@ class Tools:
                     item["source_dataset_ids"] = entity["source_dataset_ids"]
                 if action == "query" and "reviewed_view" in entity:
                     item["reviewed_view"] = entity["reviewed_view"]
+                # Profiled values span every row scope, so callers limited to a scope don't receive them.
+                if action == "query" and not (grant.row_scopes and entity.get("row_scope_column")):
+                    profiled = {column["name"]: column["values"] for column in entity.get("columns", [])
+                                if column.get("values") and not column.get("pii")}
+                    if profiled:
+                        item["column_values"] = profiled
             if entity and "features" in entity:
                 item["model_id"] = entity["id"]
                 item["model_version"] = entity["version"]

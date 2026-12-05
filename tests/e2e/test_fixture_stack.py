@@ -342,3 +342,15 @@ def test_guard_rejection_explains_fix_and_alias_ordering_works(stack):
     assert ordered["status"] == "success", ordered
     counts = [row["orders"] for row in ordered["result"]["rows"]]
     assert counts == sorted(counts, reverse=True)
+
+
+def test_value_profiles_are_exposed_only_where_safe(stack):
+    clients, _ = stack
+    def values(token):
+        tools = clients.backend_request("GET", WORKSPACE, "tools", str(uuid4()), token)["tools"]
+        return {tool["name"]: tool.get("column_values", {}) for tool in tools}
+    analyst = values(ANALYST)
+    assert "Electronics" in analyst["query_orders"]["category"]
+    assert all("email" not in profile for profile in analyst.values())
+    south = values("dev-south")
+    assert "column_values" not in json.dumps(south.get("query_orders", {})) and not south.get("query_orders")

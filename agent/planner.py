@@ -1,3 +1,4 @@
+import contextvars
 import json
 import os
 import re
@@ -42,10 +43,27 @@ def date_periods(text):
     return list(dict.fromkeys(period for _, period in sorted(matches)))
 
 
+# Values profiled from the catalog for the current plan (set per request by DemoPlanner).
+PROFILED_VALUES: contextvars.ContextVar[dict] = contextvars.ContextVar("profiled_values", default={})
+
+
+def profiled_values(tools: list[dict]) -> dict[str, set[str]]:
+    known: dict[str, set[str]] = {}
+    for tool in tools:
+        meta = tool.get("_meta") or tool.get("meta") or {}
+        for column, values in (meta.get("column_values") or {}).items():
+            if isinstance(values, list):
+                known.setdefault(column, set()).update(value for value in values if isinstance(value, str))
+    return known
+
+
 def category_filters(text):
+    known = PROFILED_VALUES.get()
+    categories = sorted(set(CATEGORIES) | known.get("category", set()))
+    regions = sorted(set(REGIONS) | known.get("region", set()))
     groups = {
-        "category": {name: (name, name[:-1]) if name == "Electronics" else (name,) for name in CATEGORIES},
-        "region": {name: (name, name + "ern") for name in REGIONS},
+        "category": {name: (name, name[:-1]) if name.endswith("s") and len(name) > 4 else (name,) for name in categories},
+        "region": {name: (name, name + "ern") for name in regions},
         "segment": {
             "Business": ("business customers", "business segment", "segment business"),
             "Consumer": ("consumer customers", "consumer segment", "segment consumer"),
@@ -201,6 +219,7 @@ class DemoPlanner:
         text = question.lower()
         if instruction := explicit_tool(question, specs):
             return instruction
+        PROFILED_VALUES.set(profiled_values(glossary.get("_discovered_tools", tools)))
         if "run_readonly_sql" in names and not history:
             ranked = similar_examples(question, glossary.get("examples", []), limit=1)
             if ranked and ranked[0][0] >= EXAMPLE_MATCH_THRESHOLD:

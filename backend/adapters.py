@@ -19,6 +19,20 @@ from mcp_server.relationships import JOIN_KEYS, RETAIL_VIEWS
 FIXTURES = Path(__file__).resolve().parents[1] / "mcp_server" / "fixtures"
 
 
+PROFILE_LIMIT = 25
+
+
+def profile_values(dataset):
+    """Attach distinct values to low-cardinality text columns (WrenAI-style value profiling)."""
+    rows = dataset.get("rows") or []
+    for index, column in enumerate(dataset.get("columns", [])):
+        if column.get("type") != "string" or column.get("pii") or not rows:
+            continue
+        values = {row[index] for row in rows if isinstance(row, list) and index < len(row) and isinstance(row[index], str)}
+        if values and len(values) <= PROFILE_LIMIT:
+            column["values"] = sorted(values)
+
+
 class Fixture:
     mode = "fixture"
 
@@ -34,6 +48,8 @@ class Fixture:
             catalog["datasets"] = [item for item in catalog["datasets"]
                                    if f"{item['schema']}.{item['name']}" not in RETAIL_VIEWS]
             available -= RETAIL_VIEWS.keys()
+        for dataset in catalog["datasets"]:
+            profile_values(dataset)
         overlays = self.store.records(workspace, "fixture_objects", latest=True, limit=200, conn=conn)
         catalog["datasets"].extend(row["data"]["view"] for row in overlays
                                    if row["data"]["view"] and row["data"]["view"]["definition"]["source"] in available)
