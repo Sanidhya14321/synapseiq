@@ -20,6 +20,7 @@ make evaluate           # eval/run_eval.py with policy + approval fixtures
 make fixture-acceptance STATE=.synapseiq/<new-dir> [PORT_BASE=8120]  # STATE must be a new path each run
 make live-check         # Azure checks + live verification
 make container-up       # same stack in Apple `container` (automation/container.sh); container-down stops it
+                        # PORT_BASE=8100 make container-up if 8000-8002 are taken; it prints the test URL exports
 ```
 
 Single test, e.g.: `.venv/backend/bin/python -m pytest -q tests/backend/test_x.py::test_name`. Experience tests need `-o asyncio_default_fixture_loop_scope=function`.
@@ -38,7 +39,7 @@ Suites can run back-to-back on one stack; e2e view assertions compare against th
 
 Curator publication holds a per-workspace lock (`curator/service.py` `_lock`). An interrupted approval is resumed when the same reviewer clicks approve again (new decision IDs adopt the in-flight operation); a lock older than `CURATOR_LOCK_TTL_SECONDS` (900) can be taken over. Evaluations back off on per-minute rate limits (`EVAL_RATE_LIMIT_RETRIES`, default 2). The UI submits decisions with `background: true` (queued operation + `progress` polling via `automation/queue.py`); sync callers are unchanged. Publication evaluations are scoped by `eval.run_eval.scope_cases` (`CURATOR_EVAL_SCOPE=full` disables). `/curator/proposals` returns every version of each proposal; the UI keeps the latest per id.
 
-Per-minute guardrails: non-evaluators get 60 tool calls and 120 discoveries per minute; one web smoke run uses ~95 reviewer discoveries, so many smoke runs within a few minutes will hit 429 (by design). Eval code (`run_suite`, `policy_suite`) waits out rate-limit windows via `rate_limited_retry`. Curator reuses an identical pending/in-flight proposal instead of duplicating it when a pack is re-staged. Backend, Curator and chat log rejected requests (`request failed ... code=`; backend also `invalid record ... reason=`) — check these first when debugging 4xx.
+Per-minute guardrails: non-evaluators get 60 tool calls and 120 discoveries per minute; one web smoke run uses ~95 reviewer discoveries, so many smoke runs within a few minutes will hit 429 (by design). Eval code (`run_suite`, `policy_suite`) waits out rate-limit windows via `rate_limited_retry`. Curator reuses an identical pending/in-flight proposal instead of duplicating it when a pack is re-staged. Verified queries (`examples` record kind, `example` proposal type) flow: UI/`POST /v1/examples` → proposal → reviewer approval → evaluator dry-run → served in `/glossary` `examples` (filtered by table access) → `agent/planner.py` `similar_examples`. The SQL guard rejects ORDER BY on a select alias. Backend, Curator and chat log rejected requests (`request failed ... code=`; backend also `invalid record ... reason=`) — check these first when debugging 4xx.
 
 Fixture mode uses synthetic SQLite data, stub scoring/job adapters, and a deterministic planner, but still exercises services over HTTP and MCP.
 

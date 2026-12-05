@@ -92,8 +92,20 @@ class Glossary(RecordModel):
     object_name: str | None = None
 
 
-SCHEMAS = {"questions": Question, "feedback": Feedback, "semantic": Semantic, "glossary": Glossary}
-VERSIONED = {"proposals", "semantic", "glossary", "automations"}
+class Example(RecordModel):
+    """A reviewed question and the read-only SQL that answers it (verified query memory)."""
+    question: str = Field(min_length=3, max_length=500)
+    sql: str = Field(min_length=8, max_length=4000)
+    tables: list[str] = Field(default_factory=list, max_length=20)
+    source_run_id: str | None = None
+    status: str = Field(default="active", pattern="^(active|inactive)$")
+    operation_id: str | None = None
+
+
+SCHEMAS = {"questions": Question, "feedback": Feedback, "semantic": Semantic, "glossary": Glossary,
+           "examples": Example}
+METADATA_KINDS = {"semantic", "glossary", "examples"}
+VERSIONED = {"proposals", "semantic", "glossary", "examples", "automations"}
 CURATOR_RECORDS = {"proposals", "evaluations", "activity", "automations"}
 
 
@@ -114,9 +126,13 @@ def normalize(kind, data, workspace, actor, record_id, correlation):
                 data["dataset_ids"] = [dataset]
         elif data.get("correction") is None:
             data["correction"] = ""
-    if kind in {"semantic", "glossary"}:
+    if kind in METADATA_KINDS:
         for field in ("actor", "workspace_id", "correlation_id"):
             data.pop(field, None)
+        if kind == "examples" and isinstance(data.get("sql"), str):
+            # Derived server-side: access filtering must not trust a client-supplied table list.
+            data["tables"] = sorted(set(re.findall(r"(?i)\b(?:FROM|JOIN)\s+([A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*)",
+                                                   re.sub(r"'[^']*'", "''", data["sql"]))))
         if kind == "semantic":
             data["dataset_id"] = data.get("dataset_id") or data.get("object_name")
             data["column"] = data.get("column") or data.get("column_name")
@@ -194,7 +210,7 @@ def curator_payload(kind, data, workspace):
     if kind == "proposals":
         proposal_type = data.get("type") or data.get("proposal_type")
         definition = data.get("definition") or data.get("proposal_body")
-        require(proposal_type in {"view", "description", "glossary", "materialized_view", "pipeline", "writeback"}
+        require(proposal_type in {"view", "description", "glossary", "example", "materialized_view", "pipeline", "writeback"}
                 and isinstance(definition, dict)
                 and data.get("status") in {"pending", "approved", "rejected", "deploying", "deployed", "evaluated",
                                            "failed", "rolled_back", "publishing", "evaluating", "published", "rolling_back",
@@ -254,7 +270,7 @@ def write(store, workspace, principal, kind, record_id, data, expected_version, 
                 if not shared:
                     values.pop("correction", None)
             values = record_fields(values, workspace)
-        if kind in {"semantic", "glossary"}:
+        if kind in METADATA_KINDS:
             values = record_fields(values, workspace)
         if kind == "semantic":
             if previous:
@@ -296,7 +312,7 @@ def read(store, workspace, principal, kind, **pagination):
         principal.access(workspace, "curator")
     elif kind == "audit":
         principal.access(workspace, "auditor")
-    elif kind in {"semantic", "glossary"}:
+    elif kind in METADATA_KINDS:
         principal.access(workspace, "curator")
     else:
         require(kind in {"proposals", "evaluations"}, 404, "unknown_record_kind", "Unknown record kind.")

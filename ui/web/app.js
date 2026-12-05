@@ -291,6 +291,13 @@ const actions={
     const turn=await post(`approvals/${encode(id)}/conversation`,{thread_id:entry.turn.thread_id,decision},workspaceFor(entry.turn.workspace_id));
     integrateTurn(turn,entry.question);render({scroll:true});await refresh(false);
   },
+  async "save-example"(el){
+    const id=el.dataset.id, entry=getEntry(id);if(!entry)return;
+    const r=entry.turn.result||{};
+    const sql=(r.sql_statements?.length?r.sql_statements:[r.sql])[0];
+    const out=await post("examples",{...runId(),question:entry.question,sql},workspaceFor(entry.turn.workspace_id));
+    notify(out.proposal_ids?.length?"Sent to reviewers as a verified query proposal.":"Verified query suggestion recorded.");
+  },
   async feedback(el){
     const id=el.dataset.id, entry=getEntry(id);if(!entry)return;
     if(el.dataset.rating==="1"){

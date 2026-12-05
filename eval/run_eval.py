@@ -120,6 +120,8 @@ def scope_cases(suite: dict, proposal: dict) -> list[str] | None:
     sources = set()
     if proposal.get("type") == "view" and isinstance(definition.get("source"), str):
         sources.add(definition["source"])
+    if proposal.get("type") == "example" and isinstance(definition.get("sql"), str):
+        sources |= set(TABLE_REFERENCE.findall(definition["sql"]))
     if proposal.get("type") == "description":
         sources.add(".".join(key.split(".")[:2]))
     for field in ("dataset_id", "object_name"):

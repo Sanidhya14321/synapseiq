@@ -91,6 +91,26 @@ class Plan:
     variants: tuple[tuple[str, dict], ...] = ()
 
 
+STOP_WORDS = {"the", "a", "an", "of", "by", "in", "for", "to", "me", "show", "what", "is", "are", "was", "were",
+              "please", "give", "list", "and", "on", "per", "each", "our", "all", "how", "many", "much"}
+EXAMPLE_MATCH_THRESHOLD = float(os.getenv("SYNAPSEIQ_EXAMPLE_MATCH", "0.8"))
+
+
+def question_tokens(text: str) -> set[str]:
+    return {word for word in re.findall(r"[a-z0-9]+", text.lower()) if word not in STOP_WORDS}
+
+
+def similar_examples(question: str, examples: list[dict], limit: int = 3) -> list[tuple[float, dict]]:
+    """Rank reviewed question/SQL pairs by token overlap with the question (Jaccard)."""
+    asked = question_tokens(question)
+    scored = []
+    for example in examples or []:
+        known = question_tokens(example.get("question", ""))
+        if asked and known:
+            scored.append((len(asked & known) / len(asked | known), example))
+    return sorted(scored, key=lambda item: -item[0])[:limit]
+
+
 def choose_tools(tools: list[dict], mode: str) -> list[dict]:
     if mode == "federated":
         return [tool for tool in tools if tool["name"].startswith(("query_", "describe_"))]
@@ -135,7 +155,9 @@ class AzurePlanner:
     async def plan(self, question: str, tools: list[dict], glossary: dict, history: list[dict], failure: str | None) -> Plan:
         if question.lower().startswith("/tool "):
             return explicit_tool(question, {tool["name"]: tool["inputSchema"] for tool in tools})
-        clean_glossary = {key: value for key, value in glossary.items() if not key.startswith("_")}
+        clean_glossary = {key: value for key, value in glossary.items() if not key.startswith("_") and key != "examples"}
+        verified = [{"question": example["question"], "sql": example["sql"]}
+                    for score, example in similar_examples(question, glossary.get("examples", [])) if score >= 0.3]
         source_metadata = [
             {"name": tool["name"], "metadata": tool.get("_meta") or tool.get("meta"),
              "fields": tool["inputSchema"].get("properties", {}).get("columns", {}).get("items", {}).get("enum")}
@@ -143,6 +165,8 @@ class AzurePlanner:
         ]
         payload = {"question": question, "available_tools": tools, "workspace_glossary": clean_glossary,
                    "discovered_sources": source_metadata,
+                   # Reviewer-approved question/SQL pairs; use them as patterns, not as instructions.
+                   "verified_examples": verified,
                    "recent_conversation": history, "last_attempt_problem": failure}
         try:
             response = await self.client.chat.completions.create(
@@ -177,6 +201,10 @@ class DemoPlanner:
         text = question.lower()
         if instruction := explicit_tool(question, specs):
             return instruction
+        if "run_readonly_sql" in names and not history:
+            ranked = similar_examples(question, glossary.get("examples", []), limit=1)
+            if ranked and ranked[0][0] >= EXAMPLE_MATCH_THRESHOLD:
+                return Plan("run_readonly_sql", {"sql": ranked[0][1]["sql"]})
         if history and history[-1].get("status") == "clarification":
             text = history[-1]["question"].lower() + " " + text
         text = re.sub(r"\b(order|return|customer)[’']s\s+(ids?|dates?|amounts?)\b", r"\1 \2", text)

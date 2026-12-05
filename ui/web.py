@@ -194,6 +194,17 @@ async def review(workspace: str, proposal_id: Id, body: ProposalDecision, reques
     return await experience.gateway.curate(actor, "POST", f"proposals/{proposal_id}/decisions", body.model_dump())
 
 
+class ExampleSuggestion(Run):
+    question: Annotated[str, Field(min_length=3, max_length=500)]
+    sql: Annotated[str, Field(min_length=8, max_length=4000)]
+
+
+@router.post("/{workspace}/examples")
+async def suggest_example(workspace: str, body: ExampleSuggestion, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    return await experience.gateway.curate(actor, "POST", "examples", body.model_dump())
+
+
 @router.get("/{workspace}/packs/{name}")
 async def pack(workspace: str, name: Literal["retail", "bfsi"], request: Request, user: User):
     experience, actor = await scoped(workspace, request, user)

@@ -10,7 +10,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 from curator.clients import Clients, RemoteFailure
 from curator.logic import cluster, diagnose, signals
-from eval.run_eval import load_suite, run_suite, scope_cases
+from eval.run_eval import comparable_rows, load_suite, run_suite, scope_cases
 
 ROOT = Path(__file__).resolve().parents[1]
 LOG = logging.getLogger("uvicorn.error").getChild("curator")
@@ -27,6 +27,10 @@ def now() -> float:
 LOCK_TTL_SECONDS = int(os.getenv("CURATOR_LOCK_TTL_SECONDS", "900"))
 IN_FLIGHT = {"approved", "publishing", "evaluating", "rolling_back", "rollback_evaluating"}
 OPEN_STATUSES = IN_FLIGHT | {"pending"}
+
+
+def metadata_kind(proposal_type: str) -> str:
+    return {"glossary": "glossary", "example": "examples"}.get(proposal_type, "semantic")
 
 
 class Curator:
@@ -195,7 +199,7 @@ class Curator:
 
     def _metadata(self, workspace: str, proposal: dict, operation: str, actor: str,
                   correlation: str, rollback: bool) -> dict:
-        kind = "glossary" if proposal["type"] == "glossary" else "semantic"
+        kind = metadata_kind(proposal["type"])
         record_id = stable(workspace, kind, proposal["key"])
         current = self.clients.get(workspace, kind, record_id, correlation)
         if rollback:
@@ -257,9 +261,24 @@ class Curator:
                 entry = max(matching, key=lambda item: item["data"].get("published_at", 0))
                 return entry["data"]["published_revision"], entry["data"]["definition"]
             return None, None
-        kind = "glossary" if proposal["type"] == "glossary" else "semantic"
+        kind = metadata_kind(proposal["type"])
         record = self.clients.get(workspace, kind, stable(workspace, kind, proposal["key"]), correlation)
         return (record["version"], record["data"]) if record else (None, None)
+
+    def _validate_example(self, workspace: str, proposal: dict, decision: str, correlation: str) -> None:
+        """Dry-run a verified query through the read-only SQL guard before it can be published."""
+        result = self.clients.backend_request(
+            "POST", workspace, "tools/run_readonly_sql", stable(decision, "validate-example"),
+            token=self.clients.evaluator_token(), json={"arguments": {"sql": proposal["definition"]["sql"]}})
+        if not comparable_rows(result):
+            raise RemoteFailure(422, "example_returned_no_rows")
+
+    def suggest_example(self, workspace: str, run: str, actor: str, correlation: str,
+                        question: str, sql: str) -> dict:
+        key = " ".join(question.lower().split())[:200]
+        return self.propose(workspace, run, actor, correlation, [
+            {"type": "example", "key": key, "definition": {"question": question.strip(), "sql": sql.strip()}},
+        ], f"user:{actor}")
 
     def _lock(self, workspace: str, lock_id: str, operation: str, correlation: str) -> None:
         lock = self.clients.get(workspace, "automations", lock_id, correlation)
@@ -334,11 +353,15 @@ class Curator:
             raise
         apply = self._view if data["type"] == "view" else self._metadata
         if data["status"] == "approved":
-            if data["type"] == "view":
+            if data["type"] in {"view", "example"}:
                 try:
-                    self._view(workspace, data, stable(decision, "validate"), actor, correlation, "validate")
+                    if data["type"] == "view":
+                        self._view(workspace, data, stable(decision, "validate"), actor, correlation, "validate")
+                    else:
+                        self._validate_example(workspace, data, decision, correlation)
                 except RemoteFailure as failure:
-                    if failure.status not in {400, 404, 422}:
+                    # Policy rejections are permanent; only transient failures keep the decision resumable.
+                    if failure.status not in {400, 403, 404, 422}:
                         raise
                     record = update(record, status="failed", validation_error=failure.code)
                     self._unlock(workspace, lock_id, decision, correlation)

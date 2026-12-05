@@ -493,10 +493,17 @@ def create_app(settings=None, adapter=None):
         allowed, _, _, _ = catalog.view(workspace, grant)
         correlation(request)
         result = store.records(workspace, "glossary", latest=True, limit=200)
+        examples = store.records(workspace, "examples", latest=True, limit=200)
         return {"workspace_id": workspace, "untrusted_content": True, "entries": [
             {"id": row["id"], "version": row["version"], **records.scrub(row["data"])}
             for row in result if row["data"].get("status") != "inactive"
             and (not row["data"].get("object_name") or row["data"]["object_name"] in allowed)
+        ], "examples": [
+            # Only examples whose every table is visible to the caller; execution still re-checks policy.
+            {"id": row["id"], "question": row["data"]["question"], "sql": row["data"]["sql"],
+             "tables": row["data"].get("tables", [])}
+            for row in examples if row["data"].get("status") != "inactive"
+            and row["data"].get("tables") and all(table in allowed for table in row["data"]["tables"])
         ]}
 
     def mcp_context():

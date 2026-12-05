@@ -184,6 +184,11 @@ export function approvalDetail(a) {
   return `<div class="dialog-info">${badge(a.status)}<dl class="detail-list"><div><dt>Requested by</dt><dd>${esc(a.actor)}</dd></div><div><dt>Approval ID</dt><dd><code>${esc(a.approval_id)}</code></dd></div><div><dt>Expires</dt><dd>${esc(prettyDate(a.expires_at))}</dd></div>${a.estimate?`<div><dt>Estimate</dt><dd>$${esc(fmt(a.estimate.cost_usd))} · ${esc(fmt(a.estimate.seconds))} s</dd></div>`:""}<div><dt>Datasets</dt><dd>${esc(a.dataset_ids?.join(", ")||"—")}</dd></div></dl></div><div class="dialog-actions">${button("Decline","queue-decision","x","secondary",`data-id="${esc(a.approval_id)}" data-decision="declined"`)}${button("Approve","queue-decision","check","primary",`data-id="${esc(a.approval_id)}" data-decision="approved"`)}</div>`;
 }
 
+// A verified query must be one read-only statement that reproduces the answer.
+function singleSql(result) {
+  const sql=result.sql_statements?.length?result.sql_statements:result.sql?[result.sql]:[];
+  return sql.length===1&&/^\s*select\b/i.test(sql[0])?sql[0]:"";
+}
 function trace(turn, result) {
   const sources=result.sources||[];
   const details=[
@@ -218,7 +223,7 @@ function chatTurn(entry, s) {
     <div class="answer-head"><img src="/workspace/assets/mark.svg" alt=""><div><strong>SynapseIQ</strong><small>${esc(labelWorkspace(turn.workspace_id))}${turn.latency_ms!==undefined?` · ${num(turn.latency_ms)} ms`:""}</small></div>${badge(turn.status)}</div>
     ${a?`<div class="approval-card"><h3>Approval required</h3><p>${esc(word(a.operation||a.action||turn.tool))}</p><p>${a.estimate?.cost_usd!==undefined?`$${esc(fmt(a.estimate.cost_usd))} estimated`:""}${a.estimate?.seconds!==undefined?` · ${esc(a.estimate.seconds)} s`:""}</p><div class="button-row">${roles(s,"approver")?button("Approve","chat-decision","check","primary",`data-id="${esc(a.approval_id)}" data-decision="approved"`)+button("Decline","chat-decision","x","secondary",`data-id="${esc(a.approval_id)}" data-decision="declined"`):""}${button("Check decision & resume","chat-decision","refresh","secondary",`data-id="${esc(a.approval_id)}" data-decision="resume"`)}</div></div>`:resultBody(turn)}
     ${trace(turn,r)}
-    ${turn.tool&&!a?`<div class="answer-actions">${button("Helpful","feedback","check","text-btn",`data-id="${esc(turn.question_id)}" data-rating="1"`)}${button("Correct answer","feedback","ask","text-btn",`data-id="${esc(turn.question_id)}" data-rating="-1"`)}${data&&r.rows?.length&&turn.status==="success"?button("Power BI project","report","download","text-btn",`data-id="${esc(turn.question_id)}"`):""}</div>`:""}
+    ${turn.tool&&!a?`<div class="answer-actions">${button("Helpful","feedback","check","text-btn",`data-id="${esc(turn.question_id)}" data-rating="1"`)}${button("Correct answer","feedback","ask","text-btn",`data-id="${esc(turn.question_id)}" data-rating="-1"`)}${data&&r.rows?.length&&turn.status==="success"?button("Power BI project","report","download","text-btn",`data-id="${esc(turn.question_id)}"`):""}${turn.status==="success"&&singleSql(r)&&!entry.question?.startsWith("/")?button("Save as verified query","save-example","check","text-btn",`data-id="${esc(turn.question_id)}"`):""}</div>`:""}
   </article></div>`;
 }
 

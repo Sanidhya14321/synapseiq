@@ -30,6 +30,10 @@ The web workspace submits proposal approvals and rollbacks as background operati
 
 Each workspace allows one publication at a time. If one is interrupted, the same reviewer can click approve or roll back again to resume it with a new decision ID. A lock older than `CURATOR_LOCK_TTL_SECONDS` (default 900) can be taken over by another decision. Failed Curator and chat requests are logged with method, path, status and error code.
 
+## Verified queries
+
+Any workspace reader can save a successful single-statement SQL answer with **Save as verified query** (`POST /v1/examples`). This creates an `example` proposal, which works like glossary changes. On approval, Curator dry-runs the SQL as the evaluator through the read-only SQL guard. The proposal fails validation if the guard rejects it or it returns no rows. Published examples are returned with the glossary, but only to callers who can access every table the SQL reads. The fixture planner reuses an example whose question matches closely (token overlap of at least `SYNAPSEIQ_EXAMPLE_MATCH`, default 0.8). The Azure planner receives the closest matches as `verified_examples`. Reused SQL still runs as the asking user, so row scope, masking and the guard still apply. Roll back the proposal to retire an example.
+
 ## Evaluation and regression
 
 Curator publication evaluations are targeted by default. Baseline, candidate and restored runs use the same cases: those whose reference reads the proposal's source table, business-vocabulary cases for glossary changes, and one sanity case per tier. Each evaluation records `scope` and `suite_cases`. Set `CURATOR_EVAL_SCOPE=full` to evaluate the whole suite, and run `eval.run_eval` for the full benchmark. `EVAL_RATE_LIMIT_RETRIES` (default 2) controls how many per-minute rate-limit windows an evaluation waits through.

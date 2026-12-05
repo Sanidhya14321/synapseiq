@@ -198,6 +198,20 @@ def download_pack(name: str, workspace_id: Workspace, curator: Service, token: T
                         headers={"Content-Disposition": f'attachment; filename="{name}.json"'})
 
 
+class ExampleSuggestion(Run):
+    question: Annotated[str, Field(min_length=3, max_length=500)]
+    sql: Annotated[str, Field(min_length=8, max_length=4000)]
+
+
+@app.post("/v1/examples")
+def suggest_example(body: ExampleSuggestion, curator: Service, token: Token):
+    """Propose a question and its SQL as a verified query; a reviewer must approve it before use."""
+    actor = authorized(curator, body.workspace_id, token, body.correlation_id,
+                       {"reader", "curator", "reviewer", "approver"}, human=True)
+    return curator.suggest_example(body.workspace_id, body.run_id, actor, body.correlation_id,
+                                   body.question, body.sql)
+
+
 @app.post("/v1/packs/{name}/proposals")
 def pack(name: str, body: Run, curator: Service, token: Token):
     actor = authorized(curator, body.workspace_id, token, body.correlation_id, {"curator", "reviewer", "approver"})

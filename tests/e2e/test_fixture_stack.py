@@ -288,3 +288,46 @@ def test_background_publication_reports_progress_and_scoped_evaluation(stack):
     if result["data"]["status"] == "published":
         clients.request("POST", f"{curator}/v1/proposals/{proposal}/decisions", REVIEWER, trace, json={
             **body, "decision_id": str(uuid4()), "action": "rollback", "background": False})
+
+
+def test_verified_query_is_reviewed_validated_reused_and_retired(stack):
+    clients, curator = stack
+    trace = str(uuid4())
+    question = "Category leaderboard by distinct order volume, " + trace[:8]
+    sql = ("SELECT category, COUNT(order_id) AS orders FROM curated.orders "
+           "GROUP BY category ORDER BY COUNT(order_id) DESC")
+    _, before = ask(clients, question)
+    assert not (before["status"] == "success" and before.get("tool") == "run_readonly_sql"), before
+
+    # Suggesting needs no reviewer role, but the example stays unused until reviewed.
+    suggested = clients.request("POST", f"{curator}/v1/examples", ANALYST, trace, json={
+        "workspace_id": WORKSPACE, "run_id": trace, "correlation_id": trace, "question": question, "sql": sql})
+    proposal = suggested["proposal_ids"][0]
+    _, pending = ask(clients, question)
+    assert pending.get("tool") != "run_readonly_sql"
+
+    endpoint = f"{curator}/v1/proposals/{proposal}/decisions"
+    approved = clients.request("POST", endpoint, REVIEWER, trace, json={
+        "workspace_id": WORKSPACE, "decision_id": str(uuid4()), "action": "approve", "correlation_id": trace})["data"]
+    assert approved["status"] == "published", approved
+    _, after = ask(clients, question)
+    assert after["status"] == "success" and after["tool"] == "run_readonly_sql", after
+    assert comparable_rows(after["result"])
+
+    rolled = clients.request("POST", endpoint, REVIEWER, trace, json={
+        "workspace_id": WORKSPACE, "decision_id": str(uuid4()), "action": "rollback", "correlation_id": trace})["data"]
+    assert rolled["status"] == "rolled_back", rolled
+    _, retired = ask(clients, question)
+    assert retired.get("tool") != "run_readonly_sql"
+
+
+def test_unsafe_verified_query_fails_validation(stack):
+    clients, curator = stack
+    trace = str(uuid4())
+    suggested = clients.request("POST", f"{curator}/v1/examples", ANALYST, trace, json={
+        "workspace_id": WORKSPACE, "run_id": trace, "correlation_id": trace,
+        "question": "Remove stale orders " + trace[:8], "sql": "DELETE FROM curated.orders WHERE 1=1"})
+    proposal = suggested["proposal_ids"][0]
+    result = clients.request("POST", f"{curator}/v1/proposals/{proposal}/decisions", REVIEWER, trace, json={
+        "workspace_id": WORKSPACE, "decision_id": str(uuid4()), "action": "approve", "correlation_id": trace})["data"]
+    assert result["status"] == "failed" and result["validation_error"], result
