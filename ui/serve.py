@@ -83,8 +83,8 @@ def build_app():
     async def service_error(request: Request, exc: ServiceError):
         if exc.status >= 409 or exc.status == 400:
             logging.getLogger("uvicorn.error").warning(
-                "request failed method=%s path=%s status=%s code=%s", request.method, request.url.path,
-                exc.status, exc.code)
+                "request failed method=%s path=%s status=%s code=%s message=%s", request.method, request.url.path,
+                exc.status, exc.code, str(exc.message)[:200])
         return JSONResponse({"error": {"code": exc.code, "message": exc.message, "details": exc.details}},
                             status_code=exc.status)
 

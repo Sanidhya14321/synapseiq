@@ -16,3 +16,4 @@ __pycache__/
 *.pem
 *.key
 local.settings.json
+.chainlit/

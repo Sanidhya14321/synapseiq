@@ -35,6 +35,9 @@ from storage.store import Store, canonical, now
 
 logger = logging.getLogger("synapseiq")
 logging.getLogger("mcp.server").setLevel(logging.ERROR)
+# A client closing its Streamable HTTP session ends the standalone SSE writer with ClosedResourceError,
+# logged as an ERROR with a traceback per request. It is expected and buries real failures.
+logging.getLogger("mcp.server.streamable_http").setLevel(logging.CRITICAL)
 
 
 def route_id(workspace):

@@ -34,6 +34,10 @@ Each workspace allows one publication at a time. If one is interrupted, the same
 
 Any workspace reader can save a successful single-statement SQL answer with **Save as verified query** (`POST /v1/examples`). This creates an `example` proposal, which works like glossary changes. On approval, Curator dry-runs the SQL as the evaluator through the read-only SQL guard. The proposal fails validation if the guard rejects it or it returns no rows. Published examples are returned with the glossary, but only to callers who can access every table the SQL reads. The fixture planner reuses an example whose question matches closely (token overlap of at least `SYNAPSEIQ_EXAMPLE_MATCH`, default 0.8). The Azure planner receives the closest matches as `verified_examples`. Reused SQL still runs as the asking user, so row scope, masking and the guard still apply. Roll back the proposal to retire an example.
 
+## SQL guard hints
+
+When the read-only SQL guard rejects a column or table, the error keeps its code and message and adds `details`: `hint`, `column` and `did_you_mean`. Suggestions come only from readable, non-PII columns of authorized sources, or from authorized table names, so an unknown column and a restricted column still look the same. The agent passes the hint back to the planner for one bounded correction attempt, and otherwise includes it in the answer. `ORDER BY` may name a select-list alias when the alias does not collide with a real column.
+
 ## Evaluation and regression
 
 Curator publication evaluations are targeted by default. Baseline, candidate and restored runs use the same cases: those whose reference reads the proposal's source table, business-vocabulary cases for glossary changes, and one sanity case per tier. Each evaluation records `scope` and `suite_cases`. Set `CURATOR_EVAL_SCOPE=full` to evaluate the whole suite, and run `eval.run_eval` for the full benchmark. `EVAL_RATE_LIMIT_RETRIES` (default 2) controls how many per-minute rate-limit windows an evaluation waits through.

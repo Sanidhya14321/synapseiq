@@ -1,5 +1,6 @@
 """Compilation and independent SQL policy for read queries."""
 from dataclasses import dataclass
+import difflib
 import re
 
 import sqlglot
@@ -183,19 +184,39 @@ def fallback(sql, datasets, config, grant):
     aliases = {}
     for table in tables:
         dataset = datasets.get(f"{table.db}.{table.name}")
-        require(dataset, 403, "forbidden", "A data source is outside this identity's access.")
+        if not dataset:
+            # Suggestions come only from sources this identity can already access.
+            raise PolicyError(403, "forbidden", "A data source is outside this identity's access.",
+                              did_you_mean=difflib.get_close_matches(f"{table.db}.{table.name}".lower(),
+                                                                     sorted(datasets), n=3, cutoff=0.6))
         require(not (grant.row_scopes and dataset.get("row_scope_column")),
                 403, "row_scope", "Use the typed tool for this row-scoped dataset.")
         alias = table.alias_or_name.lower()
         require(alias not in aliases, 422, "sql_policy", "Use distinct table aliases.")
         aliases[alias] = dataset
+    select_aliases = {item.alias.lower() for item in tree.expressions if isinstance(item, exp.Alias)}
+    every_column = {entry["name"].lower() for dataset in aliases.values() for entry in dataset["columns"]}
     for col in tree.find_all(exp.Column):
         require(not col.db and not col.catalog and sql_name(col.name),
                 422, "sql_policy", "Use supported column references.")
+        name = col.name.lower()
+        if (not col.table and name in select_aliases and name not in every_column
+                and col.find_ancestor(exp.Order) is not None):
+            # ORDER BY may name a select-list alias; that expression's columns are checked separately.
+            continue
         sources = [aliases[col.table.lower()]] if col.table.lower() in aliases else list(aliases.values()) if not col.table else []
-        matched = [entry for dataset in sources for entry in dataset["columns"] if entry["name"].lower() == col.name.lower()]
-        require(len(matched) == 1 and not matched[0]["pii"],
-                403, "pii_policy", "An unknown, ambiguous, or restricted column was selected.")
+        matched = [entry for dataset in sources for entry in dataset["columns"] if entry["name"].lower() == name]
+        if len(matched) != 1 or matched[0]["pii"]:
+            # Same code and message whether the column is unknown, ambiguous or restricted; hints list
+            # only readable columns of authorized sources, so they reveal nothing about restricted ones.
+            readable = sorted({entry["name"] for dataset in sources for entry in dataset["columns"] if not entry["pii"]})
+            hint = ("Qualify the column with a table alias."
+                    if len([entry for entry in matched if not entry["pii"]]) > 1 and not col.table
+                    else "Check the column name and select only readable columns.")
+            raise PolicyError(403, "pii_policy", "An unknown, ambiguous, or restricted column was selected.",
+                              column=col.sql(dialect="tsql")[:128], hint=hint,
+                              did_you_mean=[item for item in difflib.get_close_matches(name, readable, n=3, cutoff=0.6)
+                                            if item.lower() != name])
     names = [item.alias_or_name.lower() for item in tree.expressions]
     require(len(names) <= 30 and all(sql_name(name) for name in names) and len(set(names)) == len(names),
             422, "sql_policy", "Give each expression a distinct output name.")

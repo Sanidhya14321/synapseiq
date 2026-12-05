@@ -14,6 +14,8 @@ from backend.auth import PolicyError, identifier, require
 EMAIL = re.compile(r"[\w.%+-]+@[\w.-]+\.[a-z]{2,}", re.I)
 SECRET = re.compile(r"(?i)(?:bearer\s+\S+|(?:api[_ -]?key|password|secret|token)\s*[:=]\s*[^\s,]+|\beyJ[A-Za-z0-9_.-]{20,})")
 PHONE = re.compile(r"(?<![\w.])(?:\+?\d[ .()-]*){9,15}(?![\w.])")
+# Random UUIDs can contain digit runs joined by "-" that look like phone numbers; never redact them.
+UUID = re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", re.I)
 ISO_TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})")
 RESTRICTED_FIELD = re.compile(r"(password|credential|secret|access_token|authorization|connection_string)", re.I)
 
@@ -26,7 +28,10 @@ def scrub_text(value: str) -> str:
             pass
         else:
             return value
-    return PHONE.sub("[redacted]", EMAIL.sub("[redacted]", SECRET.sub("[redacted]", value)))
+    value = EMAIL.sub("[redacted]", SECRET.sub("[redacted]", value))
+    protected = [match.span() for match in UUID.finditer(value)]
+    return PHONE.sub(lambda match: match.group(0) if any(start <= match.start() < end for start, end in protected)
+                     else "[redacted]", value)
 
 
 def scrub(value):
@@ -198,6 +203,14 @@ def curator_record_fields(kind, data, workspace):
         for key in ("submission", "result"):
             if isinstance(data.get(key), dict):
                 result[key] = record_fields(data[key], workspace, extra_ids=("id",))
+        if "notices" in data:
+            # Pending notices are replayed as activity records; keep their IDs as validated IDs.
+            items = data["notices"]
+            require(isinstance(items, list) and all(isinstance(item, dict) and isinstance(item.get("data"), dict)
+                                                    for item in items),
+                    422, "invalid_record", "Expected a list of Curator notices.")
+            result["notices"] = [{"key": identifier(item["key"]), "data": record_fields(item["data"], workspace)}
+                                 for item in items]
         raw_result = data.get("result")
         if isinstance(raw_result, dict) and isinstance(raw_result.get("data"), dict):
             result["result"]["data"] = record_fields(raw_result["data"], workspace)

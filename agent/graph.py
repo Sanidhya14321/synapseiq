@@ -78,6 +78,16 @@ async def planner(state: State, runtime: Runtime[Context]) -> dict:
             "variants": list(plan.variants), "contracts": contracts, "status": "execute"}
 
 
+def guard_hint(exc: ServiceError) -> str:
+    """Render the SQL guard's structured hint; suggestions only name readable, authorized objects."""
+    details = exc.details or {}
+    suggestions = [str(item) for item in details.get("did_you_mean") or [] if isinstance(item, str)][:3]
+    parts = [str(details["hint"])] if isinstance(details.get("hint"), str) else []
+    if suggestions:
+        parts.append("Did you mean: " + ", ".join(suggestions) + "?")
+    return " ".join(parts)[:300]
+
+
 async def execute(state: State, runtime: Runtime[Context]) -> dict:
     ctx = runtime.context
     tool = state["tool"]
@@ -119,9 +129,14 @@ async def execute(state: State, runtime: Runtime[Context]) -> dict:
                 # A stable authorized submission is recoverable without duplicating it.
                 raise
             return {"status": "error", "answer": "The tool service is temporarily unavailable.", "failure_code": exc.code}
+        hint = guard_hint(exc)
+        if hint and tool == "run_readonly_sql" and state.get("attempts", 0) < 2:
+            # Let the planner correct its SQL using the guard's structured hint (bounded by attempts).
+            return {"status": "replan", "planner_failure": f"{exc.message} {hint}", "result": None}
+        answer = f"{exc.message} {hint}".strip()
         if exc.status in (401, 403):
-            return {"status": "denied", "answer": exc.message}
-        return {"status": "error", "answer": exc.message, "failure_code": exc.code}
+            return {"status": "denied", "answer": answer}
+        return {"status": "error", "answer": answer, "failure_code": exc.code}
     data = response.get("data", response)
     if not isinstance(data, dict):
         return {"status": "error", "answer": "The tool response format was unexpected."}
@@ -210,8 +225,9 @@ def compile_graph(checkpointer):
         {"execute": "execute", "clarification": "respond", "invalid_plan": "respond", "error": "respond"},
     )
     graph.add_conditional_edges(
-        "execute", lambda state: "approval_gate" if state["status"] == "approval_required" else "verify",
-        {"approval_gate": "approval_gate", "verify": "verify"},
+        "execute", lambda state: ("approval_gate" if state["status"] == "approval_required"
+                                  else "planner" if state["status"] == "replan" else "verify"),
+        {"approval_gate": "approval_gate", "verify": "verify", "planner": "planner"},
     )
     graph.add_conditional_edges(
         "approval_gate", lambda state: state["status"], {"execute": "execute", "declined": "respond"},

@@ -112,11 +112,16 @@ async def test_mcp_catalog_push_and_governed_chat_roundtrip():
 
         joined = await ask("Average order amount per customer segment")
         assert joined["status"] == "success" and joined["tool"] == "query_order_facts"
-        control = await http.post(f"{backend}/v1/workspaces/retail/tools/run_readonly_sql",
-                                  headers=bearer("dev-analyst"), json={"arguments": {"sql": (
-            "SELECT c.segment, AVG(o.order_amount) AS avg_order_amount FROM curated.orders AS o "
-            "JOIN curated.customers AS c ON o.customer_id = c.customer_id AND o.region = c.region GROUP BY c.segment"
-        )}})
+        for _ in range(3):
+            control = await http.post(f"{backend}/v1/workspaces/retail/tools/run_readonly_sql",
+                                      headers=bearer("dev-analyst"), json={"arguments": {"sql": (
+                "SELECT c.segment, AVG(o.order_amount) AS avg_order_amount FROM curated.orders AS o "
+                "JOIN curated.customers AS c ON o.customer_id = c.customer_id AND o.region = c.region GROUP BY c.segment"
+            )}})
+            if control.status_code != 429:
+                break
+            # The analyst's per-minute budget may be spent by suites that ran just before; honor Retry-After.
+            await asyncio.sleep(int(control.headers.get("Retry-After", "60")) + 1)
         control.raise_for_status()
         expected = {row["segment"]: row["avg_order_amount"] for row in control.json()["rows"]}
         actual = {row["segment"]: row["avg_order_amount"] for row in joined["result"]["rows"]}

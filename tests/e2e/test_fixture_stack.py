@@ -331,3 +331,14 @@ def test_unsafe_verified_query_fails_validation(stack):
     result = clients.request("POST", f"{curator}/v1/proposals/{proposal}/decisions", REVIEWER, trace, json={
         "workspace_id": WORKSPACE, "decision_id": str(uuid4()), "action": "approve", "correlation_id": trace})["data"]
     assert result["status"] == "failed" and result["validation_error"], result
+
+
+def test_guard_rejection_explains_fix_and_alias_ordering_works(stack):
+    clients, _ = stack
+    _, typo = ask(clients, '/tool run_readonly_sql {"sql": "SELECT categry FROM curated.orders"}')
+    assert typo["status"] in {"denied", "error"} and "Did you mean: category?" in typo["answer"], typo
+    _, ordered = ask(clients, '/tool run_readonly_sql {"sql": "SELECT category, COUNT(order_id) AS orders '
+                              'FROM curated.orders GROUP BY category ORDER BY orders DESC"}')
+    assert ordered["status"] == "success", ordered
+    counts = [row["orders"] for row in ordered["result"]["rows"]]
+    assert counts == sorted(counts, reverse=True)

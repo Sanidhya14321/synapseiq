@@ -125,7 +125,8 @@ class Experience:
             "tool": values.get("tool"), "result": values.get("result"),
             "approval": values.get("approval") if state.interrupts else None,
             "attempts": values.get("attempts", 0),
-            "latency_ms": round((time.time() - row["started"]) * 1000),
+            # Wall-clock time can step backwards (NTP, VM clock sync); a negative latency fails validation.
+            "latency_ms": max(0, round((time.time() - row["started"]) * 1000)),
         }
         if status == "error" and values.get("failure_code"):
             response["failure_code"] = values["failure_code"]

@@ -129,6 +129,27 @@ def test_read_only_policy_rejects_unapproved_sql(client, sql):
     assert call(client, "run_readonly_sql", {"sql": sql}).status_code in {403, 422}
 
 
+def test_order_by_select_alias_is_allowed_without_widening_column_access(client):
+    ok = call(client, "run_readonly_sql", {"sql": "SELECT category, COUNT(order_id) AS orders FROM curated.orders "
+                                                  "GROUP BY category ORDER BY orders DESC"})
+    assert ok.status_code == 200, ok.text
+    for sql in ("SELECT c.customer_id, c.email AS e FROM curated.customers c ORDER BY e",
+                "SELECT c.customer_id AS email FROM curated.customers c ORDER BY email",
+                "SELECT order_id AS n FROM curated.orders WHERE n > 1"):
+        assert call(client, "run_readonly_sql", {"sql": sql}).status_code in {403, 422}, sql
+
+
+def test_rejections_carry_hints_without_revealing_restricted_columns(client):
+    typo = call(client, "run_readonly_sql", {"sql": "SELECT categry FROM curated.orders"}).json()["error"]
+    assert typo["code"] == "pii_policy" and "category" in typo["details"]["did_you_mean"]
+    near_pii = call(client, "run_readonly_sql", {"sql": "SELECT c.emial FROM curated.customers c"}).json()["error"]
+    restricted = call(client, "run_readonly_sql", {"sql": "SELECT c.email FROM curated.customers c"}).json()["error"]
+    assert "email" not in near_pii["details"]["did_you_mean"]
+    assert (near_pii["code"], near_pii["message"]) == (restricted["code"], restricted["message"])
+    table = call(client, "run_readonly_sql", {"sql": "SELECT order_id FROM curated.order"}).json()["error"]
+    assert "curated.orders" in table["details"]["did_you_mean"]
+
+
 def test_approvals_replay_and_audit(client):
     args = {"table_ref": "curated.orders"}
     pending = call(client, "predict_return_risk", args, actor="operator", **{"Idempotency-Key": "same-action"}).json()
@@ -602,3 +623,13 @@ def test_typed_distinct_requires_readable_single_column_and_unique_aliases(clien
     })
     assert classified.is_success, classified.text
     assert call(client, "query_orders", {"metrics": [count("customer_id")]}, "south").status_code == 422
+
+
+def test_scrubber_never_redacts_uuids_but_still_redacts_phone_numbers():
+    import uuid
+    from backend.records import scrub_text
+    for _ in range(2000):
+        value = str(uuid.uuid4())
+        assert scrub_text(value) == value
+    assert scrub_text("12345678-1234-4234-8234-123456789012") == "12345678-1234-4234-8234-123456789012"
+    assert "[redacted]" in scrub_text("call +1 415 555 0100") and "[redacted]" in scrub_text("415-555-0100")
