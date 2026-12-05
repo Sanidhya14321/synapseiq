@@ -42,6 +42,10 @@ When the read-only SQL guard rejects a column or table, the error keeps its code
 
 At catalog refresh, readable text columns with at most 25 distinct values are profiled, and their values are published as `column_values` on query tools. This includes the MCP tool `_meta`. The catalog drops values for any column classified as PII or sensitive, even when discovery supplied them. Callers with row scopes receive no profiles for row-scoped datasets, because profiles span every scope. The fixture planner uses profiles for category and region filters on top of its built-in lists. The fixture adapter profiles its synthetic rows. The Azure adapter does not yet emit profiles, so the catalog accepts `values` from discovery once a profiling step is added there.
 
+## Recommended questions
+
+`GET /v1/chat/{workspace}/recommendations` (and the web workspace's Ask view) suggests up to four starter questions per caller. Reviewed verified queries come first, followed by one "Count … by …" question per accessible query tool, built from its profiled columns. Each candidate is dry-planned: nothing executes, and candidates the planner would answer with a clarification are dropped. Results are cached for 10 minutes per caller, tool set and published examples. With the Azure planner, each dry plan is one model call, at most eight per cache miss. Labels are HTML-escaped because verified-query text comes from users.
+
 ## Evaluation and regression
 
 Curator publication evaluations are targeted by default. Baseline, candidate and restored runs use the same cases: those whose reference reads the proposal's source table, business-vocabulary cases for glossary changes, and one sanity case per tier. Each evaluation records `scope` and `suite_cases`. Set `CURATOR_EVAL_SCOPE=full` to evaluate the whole suite, and run `eval.run_eval` for the full benchmark. `EVAL_RATE_LIMIT_RETRIES` (default 2) controls how many per-minute rate-limit windows an evaluation waits through.

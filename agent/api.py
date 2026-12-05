@@ -108,6 +108,12 @@ async def activity(
     return await request.app.state.experience.activity(actor, after)
 
 
+@router.get("/{workspace}/recommendations")
+async def recommendations(workspace: str, request: Request, authorization: Annotated[str | None, Header()] = None):
+    actor = await get_actor(request, authorization, workspace)
+    return {"recommendations": await request.app.state.experience.recommendations(actor)}
+
+
 @router.get("/{workspace}/admin/{collection}")
 async def review(
     workspace: str, collection: Literal["proposals", "evaluations"], request: Request,

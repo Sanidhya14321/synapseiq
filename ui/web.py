@@ -205,6 +205,12 @@ async def suggest_example(workspace: str, body: ExampleSuggestion, request: Requ
     return await experience.gateway.curate(actor, "POST", "examples", body.model_dump())
 
 
+@router.get("/{workspace}/recommendations")
+async def recommendations(workspace: str, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    return {"recommendations": await experience.recommendations(actor)}
+
+
 @router.get("/{workspace}/packs/{name}")
 async def pack(workspace: str, name: Literal["retail", "bfsi"], request: Request, user: User):
     experience, actor = await scoped(workspace, request, user)

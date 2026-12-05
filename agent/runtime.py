@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import json
 import logging
 import os
@@ -13,7 +14,7 @@ from langgraph.types import Command
 from agent.config import Settings
 from agent.gateway import Actor, Gateway, ServiceError
 from agent.graph import Context, compile_graph, stable_id
-from agent.planner import AzurePlanner, DemoPlanner
+from agent.planner import AzurePlanner, DemoPlanner, choose_tools
 
 logger = logging.getLogger("synapseiq.chat")
 
@@ -21,6 +22,7 @@ logger = logging.getLogger("synapseiq.chat")
 class Experience:
     def __init__(self, gateway: Gateway, planner, graph, journal: aiosqlite.Connection):
         self.gateway, self.planner, self.graph, self.journal = gateway, planner, graph, journal
+        self._recommended: dict[str, tuple[float, list[dict]]] = {}
         # Bounded lock striping protects in-process graph replay and thread ordering.
         self.locks = [asyncio.Lock() for _ in range(128)]
 
@@ -275,6 +277,51 @@ class Experience:
             "workspace_id": actor.workspace_id, "actor": actor.id, "correlation_id": turn["correlation_id"],
         }
         return await self.gateway.record(actor, "feedback", feedback_id, data, turn["correlation_id"])
+
+    async def recommendations(self, actor: Actor, limit: int = 4) -> list[dict]:
+        """Suggest starter questions the planner can actually route for this caller.
+
+        Reviewed verified queries come first, then one question per accessible query tool built from
+        its profiled columns. Each candidate is dry-planned (nothing executes) and dropped if the
+        planner would ask for clarification. Results are cached per caller and catalog state.
+        """
+        correlation = stable_id(actor.id, "recommendations", str(time.time()))
+        catalog = await self.gateway.discover(actor, correlation)
+        glossary = await self.gateway.glossary(actor, correlation)
+        examples = glossary.get("examples") or []
+        fingerprint = hashlib.sha256(json.dumps(
+            [actor.id, actor.route_id or actor.workspace_id, sorted(tool["name"] for tool in catalog),
+             sorted(example["id"] for example in examples)]).encode()).hexdigest()
+        cached = self._recommended.get(fingerprint)
+        if cached and cached[0] > time.monotonic():
+            return cached[1]
+        candidates = [(example["question"], "verified") for example in examples[:limit]]
+        preferred = ("category", "region", "segment", "reason", "status", "channel")
+        for tool in catalog:
+            if not tool["name"].startswith("query_"):
+                continue
+            meta = tool.get("_meta") or tool.get("meta") or {}
+            profiled = meta.get("column_values") or {}
+            column = next((name for name in preferred if name in profiled), next(iter(profiled), None))
+            if column:
+                candidates.append((f"Count {tool['name'][6:].replace('_', ' ')} by {column}", "catalog"))
+        askable = choose_tools(catalog, "auto")
+        context = {**glossary, "_discovered_tools": catalog}
+        chosen, seen = [], set()
+        for question, source in candidates:
+            if len(chosen) >= limit or question.lower() in seen:
+                continue
+            seen.add(question.lower())
+            try:
+                plan = await self.planner.plan(question, askable, context, [], None)
+            except ServiceError:
+                continue
+            if plan.tool:
+                chosen.append({"question": question, "label": question[:60], "source": source, "tool": plan.tool})
+        if len(self._recommended) > 512:
+            self._recommended.clear()
+        self._recommended[fingerprint] = (time.monotonic() + 600, chosen)
+        return chosen
 
     async def activity(self, actor: Actor, after: int = 0) -> dict:
         catalog = await self.gateway.events(actor, after)

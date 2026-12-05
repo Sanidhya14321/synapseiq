@@ -60,6 +60,8 @@ async function main() {
     await page.getByRole("button",{name:"Preview rows"}).click();
     await page.getByRole("table",{name:"Query results"}).waitFor();
     await page.getByRole("button",{name:"New conversation"}).click();
+    // Starter questions come from the caller's catalog and are checked against the planner.
+    await page.locator(".suggestions button").filter({hasText:/^Count /}).first().waitFor();
     const answer = await ask(page,"What is the return rate by category?");
     await answer.getByRole("columnheader",{name:"Return rate"}).waitFor();
     await answer.getByText("SQL statements",{exact:true}).click();

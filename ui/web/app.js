@@ -5,7 +5,7 @@ import {toolForm, toolShape, schemaValues} from "./forms.js";
 const root=document.querySelector("#app"), modal=document.querySelector("#dialog"), toasts=document.querySelector("#toasts");
 const uid=()=>crypto.randomUUID();
 const encode=encodeURIComponent;
-const state={session:null,workspace:null,view:"overview",mobile:false,tools:[],jobs:[],approvals:[],proposals:[],evaluations:[],activity:null,audit:[],glossary:[],curatorTab:"proposals",turns:[],thread:null,mode:"auto",draft:"",optIn:false,askBusy:false,request:null,error:"",loading:true};
+const state={session:null,workspace:null,view:"overview",mobile:false,tools:[],jobs:[],approvals:[],proposals:[],evaluations:[],activity:null,audit:[],glossary:[],recommendations:[],curatorTab:"proposals",turns:[],thread:null,mode:"auto",draft:"",optIn:false,askBusy:false,request:null,error:"",loading:true};
 let epoch=0, dialogVersion=0, fixture=false, toolControl=null, drawerFocus=null;
 const storageKey=key=>`synapseiq:${state.session?.actor}:${state.workspace?.route_id}:${key}`;
 function memoryGet(key) { try {return sessionStorage.getItem(storageKey(key));} catch {return null;} }
@@ -106,7 +106,7 @@ async function chooseWorkspace(route) {
   if(!selected){state.workspace=null;state.loading=false;render();return;}
   const current=++epoch;state.workspace=selected;
   if(state.view==="curator"&&!roles(state,"curator","reviewer","approver")) state.view="overview";
-  Object.assign(state,{tools:[],jobs:[],approvals:[],proposals:[],evaluations:[],activity:null,audit:[],glossary:[],turns:[],draft:"",optIn:false,askBusy:false,request:null,error:"",loading:true});
+  Object.assign(state,{tools:[],jobs:[],approvals:[],proposals:[],evaluations:[],activity:null,audit:[],glossary:[],recommendations:[],turns:[],draft:"",optIn:false,askBusy:false,request:null,error:"",loading:true});
   state.thread=memoryGet("thread")||uid();memoryPut("thread",state.thread);
   try{sessionStorage.setItem("synapseiq.lastWorkspace",selected.route_id);}catch{}
   render();await Promise.all([refresh(true),loadHistory(current)]);
@@ -127,6 +127,7 @@ async function refresh(full=true) {
   if(full||["catalog","models","jobs","overview"].includes(view))requests.tools=get("catalog",workspace);
   if(full||["activity","overview"].includes(view))requests.activity=get("activity",workspace);
   if(full||view==="catalog")requests.glossary=get("glossary",workspace);
+  if(full||view==="ask")requests.recommendations=get("recommendations",workspace);
   if(full||["approvals","overview","ask"].includes(view))requests.approvals=get("approvals",workspace);
   if(roles(state,"operator","auditor")&&(full||["jobs","overview"].includes(view)))requests.jobs=get("jobs",workspace);
   if(roles(state,"auditor")&&view==="activity")requests.audit=get("audit",workspace);

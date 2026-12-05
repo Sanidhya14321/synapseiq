@@ -354,3 +354,28 @@ def test_value_profiles_are_exposed_only_where_safe(stack):
     assert all("email" not in profile for profile in analyst.values())
     south = values("dev-south")
     assert "column_values" not in json.dumps(south.get("query_orders", {})) and not south.get("query_orders")
+
+
+def test_recommendations_are_planner_checked_and_prefer_verified_queries(stack):
+    clients, curator = stack
+    trace = str(uuid4())
+    listed = clients.request("GET", f"{clients.chat}/v1/chat/{WORKSPACE}/recommendations", ANALYST, trace)
+    items = listed["recommendations"]
+    assert 1 <= len(items) <= 4 and all(item["tool"] for item in items)
+    for item in items[:2]:
+        _, answer = ask(clients, item["question"])
+        assert answer["status"] == "success", (item, answer)
+    question = "Order count leaderboard per category, " + trace[:8]
+    proposal = clients.request("POST", f"{curator}/v1/examples", ANALYST, trace, json={
+        "workspace_id": WORKSPACE, "run_id": trace, "correlation_id": trace, "question": question,
+        "sql": "SELECT category, COUNT(order_id) AS orders FROM curated.orders GROUP BY category"})["proposal_ids"][0]
+    endpoint = f"{curator}/v1/proposals/{proposal}/decisions"
+    decision = {"workspace_id": WORKSPACE, "action": "approve", "correlation_id": trace}
+    clients.request("POST", endpoint, REVIEWER, trace, json={**decision, "decision_id": str(uuid4())})
+    try:
+        verified = clients.request("GET", f"{clients.chat}/v1/chat/{WORKSPACE}/recommendations", ANALYST, trace)
+        assert verified["recommendations"][0]["source"] == "verified"
+        assert any(item["question"] == question for item in verified["recommendations"])
+    finally:
+        clients.request("POST", endpoint, REVIEWER, trace, json={**decision, "action": "rollback",
+                                                                 "decision_id": str(uuid4())})

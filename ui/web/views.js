@@ -233,10 +233,15 @@ const suggestions=[
   ["table","Net revenue by region","Show net revenue by region"],
   ["models","Score a sample order","What is the return probability for a South Electronics order amount of 240?"],
 ];
+// Recommendations are planner-checked for this caller; reviewed verified queries come first.
+function starterQuestions(s) {
+  const glyphs={verified:"check",catalog:"table"};
+  return s.recommendations?.length?s.recommendations.map(r=>[glyphs[r.source]||"chart",r.label,r.question]):suggestions;
+}
 export function askView(s) {
   return heading("Ask Synapse","Analyze data, request a model operation, or compare authorized workspaces.",
     (s.session.workspaces.length>1?button("Compare workspaces","compare","compare"):"")+button("Recover","recover","clock")+button("New conversation","new","plus"))
-    + `<section class="panel chat-pane"><div id="messages" class="messages" aria-live="polite">${s.turns.length?s.turns.map(e=>chatTurn(e,s)).join(""):`<div class="chat-welcome"><img src="/workspace/assets/mark.svg" alt=""><h2>What would you like to explore?</h2><p>Ask a question about a dataset, metric, or model.</p><div class="suggestions">${suggestions.map(([glyph,label,q])=>`<button data-action="suggest" data-question="${esc(q)}">${icon(glyph,18)}<span>${label}</span>${icon("diagonal",14)}</button>`).join("")}</div></div>`}</div>
+    + `<section class="panel chat-pane"><div id="messages" class="messages" aria-live="polite">${s.turns.length?s.turns.map(e=>chatTurn(e,s)).join(""):`<div class="chat-welcome"><img src="/workspace/assets/mark.svg" alt=""><h2>What would you like to explore?</h2><p>Ask a question about a dataset, metric, or model.</p><div class="suggestions">${starterQuestions(s).map(([glyph,label,q])=>`<button data-action="suggest" data-question="${esc(q)}">${icon(glyph,18)}<span>${esc(label)}</span>${icon("diagonal",14)}</button>`).join("")}</div></div>`}</div>
     <form id="ask-form" class="composer"><label class="sr-only" for="question">Ask a question</label><textarea id="question" name="question" rows="2" maxlength="4000" placeholder="Ask about your data…" ${s.askBusy?"disabled":""}>${esc(s.draft||"")}</textarea><div class="composer-row"><div><select name="mode" aria-label="Query mode"><option value="auto" ${s.mode==="auto"?"selected":""}>Automatic</option><option value="typed" ${s.mode==="typed"?"selected":""}>Typed tools</option><option value="sql" ${s.mode==="sql"?"selected":""}>SQL fallback</option></select><label class="opt-in"><input name="contribute" type="checkbox" ${s.optIn?"checked":""}> Share with Curator</label></div><button class="send" aria-label="Send question" ${s.askBusy?"disabled":""}>${icon("send",20)}</button></div></form></section>`;
 }
 
