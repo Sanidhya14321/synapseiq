@@ -118,7 +118,7 @@ Run `make dev` from the repository root and open `http://127.0.0.1:8002/`. The w
 | Page | Supported features |
 | --- | --- |
 | Overview | Workspace switching, live catalog and operation counts, recent activity, links to data and chat |
-| Ask Synapse | Scoped questions, planner-checked starter and follow-up questions, automatic/typed/SQL modes, result tables and charts, CSV export, SQL and lineage, answer feedback, save as verified query, Curator opt-in, conversation recovery, workspace comparison and Power BI project export |
+| Ask Synapse | Scoped questions, planner-checked starter and follow-up questions, automatic/typed/SQL modes, result tables and charts, CSV export, plain-English SQL explanations, pinned answers on the Overview, SQL and lineage, answer feedback, save as verified query, Curator opt-in, conversation recovery, workspace comparison and Power BI project export |
 | Data catalog | Search and schema filters, dataset columns, freshness and lineage, data preview, business glossary, explicit read-only SQL |
 | Models | Registered versions, inline prediction, batch scoring, and drift checks based on the workspace tool schema |
 | Pipelines & jobs | Run published pipelines, submit Spark jobs, rescore or retrain where configured, author approved templates, request write-back, and check job status |

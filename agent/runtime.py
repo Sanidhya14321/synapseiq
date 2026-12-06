@@ -15,6 +15,7 @@ from agent.config import Settings
 from agent.gateway import Actor, Gateway, ServiceError
 from agent.graph import Context, compile_graph, stable_id
 from agent.planner import AzurePlanner, DemoPlanner, choose_tools
+from agent.sql_explain import explain_result
 
 logger = logging.getLogger("synapseiq.chat")
 
@@ -132,6 +133,9 @@ class Experience:
         }
         if status == "error" and values.get("failure_code"):
             response["failure_code"] = values["failure_code"]
+        explanation = explain_result(values.get("result")) if status == "success" else []
+        if explanation:
+            response["sql_explanation"] = explanation
         approval_id = values.get("approval", {}).get("approval_id") if values.get("approval") else None
         if status != "approval_required" and row["approval_id"]:
             # Waiting for a human is recorded separately from answer latency.

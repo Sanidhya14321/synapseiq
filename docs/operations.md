@@ -50,6 +50,10 @@ At catalog refresh, readable text columns with at most 25 distinct values are pr
 
 Tabular answers have an **Export CSV** action. The browser builds the file from the rows the caller already received, so no extra query runs and row scoping still applies. Cells starting with `=`, `+`, `-`, `@`, tab or carriage return get a leading `'`, so spreadsheets don't evaluate them as formulas. Negative numbers are left as they are. After the latest successful answer, the Ask view offers up to three **Ask next** chips. They come from the same planner-checked recommendations as the starter questions and leave out questions already asked in the conversation.
 
+## SQL explanations and pinned answers
+
+Successful SQL answers include `sql_explanation`, one sentence per executed statement. It is built from the sqlglot syntax tree of the SQL the backend actually ran, with no model call, so it can't misdescribe the query. Unparseable SQL gets no explanation. **Pin** on an answer saves the question in this browser for the current user and workspace (up to 8). The Overview lists pins, and running one asks the question again. Results are never cached, so access changes take effect on the next run.
+
 ## Evaluation and regression
 
 Curator publication evaluations are targeted by default. Baseline, candidate and restored runs use the same cases: those whose reference reads the proposal's source table, business-vocabulary cases for glossary changes, and one sanity case per tier. Each evaluation records `scope` and `suite_cases`. Set `CURATOR_EVAL_SCOPE=full` to evaluate the whole suite, and run `eval.run_eval` for the full benchmark. `EVAL_RATE_LIMIT_RETRIES` (default 2) controls how many per-minute rate-limit windows an evaluation waits through.

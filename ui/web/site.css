@@ -272,3 +272,7 @@ fieldset legend { color: var(--muted); padding: 0 5px; font-size: 11px; }.form-e
 .follow-ups small { color: var(--sub); font-size: 11px; margin-right: 2px; }
 .follow-ups button { padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; background: #20212b; color: var(--sub); font-size: 11px; font-weight: 600; }
 .follow-ups button:hover { color: inherit; border-color: var(--sub); }
+.sql-explanation { display: flex; gap: 6px; align-items: flex-start; margin: 8px 0 4px; color: var(--sub); font-size: 12px; line-height: 1.45; }
+.pin-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pin-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pin-list .text-link { display: flex; gap: 6px; align-items: center; text-align: left; font-size: 12px; }

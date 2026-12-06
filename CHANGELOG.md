@@ -5,6 +5,8 @@ Notable changes. The format follows [Keep a Changelog](https://keepachangelog.co
 ## [Unreleased]
 
 ### Added
+- **Plain-English SQL explanations** (`sql_explanation` on ask responses, from `agent/sql_explain.py`). They are deterministic sqlglot descriptions of the exact statements executed and appear above the SQL in the web UI.
+- **Pinned answers**: pin a question and re-run it from the Overview. Each re-run is a fresh governed query under the viewer's identity.
 - **2nd Brain Labs Synapse integration**: the agent's tool discovery and execution run through an MCP server the Synapse CLI generates from the backend's FastAPI routes (`agent/synapse_auto_server.py`). It is hosted by `agent/synapse_connector.py` with per-caller identity. CI verifies the file is reproducible from the CLI.
 - **CSV export** of tabular answers in the web Ask view, with RFC 4180 quoting and a guard against CSV formula injection.
 - **Follow-up question chips** ("Ask next") after the latest answer, drawn from planner-checked recommendations.

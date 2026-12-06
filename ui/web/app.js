@@ -65,8 +65,14 @@ function layout() {
   <div class="mobile-scrim" data-action="mobile"></div>
   <div class="main-shell"><header class="topbar"><div class="breadcrumbs"><button type="button" class="icon-btn mobile-toggle" data-action="mobile" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="${state.mobile}">${icon("menu",20)}</button><button class="text-link" data-action="nav" data-view="overview">Workspace</button>${icon("right",14)}<span>${views[state.view][0]}</span></div><div class="header-actions">${state.session.fixture?'<span class="fixture-tag"><i></i> Fixture workspace</span>':""}<button class="icon-btn subtle" title="Search catalog" aria-label="Search catalog" data-action="global-search">${icon("search",19)}</button><button class="icon-btn subtle" title="Recent activity" aria-label="Recent activity" data-action="nav" data-view="activity">${icon("activity",19)}</button></div></header><main id="main" tabindex="-1" class="page"></main></div></div>`;
 }
+// Pinned questions persist per user and workspace in this browser. Running one asks it again,
+// so every refresh is a new governed query under the viewer's own identity and row scope.
+const pinKey=()=>`synapseiq:pins:${state.session?.actor}:${state.workspace?.route_id}`;
+function loadPins(){try{const v=JSON.parse(localStorage.getItem(pinKey())||"[]");return Array.isArray(v)?v.filter(p=>typeof p?.question==="string").slice(0,8):[];}catch{return [];}}
+function savePins(pins){try{localStorage.setItem(pinKey(),JSON.stringify(pins.slice(0,8)));}catch{}}
 function render({focus=false,scroll=false}={}) {
   if(!state.session) return;
+  state.pins=loadPins();
   const oldMessages=document.querySelector("#messages");
   const oldTop=oldMessages?.scrollTop;
   const prior=document.activeElement;
@@ -292,6 +298,14 @@ const actions={
     const turn=await post(`approvals/${encode(id)}/conversation`,{thread_id:entry.turn.thread_id,decision},workspaceFor(entry.turn.workspace_id));
     integrateTurn(turn,entry.question);render({scroll:true});await refresh(false);
   },
+  pin(el){
+    const entry=getEntry(el.dataset.id);if(!entry?.question)return;
+    const pins=loadPins().filter(p=>p.question!==entry.question);
+    savePins([{question:entry.question,pinned_at:new Date().toISOString()},...pins]);
+    render();notify("Pinned to the overview.");
+  },
+  unpin(el){savePins(loadPins().filter(p=>p.question!==el.dataset.question));render();notify("Unpinned.");},
+  "run-pin"(el){return submit(el.dataset.question,"auto");},
   "export-csv"(el){
     const entry=getEntry(el.dataset.id);const rows=entry?.turn?.result?.rows||entry?.turn?.result?.predictions;
     if(!Array.isArray(rows)||!rows.length)return;

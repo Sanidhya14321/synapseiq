@@ -76,6 +76,10 @@ async function main() {
     await answer.getByRole("button",{name:"Export CSV"}).click();
     const csv=await csvPromise;assert.match(csv.suggestedFilename(),/\.csv$/);
     assert.match(require("fs").readFileSync(await csv.path(),"utf8"),/^[^\r\n]*,[^\r\n]*\r\n/);
+    await answer.locator(".sql-explanation").filter({hasText:/^\s*Reads /}).waitFor();
+    await answer.getByRole("button",{name:"Pin",exact:true}).click();
+    await page.getByText("Pinned to the overview.",{exact:true}).waitFor();
+    assert.ok((await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith("synapseiq:pins:")).map(k=>localStorage.getItem(k)).join(""))).includes("eturn rate"));
     await answer.getByRole("button",{name:"Helpful"}).click();
     await page.getByText("Feedback recorded.",{exact:true}).waitFor();
     await answer.getByRole("button",{name:"Correct answer"}).click();
