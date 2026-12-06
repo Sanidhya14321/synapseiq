@@ -1,4 +1,27 @@
-# Five-minute demo
+# Demo runbook
+
+## 90-second judging walkthrough
+
+Start with this line: “A retail analyst can use a newly published dataset right away, and the same MCP client loses access as soon as the dataset is withdrawn.”
+
+From the project root, after `make setup`:
+
+```sh
+bash automation/judge_demo.sh .synapseiq/judging-run 8150
+```
+
+Use a fresh state path on each run. The command starts and stops its own three loopback services. It sends an ordinary natural-language request to the Ask Synapse API with the default tool transport. The receipt ties the generated connector's discovery and execution requests to the answer's correlation ID and checks every returned row against the source fixture. No cloud credential or model API key is required. The [recorded walkthrough](judge.html) and [JSON receipt](returns-receipt.json) are the screen-share fallback.
+
+| Time | Show | Say |
+| --- | --- | --- |
+| 0:00–0:15 | Before publication and unauthenticated refusal | “This is a local fixture. The sponsor CLI generated the MCP connector. SynapseIQ controls which data it can expose.” |
+| 0:15–0:45 | Publish the dataset. Ask “Show return_id, region and refund_amount from curated.returns_nov”. Open both roles' results. | “The retail analyst sees four returns totaling 450. The South analyst sees three totaling 330. Both answers come from the generated connector and match the source rows.” |
+| 0:45–1:05 | Withdraw the dataset and repeat the question in the same conversation. | “The answer now asks for clarification. The generated connector discovered the catalog and never sent a query for the withdrawn data.” |
+| 1:05–1:30 | Show the pipeline approval and the Correlation ID trace. | “The generated connector also carried the pipeline request. SynapseIQ required approval, and the reviewer declined. Each event is in the receipt.” |
+
+To verify the exact checked-in connector, run `bash automation/build_synapse_connector.sh --check` with Node.js 20 or newer. The script runs the sponsor CLI in local Auto mode on the backend's real discovery and execution routes and diffs the generated source. Azure Synapse is the target data platform. The fixture demonstration and its latency are local measurements.
+
+## Five-minute product demo
 
 Start the stack and have two browser sessions available for test users. Run the evaluation before presenting and retain the JSON result. In fixture mode, state up front that Azure data, jobs and model scoring are simulated. In Azure, run the live harness on an authorized synthetic workspace and use its timings.
 

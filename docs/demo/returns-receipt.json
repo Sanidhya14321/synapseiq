@@ -1,0 +1,148 @@
+{
+  "environment": "synthetic_fixture",
+  "entry_point": "POST /v1/chat/retail/ask",
+  "question": "Show return_id, region and refund_amount from curated.returns_nov",
+  "generator": "2nd Brain Labs Synapse CLI 0.1.9 (local Auto)",
+  "unauthenticated_status": 401,
+  "generated_source_sha256": "ee3b1711efe36f0d6b62edf37cb62d8d8da295930dc5608b5b9f153446982f05",
+  "publication_event": "12a29583-9fb8-4ba4-b766-0211ab40e999",
+  "removal_event": "51b9f831-f124-4000-9ed4-d861b4bfbe84",
+  "before_publication": {
+    "status": "clarification",
+    "correlation_id": "ca0ccc3e-c878-4dee-ac55-2aacaf4de72c",
+    "trace": [
+      {
+        "server": "synapseiq_governed",
+        "method": "GET",
+        "path": "/v1/workspaces/retail/tools",
+        "status": 200
+      }
+    ]
+  },
+  "analyst": {
+    "actor": "dev-analyst",
+    "rows": [
+      {
+        "return_id": 202,
+        "region": "South",
+        "refund_amount": 100.0
+      },
+      {
+        "return_id": 203,
+        "region": "North",
+        "refund_amount": 120.0
+      },
+      {
+        "return_id": 204,
+        "region": "South",
+        "refund_amount": 150.0
+      },
+      {
+        "return_id": 205,
+        "region": "South",
+        "refund_amount": 80.0
+      }
+    ],
+    "row_count": 4,
+    "refund_total": "450.0",
+    "regions": [
+      "North",
+      "South"
+    ],
+    "dataset_id": "curated.returns_nov",
+    "source_run_id": "12a29583-9fb8-4ba4-b766-0211ab40e999",
+    "correlation_id": "63b3a855-b066-48d9-97ce-cf0f86d499c4",
+    "question_id": "da7fe33f-e488-5a80-8d22-5dd1d458b103",
+    "sql": "SELECT TOP (100) [return_id], [region], [refund_amount] FROM [curated].[returns_nov]",
+    "trace": [
+      {
+        "server": "synapseiq_governed",
+        "method": "GET",
+        "path": "/v1/workspaces/retail/tools",
+        "status": 200
+      },
+      {
+        "server": "synapseiq_governed",
+        "method": "POST",
+        "path": "/v1/workspaces/retail/tools/query_returns_nov",
+        "status": 200
+      }
+    ]
+  },
+  "south_analyst": {
+    "actor": "dev-south",
+    "rows": [
+      {
+        "return_id": 202,
+        "region": "South",
+        "refund_amount": 100.0
+      },
+      {
+        "return_id": 204,
+        "region": "South",
+        "refund_amount": 150.0
+      },
+      {
+        "return_id": 205,
+        "region": "South",
+        "refund_amount": 80.0
+      }
+    ],
+    "row_count": 3,
+    "refund_total": "330.0",
+    "regions": [
+      "South"
+    ],
+    "dataset_id": "curated.returns_nov",
+    "source_run_id": "12a29583-9fb8-4ba4-b766-0211ab40e999",
+    "correlation_id": "507a65a1-6947-4638-9e83-75b80926f3a1",
+    "question_id": "c3ff5394-3e74-5734-a907-2f5d1df7ef32",
+    "sql": "SELECT TOP (100) [return_id], [region], [refund_amount] FROM [curated].[returns_nov] WHERE [region] = ?",
+    "trace": [
+      {
+        "server": "synapseiq_governed",
+        "method": "GET",
+        "path": "/v1/workspaces/retail/tools",
+        "status": 200
+      },
+      {
+        "server": "synapseiq_governed",
+        "method": "POST",
+        "path": "/v1/workspaces/retail/tools/query_returns_nov",
+        "status": 200
+      }
+    ]
+  },
+  "after_withdrawal": {
+    "status": "clarification",
+    "correlation_id": "fe2ca98d-2117-4fcc-a073-62126d5d4e19",
+    "trace": [
+      {
+        "server": "synapseiq_governed",
+        "method": "GET",
+        "path": "/v1/workspaces/retail/tools",
+        "status": 200
+      }
+    ]
+  },
+  "approval": {
+    "approval_id": "026be439-157d-5050-8e80-37f180b69df9",
+    "status": "declined",
+    "correlation_id": "3c10543d-13a6-4e4b-af6f-d643e96def2c",
+    "trace": [
+      {
+        "server": "synapseiq_governed",
+        "method": "GET",
+        "path": "/v1/workspaces/retail/tools",
+        "status": 200
+      },
+      {
+        "server": "synapseiq_governed",
+        "method": "POST",
+        "path": "/v1/workspaces/retail/tools/author_pipeline",
+        "status": 409
+      }
+    ]
+  },
+  "publish_to_verified_answer_seconds": 0.082
+}
