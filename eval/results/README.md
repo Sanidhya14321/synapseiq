@@ -1,5 +1,7 @@
 # Measured fixture results
 
+[Protected release receipt, 6 December 2026](release-2026-12-06/README.md): gross-as-net blocked before activation, the corrected view rehearsed 11/11, approved by a second reviewer, served Ask through the Synapse-generated server, and rolled back. It can be verified offline.
+
 [Latest query-quality acceptance, 29 November 2026](query-quality-2026-11-29/README.md) · [Prior query-review checkpoint](query-review-2026-11-29/README.md)
 
 [Earlier fixture acceptance, 29 November 2026](acceptance-2026-11-29/README.md) · [Frozen baseline and reproduced automatic receipt](baseline-2026-11-28/README.md)
