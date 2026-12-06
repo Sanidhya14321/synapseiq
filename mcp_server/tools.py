@@ -198,6 +198,7 @@ class Tools:
             if action == "query":
                 audit["sql_template"] = plan.sql
             cost = self._query_cost(config, plan.datasets, datasets)
+            scan = self._scan_estimate(workspace, principal, plan, config)
             if cost > config.get("approval_above_sql_usd", float("inf")):
                 claimed, fresh = self._authorize(
                     workspace, principal, name, args, correlation, request_key, approval_id,
@@ -214,7 +215,7 @@ class Tools:
                     "dataset_ids": audit["dataset_ids"], "dataset_id": audit["dataset_ids"][0],
                     "source": [item["id"] for item in plan.datasets], "source_run_id": plan.datasets[0]["lineage"].get("source_run_id"), "sources": sources, "lineage": sources,
                     "freshness": sources[0]["freshness"], "catalog_checked_at": checked,
-                    "estimate": {"cost_usd": cost}}
+                    "estimate": {"cost_usd": cost, **scan}}
         if action == "status":
             result = self.job_status(workspace, principal, args["job_id"], correlation)
             audit["job_id"] = args["job_id"]
@@ -352,6 +353,18 @@ class Tools:
                  if dataset["lineage"].get("observed_at") else None,
                  "catalog_checked_at": checked,
                  "modified_at": dataset["modified_at"], "lineage": dataset["lineage"]} for dataset in datasets]
+
+    def _scan_estimate(self, workspace, principal, plan, config):
+        """Pre-execution plan check: reject queries whose estimated scan exceeds the workspace ceiling."""
+        explain = getattr(self.adapter, "explain", None)
+        scan = explain(workspace, principal, plan) if explain else {"rows_scanned": None, "full_scans": [], "plan": []}
+        ceiling = config.get("max_scan_rows")
+        rows = scan.get("rows_scanned")
+        if ceiling is not None and rows is not None and rows > ceiling:
+            raise PolicyError(422, "scan_too_large", "The query would scan more rows than this workspace allows.",
+                              rows_scanned=rows, max_scan_rows=ceiling, full_scans=scan.get("full_scans", []),
+                              hint="Add a filter (for example a date range or region), aggregate, or join on a key column.")
+        return {"rows_scanned": rows, "full_scans": scan.get("full_scans", [])}
 
     def _query_cost(self, config, datasets, visible):
         costs = config.get("scan_estimates_usd", {})

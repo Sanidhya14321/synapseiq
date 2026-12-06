@@ -5,6 +5,9 @@ Notable changes. The format follows [Keep a Changelog](https://keepachangelog.co
 ## [Unreleased]
 
 ### Added
+- **Scheduled reports with threshold alerts**: schedule an answered read hourly, daily or weekly, with an optional alert. The Curator scheduler (`CURATOR_REPORT_SECONDS`, default 60) asks the backend to run due reports. The backend runs each as its owner with the owner's current access, and a revoked grant suspends the report.
+- **Plan-based pre-execution scan check**: fixture `EXPLAIN QUERY PLAN` with real row counts. A `max_scan_rows` ceiling returns `scan_too_large` with a fix hint, and the estimate appears in each answer's details.
+- **Answers cite reviewed definition versions** (`definitions_used`).
 - **Plain-English SQL explanations** (`sql_explanation` on ask responses, from `agent/sql_explain.py`). They are deterministic sqlglot descriptions of the exact statements executed and appear above the SQL in the web UI.
 - **Pinned answers**: pin a question and re-run it from the Overview. Each re-run is a fresh governed query under the viewer's identity.
 - **2nd Brain Labs Synapse integration**: the agent's tool discovery and execution run through an MCP server the Synapse CLI generates from the backend's FastAPI routes (`agent/synapse_auto_server.py`). It is hosted by `agent/synapse_connector.py` with per-caller identity. CI verifies the file is reproducible from the CLI.
@@ -19,6 +22,7 @@ Notable changes. The format follows [Keep a Changelog](https://keepachangelog.co
 - MIT license, contributing guide, security policy, code of conduct, configuration reference, `.env.example`, PR and issue templates.
 
 ### Fixed
+- A duplicate `schedule` UI action handler silently disabled the Curator digest **Run now** button (caught by the browser smoke test).
 - The PII scrubber corrupted about 1% of UUIDs in automation notices, which caused digest 422s.
 - Curator publication lock stuck after an interrupted approval: approvals now resume, and stale locks can be taken over after a TTL.
 - Re-staging a pack duplicated open proposals.

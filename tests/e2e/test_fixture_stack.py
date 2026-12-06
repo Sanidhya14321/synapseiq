@@ -379,3 +379,53 @@ def test_recommendations_are_planner_checked_and_prefer_verified_queries(stack):
     finally:
         clients.request("POST", endpoint, REVIEWER, trace, json={**decision, "action": "rollback",
                                                                  "decision_id": str(uuid4())})
+
+
+def test_answers_cite_reviewed_definition_versions_and_explain_sql(stack):
+    clients, curator = stack
+    trace = str(uuid4())
+    scope = {"workspace_id": WORKSPACE}
+    staged = clients.request("POST", f"{curator}/v1/packs/retail/proposals", REVIEWER, trace,
+                             json={**scope, "run_id": trace, "correlation_id": trace})
+    proposals = clients.request("GET", f"{curator}/v1/proposals", REVIEWER, trace, params=scope)["records"]
+    glossary = next(p for p in proposals if p["id"] in staged["proposal_ids"] and p["data"]["type"] == "glossary")
+
+    def review(action):
+        return clients.request("POST", f"{curator}/v1/proposals/{glossary['id']}/decisions", REVIEWER, trace,
+                               json={**scope, "action": action, "decision_id": str(uuid4()), "correlation_id": trace})
+
+    assert review("approve")["data"]["status"] == "published"
+    try:
+        published = next(e for e in clients.backend_request("GET", WORKSPACE, "glossary", trace, ANALYST)["entries"]
+                         if e["term"] == "net revenue")
+        _, answer = ask(clients, "Show net revenue by region")
+        assert answer["status"] == "success", answer
+        used = {d["term"]: d for d in answer.get("definitions_used", [])}
+        assert used["net revenue"]["version"] == published["version"] and used["net revenue"]["id"] == published["id"]
+        assert answer["sql_explanation"] and answer["sql_explanation"][0].startswith("Reads ")
+        assert answer["result"]["estimate"]["rows_scanned"] >= 1
+        assert answer["plan"]["tool"].startswith(("query_", "run_readonly_sql"))
+    finally:
+        assert review("rollback")["data"]["status"] == "rolled_back"
+
+
+def test_scheduled_report_runs_as_owner_and_alerts(stack):
+    clients, _ = stack
+    trace = str(uuid4())
+    report = {"question": f"Orders by region {trace[:8]}", "tool": "query_orders", "frequency": "hourly",
+              "arguments": {"group_by": ["region"], "metrics": [{"op": "count", "column": "order_id", "alias": "n"}]},
+              "alert": {"column": "n", "op": "gte", "threshold": 1}}
+    created = clients.backend_request("POST", WORKSPACE, "subscriptions", trace, "dev-south", json=report)
+    try:
+        assert {row["region"] for row in created["last_run"]["preview"]} == {"South"}
+        ran = clients.backend_request("POST", WORKSPACE, "subscriptions/run-due", trace, CURATOR,
+                                      params={"force": "true"})
+        assert ran["ran"] >= 1
+        mine = clients.backend_request("GET", WORKSPACE, "subscriptions", trace, "dev-south")["subscriptions"]
+        current = next(item for item in mine if item["id"] == created["id"])
+        assert current["last_run"]["triggered"] and {row["region"] for row in current["last_run"]["preview"]} == {"South"}
+        assert len(current["alerts"]) >= 2
+        with pytest.raises(RemoteFailure):
+            clients.backend_request("POST", WORKSPACE, "subscriptions/run-due", trace, ANALYST)
+    finally:
+        clients.backend_request("DELETE", WORKSPACE, f"subscriptions/{created['id']}", trace, "dev-south")

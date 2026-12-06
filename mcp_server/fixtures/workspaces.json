@@ -198,7 +198,8 @@
     "public_datasets": [],
     "pipeline_authoring_operations": [
       "author_pipeline"
-    ]
+    ],
+    "max_scan_rows": 1000
   },
   "warehouse": {
     "allowed_schemas": [

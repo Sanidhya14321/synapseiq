@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import uuid
 from contextlib import asynccontextmanager, suppress
 from typing import Annotated, Literal
 from urllib.parse import urlencode
@@ -43,6 +44,34 @@ async def operate(curator: Curator):
 
 
 
+REPORT_SECONDS = int(os.getenv("CURATOR_REPORT_SECONDS", "60"))
+
+
+def run_due_reports(curator: Curator) -> list[dict]:
+    """Ask the backend to run due scheduled reports. The backend executes each as its owner."""
+    clients = curator.clients
+    correlation = str(uuid.uuid4())
+    listing = clients.request("GET", f"{clients.backend}/v1/workspaces", clients.service_token("BACKEND"), correlation)
+    results = []
+    for entry in listing.get("workspaces", []):
+        if "curator" in entry.get("roles", []):
+            results.append(clients.backend_request("POST", entry["id"], "subscriptions/run-due", correlation))
+    return results
+
+
+async def schedule_reports(curator: Curator):
+    while True:
+        await asyncio.sleep(REPORT_SECONDS)
+        try:
+            for result in await asyncio.to_thread(run_due_reports, curator):
+                if result.get("ran"):
+                    LOG.info("scheduled reports workspace=%s ran=%s triggered=%s suspended=%s errors=%s",
+                             result["workspace_id"], result["ran"], result["triggered"],
+                             result["suspended"], result["errors"])
+        except (RemoteFailure, httpx.TransportError) as failure:
+            LOG.warning("scheduled reports unavailable failure=%s", type(failure).__name__)
+
+
 class Run(BaseModel):
     workspace_id: Workspace
     run_id: Identifier
@@ -71,13 +100,15 @@ async def lifespan(app: FastAPI):
             if missing:
                 raise RuntimeError("Curator deployment is missing settings: " + ", ".join(missing))
         worker = asyncio.create_task(operate(app.state.curator))
+        reports = asyncio.create_task(schedule_reports(app.state.curator)) if REPORT_SECONDS > 0 else None
         try:
             yield
         finally:
-            if worker:
-                worker.cancel()
-                with suppress(asyncio.CancelledError):
-                    await worker
+            for task in (worker, reports):
+                if task:
+                    task.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await task
 
 
 app = FastAPI(title="SynapseIQ Curator", version="1", lifespan=lifespan)

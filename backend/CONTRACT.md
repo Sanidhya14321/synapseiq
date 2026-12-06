@@ -53,11 +53,16 @@ Every route except `/health` and `/ready` requires `Authorization: Bearer <token
 | POST /v1/workspaces/{workspace}/approvals/{id} | `{"decision":"approved"}` or `{"decision":"declined"}` |
 | GET /v1/workspaces/{workspace}/approvals/{id} | Requester or workspace approver |
 | GET, POST /v1/workspaces/{workspace}/records/{kind} | GET returns `{records,next_after}` and supports `limit`, `after`, `since`, `status`, and exact `id`. POST takes `{id,data,expected_version?}`. Exact ID lookup returns the latest visible version. |
-| GET /v1/workspaces/{workspace}/glossary | Latest active, scoped entries |
+| GET /v1/workspaces/{workspace}/glossary | Latest active, scoped entries, each with `id` and record `version` |
+| GET, POST /v1/workspaces/{workspace}/subscriptions | Caller's scheduled reports. POST `{question,tool,arguments,frequency:"hourly"\|"daily"\|"weekly",alert?:{column,op:"gte"\|"lte"\|"gt"\|"lt",threshold}}` for a user principal and a read tool (`query_*` or `run_readonly_sql`, else 422 `subscription_requires_read`). The first run happens immediately as the caller. Up to 20 per owner. |
+| DELETE /v1/workspaces/{workspace}/subscriptions/{id} | Owner only; otherwise 404 |
+| POST /v1/workspaces/{workspace}/subscriptions/run-due | Non-user `curator` identity only (the Curator scheduler). Runs each due report as its owner via `Auth.principal_for`, using the owner's current roles, allowlists and row scope. A revoked grant marks the report `suspended`. Azure user reads fail closed with `delegation_unavailable` because no delegated assertion is stored. `?force=true` works only in fixture mode. Returns `{due,ran,triggered,suspended,errors}`. |
 
 The official Python MCP SDK serves request-scoped tool discovery and sends `notifications/tools/list_changed` to connected sessions after their authorized catalog revision changes. Tools are generated at listing and re-resolved at execution. Each MCP session is bound to one actor and workspace. Keep a single active backend replica for stateful MCP, or use ingress affinity. Clients reconnect and list again if a session expires or the service restarts. REST callers can use the scoped revision to invalidate their own cache.
 
 Tool results include `untrusted_content: true`. Catalog descriptions are separate untrusted metadata. `catalog_checked_at` is the last successful scan, while source `freshness` comes from an observed source event and can be null. SQL object modification time is separately recorded when available.
+
+Query and SQL results carry `estimate: {cost_usd, rows_scanned, full_scans}`. Before execution, the fixture adapter runs SQLite `EXPLAIN QUERY PLAN` with real row counts: full scans in one statement multiply, and indexed searches add their table size. A workspace `max_scan_rows` ceiling rejects larger plans with 422 `scan_too_large`, with `details: {rows_scanned, max_scan_rows, full_scans, hint}`. The agent replans once with the hint. The Azure adapter reports `rows_scanned: null`, so the configured USD scan bounds (`scan_estimates_usd`, `max_query_cost_usd`, `approval_above_sql_usd`) stay the pre-execution control there.
 
 ### Tool shapes
 

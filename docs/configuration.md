@@ -75,6 +75,7 @@ Keep secrets in Key Vault or a secure file mount, never in the repo. Put the dep
 | `CURATOR_OPENAI_ENDPOINT`, `CURATOR_EMBEDDINGS_DEPLOYMENT`, `CURATOR_CHAT_DEPLOYMENT` | proposal generation |
 | `EVAL_TOKEN_FILE`, `EVAL_SUITE_PATH` | evaluator identity (read-only mount) and golden suite |
 | `AUTOMATION_RULES_FILE`, `AUTOMATION_READER_TOKEN_FILE` | anomaly rules and reader identity |
+| `CURATOR_REPORT_SECONDS` (60, `0` disables) | scheduled-report trigger interval |
 | `CURATOR_LOCK_TTL_SECONDS` (900), `CURATOR_EVAL_SCOPE` (`full` disables scoping), `EVAL_RATE_LIMIT_RETRIES` (2), `CURATOR_SLOW_THRESHOLD_MS` (8000), `CURATOR_SPARK_TIMEOUT_SECONDS` | tuning |
 
 **Live verification** (`make live-check`): `LIVE_WORKSPACE_ID`, `LIVE_ALLOW_SYNTHETIC_MUTATIONS`, `LIVE_SYNAPSE_NAME`, `LIVE_LAKE_ACCOUNT`, `LIVE_OTHER_WORKSPACE_ID`, and the token files `LIVE_OTHER_WORKSPACE_TOKEN_FILE`, `LIVE_OPERATOR_TOKEN_FILE`, `LIVE_REVIEWER_TOKEN_FILE`. See [deployment](deployment.md#operator-checks).

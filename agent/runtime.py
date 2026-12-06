@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import time
+from uuid import uuid4
 from contextlib import asynccontextmanager
 
 import aiosqlite
@@ -136,6 +137,12 @@ class Experience:
         explanation = explain_result(values.get("result")) if status == "success" else []
         if explanation:
             response["sql_explanation"] = explanation
+        tool = values.get("tool") or ""
+        if status == "success" and (tool.startswith("query_") or tool == "run_readonly_sql") and not values.get("variants"):
+            # The executed read, so the caller can schedule it as a report (re-run under their own access).
+            response["plan"] = {"tool": tool, "arguments": values.get("arguments") or {}}
+        if status == "success" and values.get("definitions"):
+            response["definitions_used"] = values["definitions"]
         approval_id = values.get("approval", {}).get("approval_id") if values.get("approval") else None
         if status != "approval_required" and row["approval_id"]:
             # Waiting for a human is recorded separately from answer latency.
@@ -261,6 +268,23 @@ class Experience:
         if not row or not row["response"]:
             raise ServiceError(404, "question_not_found", "This question is unavailable in the current conversation.")
         return json.loads(row["response"])
+
+    async def subscribe(self, actor: Actor, thread_id: str, question_id: str, frequency: str,
+                        alert: dict | None) -> dict:
+        """Schedule an answered read as a report. The executed read comes from this caller's journal."""
+        row = await self.row(
+            "SELECT input, response FROM conversation_turn WHERE conversation=? AND question_id=?",
+            (self.conversation(actor, thread_id), question_id),
+        )
+        if not row or not row["response"]:
+            raise ServiceError(404, "question_not_found", "This question is unavailable in the current conversation.")
+        plan = json.loads(row["response"]).get("plan")
+        if not plan:
+            raise ServiceError(422, "not_schedulable", "Only successful governed reads can be scheduled.")
+        body = {"question": json.loads(row["input"])["question"][:500], "tool": plan["tool"],
+                "arguments": plan["arguments"], "frequency": frequency, "alert": alert}
+        return await self.gateway.request("POST", self.gateway.route(actor, "subscriptions"), actor.token,
+                                          correlation_id=str(uuid4()), json=body)
 
     async def timeline(self, actor: Actor, thread_id: str) -> list[dict]:
         async with self.journal.execute(

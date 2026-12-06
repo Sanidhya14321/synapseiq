@@ -276,3 +276,13 @@ fieldset legend { color: var(--muted); padding: 0 5px; font-size: 11px; }.form-e
 .pin-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .pin-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .pin-list .text-link { display: flex; gap: 6px; align-items: center; text-align: left; font-size: 12px; }
+.definitions-used { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 0; }
+.definitions-used small { color: var(--sub); font-size: 11px; }
+.definition-chip { padding: 3px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 11px; color: var(--sub); cursor: help; }
+.definition-chip b { color: inherit; font-weight: 700; }
+.report-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.report-item { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; }
+.report-item strong { display: block; font-size: 12px; }
+.report-item small { color: var(--sub); font-size: 11px; }
+.alert-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.alert-fields legend { font-size: 11px; color: var(--sub); padding: 0 4px; }

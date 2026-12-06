@@ -8,6 +8,7 @@ from langgraph.runtime import Runtime
 from langgraph.types import interrupt
 
 from agent.gateway import Actor, Gateway, ServiceError
+from agent.analytics import phrase
 from agent.planner import choose_tools
 from agent.verifier import result_contract, verify_contract
 
@@ -35,6 +36,20 @@ class State(TypedDict, total=False):
     answer: str
     failure_code: str
     contracts: list[dict]
+    definitions: list[dict]
+
+
+def definitions_used(question: str, glossary: dict) -> list[dict]:
+    """Published (reviewed, active) glossary definitions the question invokes, pinned to their record version."""
+    used = {}
+    for entry in glossary.get("entries", []):
+        term = entry.get("term")
+        if isinstance(term, str) and term and entry.get("status") != "inactive" and phrase(question, term):
+            used[entry.get("id") or term] = {
+                "id": entry.get("id"), "term": term, "version": entry.get("version"),
+                "definition": str(entry.get("definition", ""))[:500],
+                "object_name": entry.get("object_name")}
+    return list(used.values())[:10]
 
 
 @dataclass
@@ -56,7 +71,8 @@ async def planner(state: State, runtime: Runtime[Context]) -> dict:
     except ServiceError as exc:
         return {"status": "error", "answer": exc.message, "attempts": 0, "failure_code": exc.code}
     attempts = state.get("attempts", 0) + 1
-    base = {"attempts": attempts, "result": None, "approval": None, "approval_id": None}
+    base = {"attempts": attempts, "result": None, "approval": None, "approval_id": None,
+            "definitions": definitions_used(state["question"], glossary)}
     if plan.tool is None:
         return {**base, "tool": None, "status": "clarification", "answer": plan.clarify}
     tool = next((candidate for candidate in askable if candidate["name"] == plan.tool), None)

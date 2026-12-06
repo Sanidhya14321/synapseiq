@@ -633,3 +633,54 @@ def test_scrubber_never_redacts_uuids_but_still_redacts_phone_numbers():
         assert scrub_text(value) == value
     assert scrub_text("12345678-1234-4234-8234-123456789012") == "12345678-1234-4234-8234-123456789012"
     assert "[redacted]" in scrub_text("call +1 415 555 0100") and "[redacted]" in scrub_text("415-555-0100")
+
+
+def test_plan_based_scan_estimate_reported_and_ceiling_enforced(client):
+    ok = call(client, "run_readonly_sql", {"sql": "SELECT region, COUNT(order_id) AS n FROM curated.orders GROUP BY region"})
+    assert ok.status_code == 200, ok.text
+    estimate = ok.json()["estimate"]
+    assert estimate["rows_scanned"] == 12 and estimate["full_scans"] == ["curated.orders"]
+    # Inequality self-joins can't use an index: 12 * 12 * 12 scanned rows exceed the fixture ceiling (1000).
+    heavy = call(client, "run_readonly_sql", {"sql": "SELECT a.order_id FROM curated.orders AS a "
+                                                     "JOIN curated.orders AS b ON a.order_id < b.order_id "
+                                                     "JOIN curated.orders AS c ON b.order_id < c.order_id"})
+    assert heavy.status_code == 422, heavy.text
+    error = heavy.json()["error"]
+    assert error["code"] == "scan_too_large" and error["details"]["rows_scanned"] == 1728
+    assert error["details"]["max_scan_rows"] == 1000 and "filter" in error["details"]["hint"]
+
+
+def test_scheduled_reports_run_as_owner_with_alerts(client):
+    subs = f"{BASE}/subscriptions"
+    report = {"question": "Orders by region", "tool": "query_orders", "frequency": "daily",
+              "arguments": {"group_by": ["region"], "metrics": [{"op": "count", "column": "order_id", "alias": "n"}]},
+              "alert": {"column": "n", "op": "gte", "threshold": 1}}
+    created = {}
+    for actor in ("analyst", "south"):
+        response = client.post(subs, json=report, headers=headers(actor))
+        assert response.status_code == 200, response.text
+        created[actor] = response.json()
+        assert created[actor]["last_run"]["status"] == "ok" and created[actor]["last_run"]["triggered"] is True
+    # The South owner's report only ever sees South rows: row scope belongs to the owner.
+    assert {row["region"] for row in created["south"]["last_run"]["preview"]} == {"South"}
+    assert len({row["region"] for row in created["analyst"]["last_run"]["preview"]}) > 1
+    # Owners see only their own reports.
+    assert [s["id"] for s in client.get(subs, headers=headers("south")).json()["subscriptions"]] == [created["south"]["id"]]
+    # Only read tools can be scheduled; users can't trigger the scheduler.
+    refused = client.post(subs, json={**report, "tool": "run_readonly_sql", "arguments": {"sql": "SELECT 1"}},
+                          headers=headers("limited"))
+    assert refused.status_code == 403
+    names = tool_names(client.get(f"{BASE}/tools", headers=headers("operator")))
+    action = next(name for name in names if not name.startswith(("query_", "describe_")) and name != "run_readonly_sql")
+    not_read = client.post(subs, json={**report, "tool": action, "arguments": {}}, headers=headers("operator"))
+    assert not_read.status_code == 422 and not_read.json()["error"]["code"] == "subscription_requires_read"
+    assert client.post(f"{subs}/run-due?force=true", headers=headers("analyst")).status_code == 403
+    # The automation identity runs due reports as each owner; the alert history records the trigger.
+    ran = client.post(f"{subs}/run-due?force=true", headers=headers("curator"))
+    assert ran.status_code == 200, ran.text
+    assert ran.json()["ran"] == 2 and ran.json()["triggered"] == 2
+    south = client.get(subs, headers=headers("south")).json()["subscriptions"][0]
+    assert {row["region"] for row in south["last_run"]["preview"]} == {"South"} and len(south["alerts"]) == 2
+    assert client.delete(f"{subs}/{south['id']}", headers=headers("analyst")).status_code == 404
+    assert client.delete(f"{subs}/{south['id']}", headers=headers("south")).status_code == 200
+    assert client.get(subs, headers=headers("south")).json()["subscriptions"] == []

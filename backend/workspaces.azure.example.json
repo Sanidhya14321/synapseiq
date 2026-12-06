@@ -199,6 +199,7 @@
     "default_scan_estimate_usd": 0.02,
     "max_query_cost_usd": 1,
     "approval_above_sql_usd": 0.25,
+    "max_scan_rows": 50000000,
     "query_timeout": 60
   }
 }

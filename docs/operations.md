@@ -54,6 +54,12 @@ Tabular answers have an **Export CSV** action. The browser builds the file from 
 
 Successful SQL answers include `sql_explanation`, one sentence per executed statement. It is built from the sqlglot syntax tree of the SQL the backend actually ran, with no model call, so it can't misdescribe the query. Unparseable SQL gets no explanation. **Pin** on an answer saves the question in this browser for the current user and workspace (up to 8). The Overview lists pins, and running one asks the question again. Results are never cached, so access changes take effect on the next run.
 
+## Scheduled reports, alerts and scan limits
+
+**Schedule** on a successful read answer stores the executed tool call. The server takes it from the requester's journal, never from the browser. Every `CURATOR_REPORT_SECONDS`, the Curator calls `subscriptions/run-due` in each workspace where it holds the curator role. The backend runs each due report as its owner. Results, the five-row preview and the last 10 alert triggers are stored on the subscription and shown on the Overview. A report whose owner lost access becomes `suspended` and isn't retried. Delete it and re-create it after access is restored. In Azure, user-owned reports fail closed (`delegation_unavailable`) until a delegated refresh mechanism is configured, so scheduled reports are verified in fixture mode only.
+
+`scan_too_large` means the plan estimate exceeded the workspace `max_scan_rows`. The answer includes the hint, and the planner retries once with it. Raise the ceiling in the workspace manifest only after checking the query plan.
+
 ## Evaluation and regression
 
 Curator publication evaluations are targeted by default. Baseline, candidate and restored runs use the same cases: those whose reference reads the proposal's source table, business-vocabulary cases for glossary changes, and one sanity case per tier. Each evaluation records `scope` and `suite_cases`. Set `CURATOR_EVAL_SCOPE=full` to evaluate the whole suite, and run `eval.run_eval` for the full benchmark. `EVAL_RATE_LIMIT_RETRIES` (default 2) controls how many per-minute rate-limit windows an evaluation waits through.

@@ -5,14 +5,14 @@ import {toolForm, toolShape, schemaValues} from "./forms.js";
 const root=document.querySelector("#app"), modal=document.querySelector("#dialog"), toasts=document.querySelector("#toasts");
 const uid=()=>crypto.randomUUID();
 const encode=encodeURIComponent;
-const state={session:null,workspace:null,view:"overview",mobile:false,tools:[],jobs:[],approvals:[],proposals:[],evaluations:[],activity:null,audit:[],glossary:[],recommendations:[],curatorTab:"proposals",turns:[],thread:null,mode:"auto",draft:"",optIn:false,askBusy:false,request:null,error:"",loading:true};
+const state={session:null,workspace:null,view:"overview",mobile:false,subscriptions:[],tools:[],jobs:[],approvals:[],proposals:[],evaluations:[],activity:null,audit:[],glossary:[],recommendations:[],curatorTab:"proposals",turns:[],thread:null,mode:"auto",draft:"",optIn:false,askBusy:false,request:null,error:"",loading:true};
 let epoch=0, dialogVersion=0, fixture=false, toolControl=null, drawerFocus=null;
 const storageKey=key=>`synapseiq:${state.session?.actor}:${state.workspace?.route_id}:${key}`;
 function memoryGet(key) { try {return sessionStorage.getItem(storageKey(key));} catch {return null;} }
 function memoryPut(key,value) {try {sessionStorage.setItem(storageKey(key),value);} catch {}}
 
-async function api(path,body) {
-  const options=body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json","X-SynapseIQ-UI":"1"},body:JSON.stringify(body)};
+async function api(path,body,method) {
+  const options=method==="DELETE"?{method,headers:{"X-SynapseIQ-UI":"1"}}:body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json","X-SynapseIQ-UI":"1"},body:JSON.stringify(body)};
   const response=await fetch("/workspace/api"+path,options);
   const data=await response.json().catch(()=>({}));
   if (!response.ok) {
@@ -112,7 +112,7 @@ async function chooseWorkspace(route) {
   if(!selected){state.workspace=null;state.loading=false;render();return;}
   const current=++epoch;state.workspace=selected;
   if(state.view==="curator"&&!roles(state,"curator","reviewer","approver")) state.view="overview";
-  Object.assign(state,{tools:[],jobs:[],approvals:[],proposals:[],evaluations:[],activity:null,audit:[],glossary:[],recommendations:[],turns:[],draft:"",optIn:false,askBusy:false,request:null,error:"",loading:true});
+  Object.assign(state,{subscriptions:[],tools:[],jobs:[],approvals:[],proposals:[],evaluations:[],activity:null,audit:[],glossary:[],recommendations:[],turns:[],draft:"",optIn:false,askBusy:false,request:null,error:"",loading:true});
   state.thread=memoryGet("thread")||uid();memoryPut("thread",state.thread);
   try{sessionStorage.setItem("synapseiq.lastWorkspace",selected.route_id);}catch{}
   render();await Promise.all([refresh(true),loadHistory(current)]);
@@ -134,6 +134,7 @@ async function refresh(full=true) {
   if(full||["activity","overview"].includes(view))requests.activity=get("activity",workspace);
   if(full||view==="catalog")requests.glossary=get("glossary",workspace);
   if(full||view==="ask")requests.recommendations=get("recommendations",workspace);
+  if(full||view==="overview")requests.subscriptions=get("subscriptions",workspace);
   if(full||["approvals","overview","ask"].includes(view))requests.approvals=get("approvals",workspace);
   if(roles(state,"operator","auditor")&&(full||["jobs","overview"].includes(view)))requests.jobs=get("jobs",workspace);
   if(roles(state,"auditor")&&view==="activity")requests.audit=get("audit",workspace);
@@ -306,6 +307,16 @@ const actions={
   },
   unpin(el){savePins(loadPins().filter(p=>p.question!==el.dataset.question));render();notify("Unpinned.");},
   "run-pin"(el){return submit(el.dataset.question,"auto");},
+  "schedule-report"(el){
+    const entry=getEntry(el.dataset.id);if(!entry?.turn?.plan)return;
+    const rows=entry.turn.result?.rows||[];
+    const numeric=[...new Set(rows.flatMap(r=>r&&typeof r==="object"&&!Array.isArray(r)?Object.keys(r).filter(k=>typeof r[k]==="number"):[]))];
+    showDialog("Schedule this report",`<form id="schedule-form" class="dialog-form" data-id="${esc(el.dataset.id)}"><p class="muted">Re-runs “${esc(entry.question)}” under your own access. If your access changes, the report follows it.</p><label>Frequency<select name="frequency"><option value="daily">Daily</option><option value="hourly">Hourly</option><option value="weekly">Weekly</option></select></label>${numeric.length?`<fieldset class="alert-fields"><legend>Alert (optional)</legend><label>When<select name="column"><option value="">No alert</option>${numeric.map(c=>`<option>${esc(c)}</option>`).join("")}</select></label><label>is<select name="op"><option value="gte">≥</option><option value="lte">≤</option><option value="gt">&gt;</option><option value="lt">&lt;</option></select></label><label>Threshold<input name="threshold" type="number" step="any" value="0"></label></fieldset>`:""}<div class="dialog-actions"><button class="btn primary">Schedule report</button></div></form>`);
+  },
+  async unsubscribe(el){
+    await api(path(`subscriptions/${encode(el.dataset.id)}`),undefined,"DELETE");
+    state.subscriptions=state.subscriptions.filter(s=>s.id!==el.dataset.id);render();notify("Scheduled report removed.");
+  },
   "export-csv"(el){
     const entry=getEntry(el.dataset.id);const rows=entry?.turn?.result?.rows||entry?.turn?.result?.predictions;
     if(!Array.isArray(rows)||!rows.length)return;
@@ -374,7 +385,7 @@ document.addEventListener("keydown",event=>{
 });
 document.addEventListener("submit",async event=>{
   const form=event.target;
-  if(!["ask-form","login-form","tool-form","recover-form","compare-form","feedback-form","servicenow-form"].includes(form.id))return;
+  if(!["ask-form","login-form","tool-form","recover-form","compare-form","feedback-form","servicenow-form","schedule-form"].includes(form.id))return;
   event.preventDefault();
   const data=new FormData(form), submitter=event.submitter;
   if(submitter) submitter.disabled=true;
@@ -408,6 +419,16 @@ document.addEventListener("submit",async event=>{
       closeDialog();
       out.turns.forEach(turn=>integrateTurn(turn,question));
       navigate("ask");return;
+    }
+    if(form.id==="schedule-form"){
+      const id=form.dataset.id,entry=getEntry(id);
+      if(!entry)throw new Error("That answer is unavailable.");
+      const column=String(data.get("column")||"");
+      const body={thread_id:entry.turn.thread_id,question_id:id,frequency:String(data.get("frequency")),
+        alert:column?{column,op:String(data.get("op")),threshold:Number(data.get("threshold"))}:null};
+      const created=await post("subscriptions",body,workspaceFor(entry.turn.workspace_id));
+      state.subscriptions=[created,...state.subscriptions.filter(s=>s.id!==created.id)];
+      closeDialog();notify(created.last_run?.triggered?"Report scheduled. The alert is already triggered.":"Report scheduled.");return;
     }
     if(form.id==="feedback-form"){
       const id=form.dataset.id,entry=getEntry(id);

@@ -61,9 +61,9 @@ export const labelWorkspace = value => {
 };
 export function badge(value) {
   const text=String(value || "unknown").toLowerCase();
-  const type = ["success","active","available","approved","executed","published","completed","succeeded","ready","connected"].includes(text) ? "green" :
+  const type = ["ok","success","active","available","approved","executed","published","completed","succeeded","ready","connected"].includes(text) ? "green" :
     ["pending","queued","approval_required","submitting","running","evaluating"].includes(text) ? "amber" :
-    ["failed","error","declined","denied","expired","rejected","rolled_back"].includes(text) ? "red" : "neutral";
+    ["alert","suspended","failed","error","declined","denied","expired","rejected","rolled_back"].includes(text) ? "red" : "neutral";
   return `<span class="badge ${type}"><i></i>${esc(word(text))}</span>`;
 }
 export function empty(title, detail, glyph="inbox") {

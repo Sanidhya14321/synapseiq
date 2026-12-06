@@ -29,6 +29,7 @@ from backend.adapters import Azure, FIXTURES, Fixture
 from backend.auth import Auth, PolicyError, identifier, require
 from mcp_server.catalog import Catalog, sql_name
 from mcp_server.relationships import RETAIL_VIEWS, sources_allowed
+from mcp_server.subscriptions import Subscriptions
 from mcp_server.tools import WORKSPACE_ROLES, Tools
 from storage.store import Store, canonical, now
 
@@ -235,6 +236,7 @@ def create_app(settings=None, adapter=None):
     interval = max(1, int(os.environ.get("SYNAPSEIQ_POLL_SECONDS", "300")))
     catalog = Catalog(store, source, settings, max(interval * 3, 10))
     tools = Tools(catalog, source, store, settings)
+    subscriptions = Subscriptions(store, tools, auth)
     server = DynamicServer("synapseiq")
     manager = StreamableHTTPSessionManager(app=server, json_response=True, stateless=False)
     sessions = {}
@@ -379,6 +381,33 @@ def create_app(settings=None, adapter=None):
         cid = correlation(request)
         request_key = identifier(request.headers.get("Idempotency-Key", cid))
         return tools.execute(workspace, who, identifier(name), call.arguments, cid, request_key, call.approval_id)
+
+    @app.get("/v1/workspaces/{workspace}/subscriptions")
+    def list_subscriptions(workspace: str, request: Request):
+        workspace, who = workspace_access(request, workspace, *WORKSPACE_ROLES)
+        correlation(request)
+        return subscriptions.list(workspace, who)
+
+    @app.post("/v1/workspaces/{workspace}/subscriptions")
+    async def create_subscription(workspace: str, request: Request):
+        workspace, who = workspace_access(request, workspace, *WORKSPACE_ROLES)
+        cid = correlation(request)
+        try:
+            body = await request.json()
+        except ValueError as exc:
+            raise PolicyError(422, "invalid_subscription", "Send a JSON subscription.") from exc
+        require(isinstance(body, dict), 422, "invalid_subscription", "Send a JSON subscription.")
+        return await run_in_threadpool(subscriptions.create, workspace, who, body, cid)
+
+    @app.delete("/v1/workspaces/{workspace}/subscriptions/{subscription_id}")
+    def delete_subscription(workspace: str, subscription_id: str, request: Request):
+        workspace, who = workspace_access(request, workspace, *WORKSPACE_ROLES)
+        return subscriptions.delete(workspace, who, subscription_id, correlation(request))
+
+    @app.post("/v1/workspaces/{workspace}/subscriptions/run-due")
+    def run_due_subscriptions(workspace: str, request: Request, force: bool = False):
+        workspace, who = workspace_access(request, workspace, "curator")
+        return subscriptions.run_due(workspace, who, correlation(request), force=force and profile == "fixture")
 
     @app.post("/admin/refresh")
     async def refresh(request: Request):

@@ -155,6 +155,39 @@ async def feedback(workspace: str, body: Feedback, request: Request, user: User)
     return await experience.feedback(actor, **body.model_dump())
 
 
+class SubscriptionAlert(Body):
+    column: Annotated[str, Field(pattern=r"^[A-Za-z0-9_]{1,128}$")]
+    op: Literal["gte", "lte", "gt", "lt"]
+    threshold: Annotated[float, Field(ge=-1e12, le=1e12)]
+
+
+class Subscribe(Body):
+    thread_id: Id
+    question_id: Id
+    frequency: Literal["hourly", "daily", "weekly"]
+    alert: SubscriptionAlert | None = None
+
+
+@router.get("/{workspace}/subscriptions")
+async def list_subscriptions(workspace: str, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    return await experience.gateway.request("GET", experience.gateway.route(actor, "subscriptions"), actor.token)
+
+
+@router.post("/{workspace}/subscriptions")
+async def subscribe(workspace: str, body: Subscribe, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    return await experience.subscribe(actor, body.thread_id, body.question_id, body.frequency,
+                                      body.alert.model_dump() if body.alert else None)
+
+
+@router.delete("/{workspace}/subscriptions/{subscription_id}")
+async def unsubscribe(workspace: str, subscription_id: Id, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    return await experience.gateway.request(
+        "DELETE", experience.gateway.route(actor, f"subscriptions/{subscription_id}"), actor.token)
+
+
 @router.get("/{workspace}/reports/{question_id}")
 async def download(workspace: str, question_id: Id, thread_id: Id, request: Request, user: User):
     return await report(workspace, question_id, thread_id, request, f"Bearer {user.token}")

@@ -80,6 +80,13 @@ async function main() {
     await answer.getByRole("button",{name:"Pin",exact:true}).click();
     await page.getByText("Pinned to the overview.",{exact:true}).waitFor();
     assert.ok((await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith("synapseiq:pins:")).map(k=>localStorage.getItem(k)).join(""))).includes("eturn rate"));
+    await answer.getByRole("button",{name:"Schedule",exact:true}).click();
+    const scheduleForm=page.locator("#schedule-form");
+    await scheduleForm.locator('select[name="column"]').selectOption({index:1});
+    await scheduleForm.locator('select[name="op"]').selectOption("gte");
+    await scheduleForm.locator('input[name="threshold"]').fill("0");
+    await scheduleForm.getByRole("button",{name:"Schedule report"}).click();
+    await page.getByText("Report scheduled. The alert is already triggered.",{exact:true}).waitFor();
     await answer.getByRole("button",{name:"Helpful"}).click();
     await page.getByText("Feedback recorded.",{exact:true}).waitFor();
     await answer.getByRole("button",{name:"Correct answer"}).click();
@@ -89,6 +96,12 @@ async function main() {
     await page.reload();
     await page.getByRole("columnheader",{name:"Return rate"}).waitFor();
 
+    await page.getByRole("navigation").getByRole("button",{name:"Overview",exact:true}).click();
+    await page.getByRole("heading",{name:"Workspace overview"}).waitFor();
+    const reports=page.locator(".report-list .report-item").filter({hasText:/return rate/i});
+    await reports.first().waitFor();
+    await reports.first().locator(".badge").filter({hasText:/alert/i}).waitFor();
+    await page.locator(".pin-list").getByRole("button",{name:/return rate/i}).first().waitFor();
     await route(page,"Data catalog");
     await page.getByRole("button",{name:"Run read-only SQL"}).click();
     await page.getByLabel("SQL",{exact:true}).fill("SELECT COUNT(order_id) AS order_total FROM curated.orders");

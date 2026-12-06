@@ -133,6 +133,20 @@ class Auth:
         config = self.grants.get(actor)
         require(config and bool(config.get("user", False)) == bool(user),
                 403, "forbidden", "Identity has no configured access.")
+        return self._principal(actor, config, user, app_roles, token, expires_at)
+
+    def principal_for(self, actor: str) -> Principal:
+        """The configured grants of a stored owner, without a credential (scheduled report runs).
+
+        Roles, dataset allowlists and row scopes are the owner's current configuration, so revoking
+        access stops their scheduled reports. No delegated assertion exists, so Azure user reads
+        fail closed with delegation_unavailable rather than falling back to a service identity.
+        """
+        config = self.grants.get(actor)
+        require(config, 403, "forbidden", "The report owner no longer has configured access.")
+        return self._principal(actor, config, bool(config.get("user", False)), None, "", None)
+
+    def _principal(self, actor, config, user, app_roles, token, expires_at) -> Principal:
         return Principal(
             identifier(actor),
             {workspace: Grant(
