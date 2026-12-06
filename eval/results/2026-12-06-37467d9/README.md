@@ -53,3 +53,12 @@ No security, isolation, money-total, rollback or acceptance regression was obser
 - Add the release story to `judge.html`, rendered from the committed receipt.
 - Run B with an approved extract.
 - Run C on an authorized sandbox.
+
+## Re-run on `c9ef331` (6 December 2026, evening)
+
+- `make test`: green.
+- `make fixture-acceptance PORT_BASE=8160`: green (end-to-end 15, browser, evaluation, policy 20/20, approvals).
+- `make judge-proof PORT_BASE=8170`: 13/13; receipt verified offline.
+- CI is green on `main`, which closes gap 1 above.
+
+The demo video and deck were added afterwards, which partly addresses the demo gap. Gaps 2 and 3 remain: live, real-record and `judge.html` release replay.

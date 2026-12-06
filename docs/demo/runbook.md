@@ -42,3 +42,15 @@ Use a clean fixture state for rehearsal with `.venv/curator/bin/python -m automa
 - Invoke `.venv/curator/bin/python -m automation.fixture_catalog publish returns_nov` to make the fixture tool discoverable. Follow with `Describe curated.returns_nov`. The same command with `remove` drops the fixture tool.
 - Use `/contribute on` before the Curator questions, then `/admin` to review. Use `/compare retail warehouse | Count orders` after signing in as `federated`.
 - Use the [measured offline replay](offline-replay.md) if the stack is unavailable during the presentation.
+
+## Re-recording the demo video and deck
+
+The video needs Playwright's ffmpeg (`npx playwright install ffmpeg` in `ui/.state/browser`). Converting to MP4/GIF needs any ffmpeg, for example `imageio-ffmpeg`.
+
+```sh
+S=.synapseiq/demo-video-$(date +%s); mkdir -p $S/video
+DEMO_VIDEO_DIR=$PWD/$S/video .venv/curator/bin/python -m automation.dev --state $S/stack --port-base 8190 --exec \
+  bash -c ".venv/curator/bin/python -m automation.record_demo && node automation/record_demo.cjs"
+# concatenate the clips listed in $S/video/clips.txt with ffmpeg (-an, so there is no audio) into docs/demo/media/
+python automation/build_deck.py   # needs python-pptx
+```

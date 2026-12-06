@@ -5,6 +5,7 @@ Notable changes. The format follows [Keep a Changelog](https://keepachangelog.co
 ## [Unreleased]
 
 ### Added
+- **Demo media**: a silent captioned walkthrough video (`docs/demo/media/synapseiq-demo.{mp4,gif}`) recorded from a fresh fixture stack by `automation/record_demo.{cjs,py}`, and a slide deck (`docs/demo/SynapseIQ.pptx`, built by `automation/build_deck.py`). The fixture login now offers the `steward` role.
 - **Protected view releases.** These add private rehearsal in a disposable side backend through the Synapse-generated MCP server, graded by an independent integer-cent oracle (`eval/release_oracle.py`, frozen suite R01–R12 in `eval/release/`). Approval is revision-bound and must come from a reviewer other than the stager, enforced by the backend with compare-and-set. Rollback needs a binding. Ask answers carry `release` and `transport_trace`. `make judge-proof` produces a portable receipt that `python -m eval.check_receipt` verifies offline. A new fixture user, `steward`, completes the two-identity control.
 - **Scheduled reports with threshold alerts**: schedule an answered read hourly, daily or weekly, with an optional alert. The Curator scheduler (`CURATOR_REPORT_SECONDS`, default 60) asks the backend to run due reports. The backend runs each as its owner with the owner's current access, and a revoked grant suspends the report.
 - **Plan-based pre-execution scan check**: fixture `EXPLAIN QUERY PLAN` with real row counts. A `max_scan_rows` ceiling returns `scan_too_large` with a fix hint, and the estimate appears in each answer's details.
