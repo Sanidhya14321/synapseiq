@@ -12,6 +12,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: make setup
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Synapse-generated connector matches the 2nd Brain Labs Synapse CLI
+        run: bash automation/build_synapse_connector.sh --check
       - name: Static Azure template build
         run: |
           az bicep build --file infra/main.bicep --stdout >/dev/null

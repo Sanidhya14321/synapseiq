@@ -88,3 +88,13 @@ export function chartFor(rows) {
 }
 export const toolMeta = tool => tool?._meta || tool?.meta || {};
 export const recordData = record => record?.data || record || {};
+
+// RFC 4180 quoting; text cells a spreadsheet would treat as formulas get a leading ' (CSV injection guard).
+export function toCsv(rows){
+  const keys=Array.isArray(rows[0])?rows[0].map((_,i)=>`column_${i+1}`):[...new Set(rows.flatMap(r=>Object.keys(r)))];
+  const cell=v=>{let t=v===null||v===undefined?"":typeof v==="object"?JSON.stringify(v):String(v);
+    if(/^[=+\-@\t\r]/.test(t)&&!/^-?\d+(\.\d+)?(e[+-]?\d+)?$/i.test(t))t="'"+t;
+    return /[",\r\n]/.test(t)?`"${t.replace(/"/g,'""')}"`:t;};
+  const line=r=>(Array.isArray(r)?r:keys.map(k=>r[k])).map(cell).join(",");
+  return [keys.map(cell).join(","),...rows.map(line)].join("\r\n")+"\r\n";
+}

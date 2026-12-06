@@ -17,6 +17,6 @@
 
 ## Guides
 
-- [Architecture](architecture.md), [deployment](deployment.md), and [operations](operations.md)
+- [Architecture](architecture.md), [configuration and accounts](configuration.md), [deployment](deployment.md), and [operations](operations.md)
 - [Proposal coverage](coverage.md) and [product and pilot materials](product.md)
 - [Demo runbook](demo/runbook.md), [pitch slides](demo/slides.md), [judge Q&A](demo/judge-qa.md), and [offline replay](demo/offline-replay.md)

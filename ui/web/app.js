@@ -1,4 +1,4 @@
-import {icon, esc, word, short, prettyDate, empty, button, labelWorkspace} from "./ui.js";
+import {icon, esc, word, short, prettyDate, empty, button, labelWorkspace, toCsv} from "./ui.js";
 import {views, viewBuilders, nav, roles, filterAssets, datasets, resultBody, approvalDetail, proposalDetail} from "./views.js";
 import {toolForm, toolShape, schemaValues} from "./forms.js";
 
@@ -291,6 +291,13 @@ const actions={
     if(!entry)return;
     const turn=await post(`approvals/${encode(id)}/conversation`,{thread_id:entry.turn.thread_id,decision},workspaceFor(entry.turn.workspace_id));
     integrateTurn(turn,entry.question);render({scroll:true});await refresh(false);
+  },
+  "export-csv"(el){
+    const entry=getEntry(el.dataset.id);const rows=entry?.turn?.result?.rows||entry?.turn?.result?.predictions;
+    if(!Array.isArray(rows)||!rows.length)return;
+    const blob=new Blob([toCsv(rows)],{type:"text/csv;charset=utf-8"});
+    const link=Object.assign(document.createElement("a"),{href:URL.createObjectURL(blob),download:`synapseiq-${el.dataset.id}.csv`});
+    link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);notify("CSV downloaded.");
   },
   async "save-example"(el){
     const id=el.dataset.id, entry=getEntry(id);if(!entry)return;

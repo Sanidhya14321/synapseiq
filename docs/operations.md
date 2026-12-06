@@ -46,6 +46,10 @@ At catalog refresh, readable text columns with at most 25 distinct values are pr
 
 `GET /v1/chat/{workspace}/recommendations` (and the web workspace's Ask view) suggests up to four starter questions per caller. Reviewed verified queries come first, followed by one "Count … by …" question per accessible query tool, built from its profiled columns. Each candidate is dry-planned: nothing executes, and candidates the planner would answer with a clarification are dropped. Results are cached for 10 minutes per caller, tool set and published examples. With the Azure planner, each dry plan is one model call, at most eight per cache miss. Labels are HTML-escaped because verified-query text comes from users.
 
+## Result export and follow-ups
+
+Tabular answers have an **Export CSV** action. The browser builds the file from the rows the caller already received, so no extra query runs and row scoping still applies. Cells starting with `=`, `+`, `-`, `@`, tab or carriage return get a leading `'`, so spreadsheets don't evaluate them as formulas. Negative numbers are left as they are. After the latest successful answer, the Ask view offers up to three **Ask next** chips. They come from the same planner-checked recommendations as the starter questions and leave out questions already asked in the conversation.
+
 ## Evaluation and regression
 
 Curator publication evaluations are targeted by default. Baseline, candidate and restored runs use the same cases: those whose reference reads the proposal's source table, business-vocabulary cases for glossary changes, and one sanity case per tier. Each evaluation records `scope` and `suite_cases`. Set `CURATOR_EVAL_SCOPE=full` to evaluate the whole suite, and run `eval.run_eval` for the full benchmark. `EVAL_RATE_LIMIT_RETRIES` (default 2) controls how many per-minute rate-limit windows an evaluation waits through.

@@ -1,0 +1,28 @@
+# Changelog
+
+Notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+### Added
+- **2nd Brain Labs Synapse integration**: the agent's tool discovery and execution run through an MCP server the Synapse CLI generates from the backend's FastAPI routes (`agent/synapse_auto_server.py`). It is hosted by `agent/synapse_connector.py` with per-caller identity. CI verifies the file is reproducible from the CLI.
+- **CSV export** of tabular answers in the web Ask view, with RFC 4180 quoting and a guard against CSV formula injection.
+- **Follow-up question chips** ("Ask next") after the latest answer, drawn from planner-checked recommendations.
+- **Recommended starter questions** per caller: dry-planned, access-filtered, cached for 10 minutes (`/v1/chat/{ws}/recommendations`).
+- **Column value profiles**: low-cardinality, non-PII values in the catalog and tool metadata; withheld from row-scoped callers.
+- **SQL guard hints** (`did_you_mean`, readable columns only), with one planner self-correction pass.
+- **Verified queries** (golden SQL memory): save an answer as an `example` proposal, approved by a reviewer and dry-run by the evaluator, then reused by the planner.
+- **Background approvals** with progress polling, and **targeted evaluations** scoped to the cases a proposal affects.
+- Apple `container` launcher (`make container-up`, `PORT_BASE`).
+- MIT license, contributing guide, security policy, code of conduct, configuration reference, `.env.example`, PR and issue templates.
+
+### Fixed
+- The PII scrubber corrupted about 1% of UUIDs in automation notices, which caused digest 422s.
+- Curator publication lock stuck after an interrupted approval: approvals now resume, and stale locks can be taken over after a TTL.
+- Re-staging a pack duplicated open proposals.
+- Negative `latency_ms` after a wall-clock step.
+- CI chat startup crash from opentelemetry 1.46 (pinned to 1.45.2).
+
+## [0.1.0] - 2026-12-03
+
+- Initial fixture stack: MCP backend, LangGraph agent, Chainlit and web UI, Curator with evaluation and rollback, Azure infrastructure templates.

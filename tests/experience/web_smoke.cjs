@@ -72,6 +72,10 @@ async function main() {
     const filePromise=page.waitForEvent("download");
     await answer.getByRole("button",{name:"Power BI project"}).click();
     const file=await filePromise;assert.match(file.suggestedFilename(),/\.zip$/);
+    const csvPromise=page.waitForEvent("download");
+    await answer.getByRole("button",{name:"Export CSV"}).click();
+    const csv=await csvPromise;assert.match(csv.suggestedFilename(),/\.csv$/);
+    assert.match(require("fs").readFileSync(await csv.path(),"utf8"),/^[^\r\n]*,[^\r\n]*\r\n/);
     await answer.getByRole("button",{name:"Helpful"}).click();
     await page.getByText("Feedback recorded.",{exact:true}).waitFor();
     await answer.getByRole("button",{name:"Correct answer"}).click();

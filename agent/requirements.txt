@@ -9,3 +9,4 @@ openai==2.54.0
 aiosqlite==0.22.1
 pydantic==2.14.4
 sqlglot==28.10.1
+requests==2.34.2

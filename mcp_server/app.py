@@ -367,12 +367,14 @@ def create_app(settings=None, adapter=None):
 
     @app.get("/v1/workspaces/{workspace}/tools")
     def discover(workspace: str, request: Request):
+        """List the governed SynapseIQ tools (datasets, views and ML models) this caller may use in a workspace."""
         workspace, who = workspace_access(request, workspace, *WORKSPACE_ROLES)
         correlation(request)
         return list_tools(request, workspace, who)
 
     @app.post("/v1/workspaces/{workspace}/tools/{name}")
     def call(workspace: str, name: str, call: Call, request: Request):
+        """Run one governed SynapseIQ tool under the caller's role, row-scope, PII and approval policy."""
         workspace, who = workspace_access(request, workspace, *WORKSPACE_ROLES)
         cid = correlation(request)
         request_key = identifier(request.headers.get("Idempotency-Key", cid))

@@ -268,3 +268,7 @@ fieldset legend { color: var(--muted); padding: 0 5px; font-size: 11px; }.form-e
   table[aria-label="Datasets"] .asset-link strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46vw; }
   table[aria-label="Datasets"] .asset-link small { max-width: 45vw; }
 }
+.follow-ups { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 0 44px; }
+.follow-ups small { color: var(--sub); font-size: 11px; margin-right: 2px; }
+.follow-ups button { padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; background: #20212b; color: var(--sub); font-size: 11px; font-weight: 600; }
+.follow-ups button:hover { color: inherit; border-color: var(--sub); }

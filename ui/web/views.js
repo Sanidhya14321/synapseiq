@@ -223,8 +223,15 @@ function chatTurn(entry, s) {
     <div class="answer-head"><img src="/workspace/assets/mark.svg" alt=""><div><strong>SynapseIQ</strong><small>${esc(labelWorkspace(turn.workspace_id))}${turn.latency_ms!==undefined?` · ${num(turn.latency_ms)} ms`:""}</small></div>${badge(turn.status)}</div>
     ${a?`<div class="approval-card"><h3>Approval required</h3><p>${esc(word(a.operation||a.action||turn.tool))}</p><p>${a.estimate?.cost_usd!==undefined?`$${esc(fmt(a.estimate.cost_usd))} estimated`:""}${a.estimate?.seconds!==undefined?` · ${esc(a.estimate.seconds)} s`:""}</p><div class="button-row">${roles(s,"approver")?button("Approve","chat-decision","check","primary",`data-id="${esc(a.approval_id)}" data-decision="approved"`)+button("Decline","chat-decision","x","secondary",`data-id="${esc(a.approval_id)}" data-decision="declined"`):""}${button("Check decision & resume","chat-decision","refresh","secondary",`data-id="${esc(a.approval_id)}" data-decision="resume"`)}</div></div>`:resultBody(turn)}
     ${trace(turn,r)}
-    ${turn.tool&&!a?`<div class="answer-actions">${button("Helpful","feedback","check","text-btn",`data-id="${esc(turn.question_id)}" data-rating="1"`)}${button("Correct answer","feedback","ask","text-btn",`data-id="${esc(turn.question_id)}" data-rating="-1"`)}${data&&r.rows?.length&&turn.status==="success"?button("Power BI project","report","download","text-btn",`data-id="${esc(turn.question_id)}"`):""}${turn.status==="success"&&singleSql(r)&&!entry.question?.startsWith("/")?button("Save as verified query","save-example","check","text-btn",`data-id="${esc(turn.question_id)}"`):""}</div>`:""}
-  </article></div>`;
+    ${turn.tool&&!a?`<div class="answer-actions">${button("Helpful","feedback","check","text-btn",`data-id="${esc(turn.question_id)}" data-rating="1"`)}${button("Correct answer","feedback","ask","text-btn",`data-id="${esc(turn.question_id)}" data-rating="-1"`)}${data&&r.rows?.length&&turn.status==="success"?button("Power BI project","report","download","text-btn",`data-id="${esc(turn.question_id)}"`):""}${data&&(r.rows||r.predictions).length?button("Export CSV","export-csv","download","text-btn",`data-id="${esc(turn.question_id)}"`):""}${turn.status==="success"&&singleSql(r)&&!entry.question?.startsWith("/")?button("Save as verified query","save-example","check","text-btn",`data-id="${esc(turn.question_id)}"`):""}</div>`:""}
+  </article>${followUps(entry,s)}</div>`;
+}
+// Follow-up chips after the latest successful answer, from the caller's planner-checked recommendations.
+function followUps(entry,s){
+  if(entry!==s.turns[s.turns.length-1]||entry.turn?.status!=="success"||!s.recommendations?.length)return "";
+  const asked=new Set(s.turns.map(t=>(t.question||"").trim().toLowerCase()));
+  const next=s.recommendations.filter(r=>!asked.has(r.question.trim().toLowerCase())).slice(0,3);
+  return next.length?`<div class="follow-ups"><small>Ask next</small>${next.map(r=>`<button data-action="suggest" data-question="${esc(r.question)}">${esc(r.label)}</button>`).join("")}</div>`:"";
 }
 
 const suggestions=[
