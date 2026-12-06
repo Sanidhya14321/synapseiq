@@ -267,6 +267,14 @@ const actions={
     const item=state.proposals.find(p=>p.id===el.dataset.id);
     if(item)showDialog(word(item.data?.key||"Proposal"),proposalDetail(state,item));
   },
+  async "proposal-rehearse"(el){
+    const id=el.dataset.id,workspace=state.workspace;closeDialog();
+    notify("Rehearsing privately…");
+    const out=await post(`curator/proposals/${encode(id)}/rehearsals`,{attempt_id:uid(),correlation_id:uid()},workspace);
+    const d=out?.data||{};
+    notify(d.status==="ready_for_review"?"Rehearsal passed. Ready for a different reviewer.":`Rehearsal blocked: ${d.blocked_reason||d.status||"failed"}`);
+    await refresh(false);
+  },
   "proposal-decision"(el){
     const {id,decision}=el.dataset;closeDialog();
     return adminRun(`curator/proposals/${encode(id)}`,{action:decision,decision_id:uid(),correlation_id:uid(),background:decision!=="reject"},"Proposal review");

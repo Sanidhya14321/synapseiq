@@ -25,6 +25,13 @@ SERVER_NAME = generated.mcp.name
 # The in-process server logs every request at INFO; the gateway already logs outcomes.
 logging.getLogger("mcp.server.lowlevel.server").setLevel(logging.WARNING)
 CALLER: contextvars.ContextVar[dict] = contextvars.ContextVar("synapse_caller")
+# Backend target for the current invocation. Generated code reads ENDPOINT_BASE_URL from the process
+# environment, so it is pinned to a sentinel and each call is rewritten to its own connector's target:
+# two connectors in one process (live backend, rehearsal side stack) can never reach each other's target.
+TARGET: contextvars.ContextVar[str] = contextvars.ContextVar("synapse_target")
+SENTINEL = "http://synapse-target.invalid"
+# Observed generated-route calls for the current request; read by the gateway and receipts.
+TRACE: contextvars.ContextVar[list | None] = contextvars.ContextVar("synapse_trace", default=None)
 META_KEYS = ("dataset_id", "model_id", "model_version", "source", "untrusted_catalog_description",
              "row_grain", "source_dataset_ids", "reviewed_view", "column_values")
 
@@ -59,6 +66,9 @@ class _Requests:
 
     def _send(self, method, url, headers=None, json=None):
         caller = CALLER.get()
+        if not url.startswith(SENTINEL + "/"):
+            raise RuntimeError("Generated connector URL is outside its configured target.")
+        url = TARGET.get() + url[len(SENTINEL):]
         response = self.client.request(method, url, headers={**(headers or {}), **caller}, json=json)
         if os.environ.get("SYNAPSEIQ_SPONSOR_TRACE") == "1":
             logging.getLogger("synapseiq.chat").info(
@@ -75,10 +85,16 @@ class _Requests:
         return self._send("POST", url, headers, json)
 
 
-class SynapseConnector:
-    def __init__(self, backend_url: str):
-        os.environ["ENDPOINT_BASE_URL"] = backend_url
-        generated.requests = _Requests(httpx.Client(timeout=httpx.Timeout(75, connect=5), trust_env=False))
+_SHIM: _Requests | None = None
+
+
+def _install():
+    """One process-wide shim; per-call target and caller come from context variables."""
+    global _SHIM
+    if _SHIM is None:
+        os.environ["ENDPOINT_BASE_URL"] = SENTINEL
+        _SHIM = _Requests(httpx.Client(timeout=httpx.Timeout(75, connect=5), trust_env=False))
+        generated.requests = _SHIM
         for tool in generated.mcp._tool_manager.list_tools():
             if tool.is_async:
                 continue
@@ -87,14 +103,32 @@ class SynapseConnector:
                 return await anyio.to_thread.run_sync(lambda: _fn(**kwargs))
             tool.fn, tool.is_async = run, True
 
+
+class SynapseConnector:
+    def __init__(self, backend_url: str):
+        self.backend_url = backend_url.rstrip("/")
+        _install()
+
     @asynccontextmanager
     async def session(self, headers: dict):
-        token = CALLER.set(headers)
+        caller, target = CALLER.set(headers), TARGET.set(self.backend_url)
         try:
             async with create_connected_server_and_client_session(generated.mcp) as session:
                 yield session
         finally:
-            CALLER.reset(token)
+            CALLER.reset(caller)
+            TARGET.reset(target)
+
+    def _trace(self, operation: str, target_tool: str | None, headers: dict, body: dict | None, error=None):
+        trace = TRACE.get()
+        if trace is None:
+            return
+        failure = (body or {}).get("error") if isinstance(body, dict) else None
+        trace.append({"server": SERVER_NAME, "generated_tool": operation, "target_tool": target_tool,
+                      "correlation_id": headers.get("X-Correlation-ID"),
+                      "status": "transport_error" if error else (failure.get("code") if isinstance(failure, dict) else "ok"),
+                      "revision": (body or {}).get("revision") if operation == "discover" and isinstance(body, dict) else None,
+                      "tools": len(body.get("tools", [])) if operation == "discover" and isinstance(body, dict) else None})
 
     @staticmethod
     def _body(result) -> dict:
@@ -109,13 +143,25 @@ class SynapseConnector:
         return body
 
     async def discover(self, workspace: str, headers: dict) -> dict:
-        async with self.session(headers) as session:
-            return self._body(await session.call_tool("discover", {"workspace": workspace}))
+        try:
+            async with self.session(headers) as session:
+                body = self._body(await session.call_tool("discover", {"workspace": workspace}))
+        except Exception as exc:
+            self._trace("discover", None, headers, None, exc)
+            raise
+        self._trace("discover", None, headers, body)
+        return body
 
     async def call(self, workspace: str, name: str, arguments: dict, headers: dict) -> dict:
-        async with self.session(headers) as session:
-            return self._body(await session.call_tool(
-                "call", {"workspace": workspace, "name": name, "arguments": arguments}))
+        try:
+            async with self.session(headers) as session:
+                body = self._body(await session.call_tool(
+                    "call", {"workspace": workspace, "name": name, "arguments": arguments}))
+        except Exception as exc:
+            self._trace("call", name, headers, None, exc)
+            raise
+        self._trace("call", name, headers, body)
+        return body
 
 
 def as_mcp_tool(item: dict) -> dict:

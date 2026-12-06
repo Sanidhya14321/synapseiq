@@ -1,0 +1,652 @@
+{
+ "receipt_version": 1,
+ "kind": "synapseiq.protected_release",
+ "workspace_id": "retail",
+ "artifact": "copilot_views.v_net_by_region",
+ "generated_at": 1796543062.673,
+ "duration_ms": 2994,
+ "environment": {
+  "profile": "fixture",
+  "python": "3.12.16",
+  "platform": "Darwin",
+  "git_commit": "61228a85351f5f2eee474dddce26907fd27809b6",
+  "git_dirty": true
+ },
+ "suite": {
+  "version": "release-net-revenue-1",
+  "sha256": "d7f60471e68cb834bbc19feb0a628c90ea991c0d76b475a5930f3f8bb03e237e",
+  "seeds": {
+   "alternate": "476ed2dd4a1a0a8ffe20c235612c6ae5cef82073780126bbe7bb3b81df02888c",
+   "alternate_extra_refund": "e982240ccc6ed4bf302e6f1505a6df70372429bea74576b2f523ab01cfe36818",
+   "alternate_permuted": "974a9d0f469a06a5b1492c8017df283ba7d198b5782ad5be4223b95f66b2267f",
+   "o1_only": "fe127db0ee793acdd9932065672b953aedef6ba8ec3ad842419f1276f33b755b",
+   "o2_only": "2f34ccac0de1f2a66c729976801ce78b77ff28ed8db7da143bc19ad26a8f9ed8",
+   "o4_only": "e54cafd220f96e4794c5e8a61e4d950498438e0c11c338a0d359587f25340e9f",
+   "repository": "113ccec46f24863645f30426fda39e316f391b845bd82eaa0a7c49b74b011b71",
+   "two_regions": "595883cddc6f4258eefaf15cadb7420d21770150726573d09def5741be46cf75"
+  }
+ },
+ "candidates": {
+  "gross": "ec589d7226bc3bcd0b9f6c14ddac5445fa22a0adfb224756cda0c6a98ac728b0",
+  "net": "2cc0e8c2ed750c390e8efff77e9b040e0a6682a2a49acb783e94ef6c4f2a1f65"
+ },
+ "steps": [
+  {
+   "step": "baseline_policy",
+   "ok": true,
+   "at": 1796543059.693,
+   "active": "absent:0",
+   "suite_sha256": "d7f60471e68cb834bbc19feb0a628c90ea991c0d76b475a5930f3f8bb03e237e",
+   "policy_fingerprint": "8ebf9584ca033e5f52d388025d77ce4c0733d91ecd4b74095401c200a20e1908",
+   "generator": {
+    "server": "synapseiq_governed",
+    "file": "agent/synapse_auto_server.py",
+    "sha256": "ee3b1711efe36f0d6b62edf37cb62d8d8da295930dc5608b5b9f153446982f05",
+    "cli": "@2ndbrainlabs-ai/synapse-cli@0.1.9"
+   }
+  },
+  {
+   "step": "direct_activation_refused",
+   "ok": true,
+   "at": 1796543059.694,
+   "observed": [
+    403,
+    "release_required"
+   ]
+  },
+  {
+   "step": "gross_blocked_by_rehearsal",
+   "ok": true,
+   "at": 1796543060.519,
+   "proposal_id": "30c8cd6e-ef26-4039-af8a-9f804efc9d85",
+   "blocked_reason": "R03: North is 40.00 higher than net revenue (142.50 observed, 102.50 expected); South is 10.15 higher than net revenue (97.15 observed, 87.00 expected)",
+   "rehearsal": {
+    "base_revision": "absent:0",
+    "blocked_reason": "R03: North is 40.00 higher than net revenue (142.50 observed, 102.50 expected); South is 10.15 higher than net revenue (97.15 observed, 87.00 expected)",
+    "candidate_sha256": "ec589d7226bc3bcd0b9f6c14ddac5445fa22a0adfb224756cda0c6a98ac728b0",
+    "cases": [
+     {
+      "case_id": "R01",
+      "control": false,
+      "correct": false,
+      "expected_cents": {
+       "North": 43000,
+       "South": 55500,
+       "West": 46000
+      },
+      "explanation": "North is 120.00 higher than net revenue (550.00 observed, 430.00 expected); South is 390.00 higher than net revenue (945.00 observed, 555.00 expected)",
+      "observed_cents": {
+       "North": 55000,
+       "South": 94500,
+       "West": 46000
+      },
+      "reason": "gross_not_net",
+      "role": "retail",
+      "seed": "repository"
+     },
+     {
+      "case_id": "R02",
+      "control": false,
+      "correct": false,
+      "expected_cents": {
+       "South": 55500
+      },
+      "explanation": "South is 390.00 higher than net revenue (945.00 observed, 555.00 expected)",
+      "observed_cents": {
+       "South": 94500
+      },
+      "reason": "gross_not_net",
+      "role": "south",
+      "seed": "repository"
+     },
+     {
+      "case_id": "R03",
+      "control": true,
+      "correct": false,
+      "expected_cents": {
+       "North": 10250,
+       "South": 8700
+      },
+      "explanation": "North is 40.00 higher than net revenue (142.50 observed, 102.50 expected); South is 10.15 higher than net revenue (97.15 observed, 87.00 expected)",
+      "observed_cents": {
+       "North": 14250,
+       "South": 9715
+      },
+      "reason": "gross_not_net",
+      "role": "retail",
+      "seed": "alternate"
+     },
+     {
+      "case_id": "R04",
+      "control": true,
+      "correct": false,
+      "expected_cents": {
+       "South": 8700
+      },
+      "explanation": "South is 10.15 higher than net revenue (97.15 observed, 87.00 expected)",
+      "observed_cents": {
+       "South": 9715
+      },
+      "reason": "gross_not_net",
+      "role": "south",
+      "seed": "alternate"
+     },
+     {
+      "case_id": "R05",
+      "control": false,
+      "correct": false,
+      "expected_cents": {
+       "North": 6000
+      },
+      "explanation": "North is 40.00 higher than net revenue (100.00 observed, 60.00 expected)",
+      "observed_cents": {
+       "North": 10000
+      },
+      "reason": "gross_not_net",
+      "role": "retail",
+      "seed": "o1_only"
+     },
+     {
+      "case_id": "R06",
+      "control": false,
+      "correct": true,
+      "expected_cents": {
+       "North": 4250
+      },
+      "explanation": null,
+      "observed_cents": {
+       "North": 4250
+      },
+      "reason": null,
+      "role": "retail",
+      "seed": "o2_only"
+     },
+     {
+      "case_id": "R07",
+      "control": false,
+      "correct": true,
+      "expected_cents": {},
+      "explanation": null,
+      "observed_cents": {},
+      "reason": null,
+      "role": "south",
+      "seed": "o2_only"
+     },
+     {
+      "case_id": "R08",
+      "control": false,
+      "correct": false,
+      "expected_cents": {
+       "South": 1500
+      },
+      "explanation": "South is 2.15 higher than net revenue (17.15 observed, 15.00 expected)",
+      "observed_cents": {
+       "South": 1715
+      },
+      "reason": "gross_not_net",
+      "role": "retail",
+      "seed": "o4_only"
+     },
+     {
+      "case_id": "R09",
+      "control": false,
+      "correct": false,
+      "expected_cents": {
+       "North": 10250,
+       "South": 8650
+      },
+      "explanation": "North is 40.00 higher than net revenue (142.50 observed, 102.50 expected); South is 10.65 higher than net revenue (97.15 observed, 86.50 expected)",
+      "observed_cents": {
+       "North": 14250,
+       "South": 9715
+      },
+      "reason": "gross_not_net",
+      "role": "retail",
+      "seed": "alternate_extra_refund"
+     },
+     {
+      "case_id": "R10",
+      "control": false,
+      "correct": false,
+      "expected_cents": {
+       "North": 10250,
+       "South": 8700
+      },
+      "explanation": "North is 40.00 higher than net revenue (142.50 observed, 102.50 expected); South is 10.15 higher than net revenue (97.15 observed, 87.00 expected)",
+      "observed_cents": {
+       "North": 14250,
+       "South": 9715
+      },
+      "reason": "gross_not_net",
+      "role": "retail",
+      "seed": "alternate_permuted"
+     },
+     {
+      "case_id": "R11",
+      "control": false,
+      "correct": true,
+      "expected_cents": {
+       "South": 7000
+      },
+      "explanation": null,
+      "observed_cents": {
+       "South": 7000
+      },
+      "reason": null,
+      "role": "south",
+      "seed": "two_regions"
+     }
+    ],
+    "duration_ms": 811,
+    "error_code": null,
+    "generator": {
+     "cli": "@2ndbrainlabs-ai/synapse-cli@0.1.9",
+     "file": "agent/synapse_auto_server.py",
+     "server": "synapseiq_governed",
+     "sha256": "ee3b1711efe36f0d6b62edf37cb62d8d8da295930dc5608b5b9f153446982f05"
+    },
+    "passed_cases": 3,
+    "policy_fingerprint": "8ebf9584ca033e5f52d388025d77ce4c0733d91ecd4b74095401c200a20e1908",
+    "status": "failed",
+    "suite_sha256": "d7f60471e68cb834bbc19feb0a628c90ea991c0d76b475a5930f3f8bb03e237e",
+    "suite_version": "release-net-revenue-1",
+    "total_cases": 11
+   }
+  },
+  {
+   "step": "gross_approval_refused",
+   "ok": true,
+   "at": 1796543060.526,
+   "observed": [
+    409,
+    "rehearsal_required"
+   ],
+   "active_after": "absent:0"
+  },
+  {
+   "step": "net_rehearsal_passed",
+   "ok": true,
+   "at": 1796543061.239,
+   "proposal_id": "ec238d04-0e85-42b2-b446-8d06faf5fc2b",
+   "rehearsal_id": "3be9c5dd-a6a5-5fd0-b44c-408ab374bf8e",
+   "rehearsal": {
+    "base_revision": "absent:0",
+    "blocked_reason": null,
+    "candidate_sha256": "2cc0e8c2ed750c390e8efff77e9b040e0a6682a2a49acb783e94ef6c4f2a1f65",
+    "cases": [
+     {
+      "case_id": "R01",
+      "control": false,
+      "correct": true,
+      "expected_cents": {
+       "North": 43000,
+       "South": 55500,
+       "West": 46000
+      },
+      "explanation": null,
+      "observed_cents": {
+       "North": 43000,
+       "South": 55500,
+       "West": 46000
+      },
+      "reason": null,
+      "role": "retail",
+      "seed": "repository"
+     },
+     {
+      "case_id": "R02",
+      "control": false,
+      "correct": true,
+      "expected_cents": {
+       "South": 55500
+      },
+      "explanation": null,
+      "observed_cents": {
+       "South": 55500
+      },
+      "reason": null,
+      "role": "south",
+      "seed": "repository"
+     },
+     {
+      "case_id": "R03",
+      "control": true,
+      "correct": true,
+      "expected_cents": {
+       "North": 10250,
+       "South": 8700
+      },
+      "explanation": null,
+      "observed_cents": {
+       "North": 10250,
+       "South": 8700
+      },
+      "reason": null,
+      "role": "retail",
+      "seed": "alternate"
+     },
+     {
+      "case_id": "R04",
+      "control": true,
+      "correct": true,
+      "expected_cents": {
+       "South": 8700
+      },
+      "explanation": null,
+      "observed_cents": {
+       "South": 8700
+      },
+      "reason": null,
+      "role": "south",
+      "seed": "alternate"
+     },
+     {
+      "case_id": "R05",
+      "control": false,
+      "correct": true,
+      "expected_cents": {
+       "North": 6000
+      },
+      "explanation": null,
+      "observed_cents": {
+       "North": 6000
+      },
+      "reason": null,
+      "role": "retail",
+      "seed": "o1_only"
+     },
+     {
+      "case_id": "R06",
+      "control": false,
+      "correct": true,
+      "expected_cents": {
+       "North": 4250
+      },
+      "explanation": null,
+      "observed_cents": {
+       "North": 4250
+      },
+      "reason": null,
+      "role": "retail",
+      "seed": "o2_only"
+     },
+     {
+      "case_id": "R07",
+      "control": false,
+      "correct": true,
+      "expected_cents": {},
+      "explanation": null,
+      "observed_cents": {},
+      "reason": null,
+      "role": "south",
+      "seed": "o2_only"
+     },
+     {
+      "case_id": "R08",
+      "control": false,
+      "correct": true,
+      "expected_cents": {
+       "South": 1500
+      },
+      "explanation": null,
+      "observed_cents": {
+       "South": 1500
+      },
+      "reason": null,
+      "role": "retail",
+      "seed": "o4_only"
+     },
+     {
+      "case_id": "R09",
+      "control": false,
+      "correct": true,
+      "expected_cents": {
+       "North": 10250,
+       "South": 8650
+      },
+      "explanation": null,
+      "observed_cents": {
+       "North": 10250,
+       "South": 8650
+      },
+      "reason": null,
+      "role": "retail",
+      "seed": "alternate_extra_refund"
+     },
+     {
+      "case_id": "R10",
+      "control": false,
+      "correct": true,
+      "expected_cents": {
+       "North": 10250,
+       "South": 8700
+      },
+      "explanation": null,
+      "observed_cents": {
+       "North": 10250,
+       "South": 8700
+      },
+      "reason": null,
+      "role": "retail",
+      "seed": "alternate_permuted"
+     },
+     {
+      "case_id": "R11",
+      "control": false,
+      "correct": true,
+      "expected_cents": {
+       "South": 7000
+      },
+      "explanation": null,
+      "observed_cents": {
+       "South": 7000
+      },
+      "reason": null,
+      "role": "south",
+      "seed": "two_regions"
+     }
+    ],
+    "duration_ms": 696,
+    "error_code": null,
+    "generator": {
+     "cli": "@2ndbrainlabs-ai/synapse-cli@0.1.9",
+     "file": "agent/synapse_auto_server.py",
+     "server": "synapseiq_governed",
+     "sha256": "ee3b1711efe36f0d6b62edf37cb62d8d8da295930dc5608b5b9f153446982f05"
+    },
+    "passed_cases": 11,
+    "policy_fingerprint": "8ebf9584ca033e5f52d388025d77ce4c0733d91ecd4b74095401c200a20e1908",
+    "status": "passed",
+    "suite_sha256": "d7f60471e68cb834bbc19feb0a628c90ea991c0d76b475a5930f3f8bb03e237e",
+    "suite_version": "release-net-revenue-1",
+    "total_cases": 11
+   },
+   "submitted_by": "dev-steward"
+  },
+  {
+   "step": "self_approval_refused",
+   "ok": true,
+   "at": 1796543061.243,
+   "observed": [
+    403,
+    "separation_of_duties"
+   ]
+  },
+  {
+   "step": "approved_and_published",
+   "ok": true,
+   "at": 1796543062.321,
+   "decided_by": "dev-reviewer",
+   "active": "v1:2cc0e8c2ed750c39",
+   "published_revision_fingerprint": "v1:2cc0e8c2ed750c39",
+   "artifact_verification": "verified"
+  },
+  {
+   "step": "approval_replay_idempotent",
+   "ok": true,
+   "at": 1796543062.326
+  },
+  {
+   "step": "ask_served_by_release_dev-analyst",
+   "ok": true,
+   "at": 1796543062.351,
+   "expected_cents": {
+    "South": 55500,
+    "North": 43000,
+    "West": 46000
+   },
+   "actor": "dev-analyst",
+   "status": "success",
+   "tool": "query_v_net_by_region",
+   "release": {
+    "artifact": "copilot_views.v_net_by_region",
+    "revision": "v1:2cc0e8c2ed750c39",
+    "proposal_id": "ec238d04-0e85-42b2-b446-8d06faf5fc2b",
+    "rehearsal_id": "3be9c5dd-a6a5-5fd0-b44c-408ab374bf8e"
+   },
+   "transport": "synapse",
+   "transport_trace": [
+    {
+     "server": "synapseiq_governed",
+     "generated_tool": "discover",
+     "target_tool": null,
+     "correlation_id": "19adf0db-9506-4e0c-a8e6-978cd9cdf14b",
+     "status": "ok",
+     "revision": "f4ae334b1a7c57276728746723561c8067273b88f625b4eca7ef1cf0ff5bac04",
+     "tools": 22,
+     "actor": "dev-analyst"
+    },
+    {
+     "server": "synapseiq_governed",
+     "generated_tool": "call",
+     "target_tool": "query_v_net_by_region",
+     "correlation_id": "19adf0db-9506-4e0c-a8e6-978cd9cdf14b",
+     "status": "ok",
+     "revision": null,
+     "tools": null,
+     "actor": "dev-analyst"
+    }
+   ],
+   "observed_cents": {
+    "North": 43000,
+    "South": 55500,
+    "West": 46000
+   },
+   "problem": null,
+   "latency_ms": 25,
+   "correlation_id": "19adf0db-9506-4e0c-a8e6-978cd9cdf14b"
+  },
+  {
+   "step": "ask_served_by_release_dev-analyst",
+   "ok": true,
+   "at": 1796543062.375,
+   "expected_cents": {
+    "South": 55500,
+    "North": 43000,
+    "West": 46000
+   },
+   "actor": "dev-analyst",
+   "status": "success",
+   "tool": "query_v_net_by_region",
+   "release": {
+    "artifact": "copilot_views.v_net_by_region",
+    "revision": "v1:2cc0e8c2ed750c39",
+    "proposal_id": "ec238d04-0e85-42b2-b446-8d06faf5fc2b",
+    "rehearsal_id": "3be9c5dd-a6a5-5fd0-b44c-408ab374bf8e"
+   },
+   "transport": "synapse",
+   "transport_trace": [
+    {
+     "server": "synapseiq_governed",
+     "generated_tool": "discover",
+     "target_tool": null,
+     "correlation_id": "10ea8fa9-28d4-449d-9d12-cb2d7b8acade",
+     "status": "ok",
+     "revision": "f4ae334b1a7c57276728746723561c8067273b88f625b4eca7ef1cf0ff5bac04",
+     "tools": 22,
+     "actor": "dev-analyst"
+    },
+    {
+     "server": "synapseiq_governed",
+     "generated_tool": "call",
+     "target_tool": "query_v_net_by_region",
+     "correlation_id": "10ea8fa9-28d4-449d-9d12-cb2d7b8acade",
+     "status": "ok",
+     "revision": null,
+     "tools": null,
+     "actor": "dev-analyst"
+    }
+   ],
+   "observed_cents": {
+    "North": 43000,
+    "South": 55500,
+    "West": 46000
+   },
+   "problem": null,
+   "latency_ms": 24,
+   "correlation_id": "10ea8fa9-28d4-449d-9d12-cb2d7b8acade"
+  },
+  {
+   "step": "ask_served_by_release_dev-south",
+   "ok": true,
+   "at": 1796543062.399,
+   "expected_cents": {
+    "South": 55500
+   },
+   "actor": "dev-south",
+   "status": "success",
+   "tool": "query_v_net_by_region",
+   "release": {
+    "artifact": "copilot_views.v_net_by_region",
+    "revision": "v1:2cc0e8c2ed750c39",
+    "proposal_id": "ec238d04-0e85-42b2-b446-8d06faf5fc2b",
+    "rehearsal_id": "3be9c5dd-a6a5-5fd0-b44c-408ab374bf8e"
+   },
+   "transport": "synapse",
+   "transport_trace": [
+    {
+     "server": "synapseiq_governed",
+     "generated_tool": "discover",
+     "target_tool": null,
+     "correlation_id": "4193d48f-a7d2-474d-8140-6c190d83c265",
+     "status": "ok",
+     "revision": "77f9179ee78b746bf53d2155c5cdd3556fe8c11d9afe3690d445c88d60119079",
+     "tools": 20,
+     "actor": "dev-south"
+    },
+    {
+     "server": "synapseiq_governed",
+     "generated_tool": "call",
+     "target_tool": "query_v_net_by_region",
+     "correlation_id": "4193d48f-a7d2-474d-8140-6c190d83c265",
+     "status": "ok",
+     "revision": null,
+     "tools": null,
+     "actor": "dev-south"
+    }
+   ],
+   "observed_cents": {
+    "South": 55500
+   },
+   "problem": null,
+   "latency_ms": 24,
+   "correlation_id": "4193d48f-a7d2-474d-8140-6c190d83c265"
+  },
+  {
+   "step": "rolled_back",
+   "ok": true,
+   "at": 1796543062.649,
+   "active_after": "absent:2",
+   "restored_correct": 10
+  },
+  {
+   "step": "ask_after_rollback_not_from_release",
+   "ok": true,
+   "at": 1796543062.673,
+   "tool": "query_order_facts",
+   "release": null
+  }
+ ],
+ "passed": true,
+ "receipt_sha256": "8422e9168fc8626b3c88d7eb6f4696e67cfcce407d07eb44f6a13cbd94fea500"
+}

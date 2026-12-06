@@ -199,7 +199,10 @@
     "pipeline_authoring_operations": [
       "author_pipeline"
     ],
-    "max_scan_rows": 1000
+    "max_scan_rows": 1000,
+    "protected_views": [
+      "copilot_views.v_net_by_region"
+    ]
   },
   "warehouse": {
     "allowed_schemas": [

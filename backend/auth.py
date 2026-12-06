@@ -81,6 +81,7 @@ FIXTURE_GRANTS = {
     "dev-south": {"user": True, "workspaces": {"retail": {"roles": ["analyst"], "row_scopes": {"region": "South"}}}},
     "dev-operator": {"user": True, "workspaces": {"retail": {"roles": ["analyst", "operator"]}}},
     "dev-reviewer": {"user": True, "workspaces": {"retail": {"roles": ["analyst", "reviewer", "operator"]}}},
+    "dev-steward": {"user": True, "workspaces": {"retail": {"roles": ["analyst", "reviewer"]}}},
     "dev-curator": {"workspaces": {"retail": {"roles": ["curator", "analyst", "operator"]}}},
     "dev-notifier": {"workspaces": {"retail": {"roles": ["notifier"]}}},
     "dev-federated": {"user": True, "workspaces": {"retail": {"roles": ["analyst"]}, "warehouse": {"roles": ["analyst"]}}},

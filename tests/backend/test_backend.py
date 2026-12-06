@@ -51,9 +51,10 @@ def configured(monkeypatch, tmp_path):
         "analyst": ["reader", "sql"], "south": ["reader", "sql"], "operator": ["reader", "operator"],
         "approver": ["approver"], "curator": ["curator"], "notifier": ["notifier"], "auditor": ["auditor"],
         "limited": ["reader"], "join_blind": ["reader", "sql"],
+        "dev-analyst": ["reader", "sql"], "dev-south": ["reader", "sql"],
     }.items():
         grant = {"roles": roles}
-        if actor == "south":
+        if actor in ("south", "dev-south"):
             grant["row_scopes"] = {"region": "South"}
         if actor == "limited":
             grant["datasets"] = ["curated.orders"]
@@ -94,6 +95,48 @@ def call(client, name, args, actor="analyst", approval=None, **extra):
 def event(kind="dataset.published", object_id="curated.returns_nov"):
     return {"event_type": kind, "workspace_id": "retail", "object_id": object_id,
             "event_id": str(uuid4()), "correlation_id": "notification-test", "source_run_id": "synthetic-run"}
+
+
+NET = {"source": "curated.order_facts", "group_by": ["region"], "metrics": {"net_revenue": ["sum", "net_amount"]}}
+GROSS = {"source": "curated.order_facts", "group_by": ["region"], "metrics": {"net_revenue": ["sum", "order_amount"]}}
+VIEW = "copilot_views.v_net_by_region"
+
+
+def rehearse(client, definition, proposal_id=None):
+    proposal_id = proposal_id or str(uuid4())
+    response = client.post(f"{BASE}/rehearsals", headers=headers("curator"), json={
+        "name": VIEW, "rehearsal_id": str(uuid4()), "proposal_id": proposal_id,
+        "requested_by": "analyst", "definition": definition})
+    assert response.is_success, response.text
+    return proposal_id, response.json()
+
+
+def approve(client, proposal_id, rehearsal, definition, status="publishing", decided_by="approver", **extra):
+    prior = client.get(f"{BASE}/records/proposals", params={"id": proposal_id}, headers=headers("curator")).json()["records"]
+    version = {"expected_version": prior[-1]["version"]} if prior else {}
+    response = client.post(f"{BASE}/records/proposals", headers=headers("curator"), json={"id": proposal_id, **version, "data": {
+        "type": "view", "key": "v_net_by_region", "definition": definition, "status": status,
+        "submitted_by": "analyst", "decided_by": decided_by, "rehearsal_id": rehearsal["id"], **extra}})
+    assert response.is_success, response.text
+
+
+def active_revision(client):
+    return client.get(f"{BASE}/releases/policy", headers=headers("curator")).json()["active"][VIEW]
+
+
+def publish(client, definition, release):
+    return client.post("/admin/refresh", headers=headers("curator"),
+                       json={**event("fixture.view_published", VIEW), "definition": definition, "release": release})
+
+
+def release_view(client, definition=NET):
+    proposal_id, rehearsal = rehearse(client, definition)
+    assert rehearsal["status"] == "passed", rehearsal
+    approve(client, proposal_id, rehearsal, definition)
+    response = publish(client, definition, {"proposal_id": proposal_id, "rehearsal_id": rehearsal["id"],
+                                            "expected_revision": rehearsal["base_revision"]})
+    assert response.is_success, response.text
+    return proposal_id, rehearsal
 
 
 def tool_names(response):
@@ -231,16 +274,64 @@ def test_authenticated_refresh_removal_and_schema_change(client, configured):
 
 
 def test_fixture_curator_view_is_queryable(client):
-    payload = {**event("fixture.view_published", "copilot_views.v_net_by_region"),
-               "definition": {"source": "curated.order_facts", "group_by": ["region"],
-                              "metrics": {"net_revenue": ["sum", "net_amount"]}}}
-    response = client.post("/admin/refresh", json=payload, headers=headers("curator"))
-    assert response.is_success, response.text
+    direct = client.post("/admin/refresh", headers=headers("curator"),
+                         json={**event("fixture.view_published", VIEW), "definition": NET})
+    assert direct.status_code == 403 and direct.json()["error"]["code"] == "release_required"
+    release_view(client)
     data = call(client, "query_v_net_by_region", {}, actor="south").json()
     assert [row["region"] for row in data["rows"]] == ["South"]
-    assert client.post("/admin/refresh", json=event("fixture.view_removed", "copilot_views.v_net_by_region"),
-                       headers=headers("curator")).is_success
+    removed = client.post("/admin/refresh", json=event("fixture.view_removed", VIEW), headers=headers("curator"))
+    assert removed.status_code == 403 and removed.json()["error"]["code"] == "release_required"
+    assert call(client, "query_v_net_by_region", {}).is_success
+
+
+def test_protected_release_rehearses_blocks_gross_and_enforces_binding(client):
+    bad_id, bad = rehearse(client, GROSS)
+    assert bad["status"] == "failed" and bad["passed_cases"] < bad["total_cases"]
+    assert bad["blocked_reason"].startswith("R03: North is 40.00 higher than net revenue")
+    r03 = next(case for case in bad["cases"] if case["case_id"] == "R03")
+    assert r03["reason"] == "gross_not_net" and r03["observed_cents"] == {"North": 14250, "South": 9715}
+    assert all(t["server"] == "synapseiq_governed" for case in bad["cases"] for t in case["trace"])
+    assert {t["generated_tool"] for t in r03["trace"]} == {"discover", "call"}
+    approve(client, bad_id, bad, GROSS)
+    refused = publish(client, GROSS, {"proposal_id": bad_id, "rehearsal_id": bad["id"],
+                                      "expected_revision": bad["base_revision"]})
+    assert refused.status_code == 403 and refused.json()["error"]["code"] == "rehearsal_required"
+    assert active_revision(client).startswith("absent")
+
+    good_id, good = rehearse(client, NET)
+    assert good["status"] == "passed" and good["passed_cases"] == good["total_cases"] == 11
+    by_case = {case["case_id"]: case for case in good["cases"]}
+    assert by_case["R03"]["observed_cents"] == {"North": 10250, "South": 8700}
+    assert by_case["R04"]["observed_cents"] == {"South": 8700} and by_case["R07"]["observed_cents"] == {}
+    assert good["generator"]["server"] == "synapseiq_governed" and len(good["policy_fingerprint"]) == 64
+    # Self-approval is refused server-side even with a passed rehearsal.
+    approve(client, good_id, good, NET, decided_by="analyst")
+    binding = {"proposal_id": good_id, "rehearsal_id": good["id"], "expected_revision": good["base_revision"]}
+    assert publish(client, NET, binding).json()["error"]["code"] == "release_required"
+    approve(client, good_id, good, NET)
+    edited = {**NET, "metrics": {"net_revenue": ["sum", "order_amount"]}}
+    assert publish(client, edited, binding).json()["error"]["code"] == "rehearsal_stale"
+    assert publish(client, NET, {**binding, "expected_revision": "v9:stale"}).json()["error"]["code"] == "revision_conflict"
+    assert publish(client, NET, binding).is_success
+    active = active_revision(client)
+    assert active.startswith("v") and active != good["base_revision"]
+    # Replaying the same approval after activation is a CAS conflict, not a second release.
+    assert publish(client, NET, binding).status_code == 409
+    served = call(client, "query_v_net_by_region", {}, actor="analyst").json()
+    assert served["release"] == {"artifact": VIEW, "revision": active, "proposal_id": good_id, "rehearsal_id": good["id"]}
+    rows = served["rows"]
+    assert {row["region"]: round(row["net_revenue"] * 100) for row in rows} == {"South": 55500, "North": 43000, "West": 46000}
+
+    # Rollback restores the recorded prior revision (absent) only for the active release.
+    approve(client, good_id, good, NET, status="rolling_back", published_revision_fingerprint=active,
+            previous_definition=None)
+    rollback = client.post("/admin/refresh", headers=headers("curator"), json={
+        **event("fixture.view_removed", VIEW), "release": {"proposal_id": good_id, "kind": "rollback",
+                                                           "expected_revision": active}})
+    assert rollback.is_success, rollback.text
     assert call(client, "query_v_net_by_region", {}).status_code == 403
+    assert client.get(f"{BASE}/rehearsals/{good['id']}", headers=headers("analyst")).status_code == 403
 
 
 def test_mcp_discovery_execution_and_push(configured):
@@ -499,11 +590,7 @@ def test_retail_facts_require_source_access_and_inherit_pii(client):
 
 
 def test_reviewed_view_discovery_exposes_only_approved_output_aliases(client):
-    payload = {**event("fixture.view_published", "copilot_views.v_net_by_region"),
-               "definition": {"source": "curated.order_facts", "group_by": ["region"],
-                              "metrics": {"net_revenue": ["sum", "net_amount"]}}}
-    r = client.post("/admin/refresh", json=payload, headers=headers("curator"))
-    assert r.is_success, r.text
+    release_view(client)
     tools = client.get(f"{BASE}/tools", headers=headers("south")).json()["tools"]
     named = {tool["name"]: tool for tool in tools}
     assert named["query_order_facts"]["row_grain"] == "order"

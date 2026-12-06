@@ -33,6 +33,9 @@ def dataset_access(grant, key, dataset, config):
     return True
 
 
+from mcp_server.release import check_release
+
+
 class Catalog:
     def __init__(self, store, adapter, config, max_age):
         self.store, self.adapter, self.config, self.max_age = store, adapter, config, max_age
@@ -51,6 +54,8 @@ class Catalog:
                     return {"workspace_id": workspace, "revision": old["revision"], "duplicate": True}
             if event and self.adapter.mode == "fixture" and (event["event_type"].startswith("fixture.")
                                 or event["event_type"].startswith(("dataset.", "dataset_"))):
+                if event["event_type"] in ("fixture.view_published", "fixture.view_removed"):
+                    check_release(self.store, conn, workspace, config, event)
                 self.adapter.apply_fixture_event(workspace, conn, event, actor, config, previous)
             source = self.adapter.discover(workspace, conn=conn)
             current = {"datasets": {}, "models": {}}

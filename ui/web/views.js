@@ -159,10 +159,22 @@ export function curator(s) {
       canCurate(s)?button("Run Curator","curator-run","bolt","primary"):"")
     + (canCurate(s)?`<section class="panel"><div class="tabs" aria-label="Curator sections">${Object.entries(names).map(([id,label])=>`<button data-action="curator-tab" data-tab="${id}" class="${id===tab?"active":""}" aria-pressed="${id===tab}">${label}</button>`).join("")}</div>${content}</section>`:empty("Curator access required","This workspace role does not have review access.","approvals"));
 }
+const money=c=>c==null?"—":(c/100).toFixed(2);
+const centsText=m=>m&&Object.keys(m).length?Object.entries(m).sort().map(([k,v])=>`${k} ${money(v)}`).join(", "):"no rows";
+function rehearsalPanel(d) {
+  const r=d.rehearsal;
+  if(!r)return d.type==="view"&&d.status==="pending"?`<p class="rehearsal-note">Protected views are rehearsed privately against an independent oracle before a different reviewer can approve them.</p>`:"";
+  const rows=(r.cases||[]).map(c=>({case:c.case_id+(c.control?" (control)":""),role:c.role,seed:c.seed,expected:centsText(c.expected_cents),observed:c.observed_cents?centsText(c.observed_cents):"—",result:c.correct?"pass":(c.reason||"fail")}));
+  return `<div class="rehearsal"><p><strong>Rehearsal ${esc(r.status)}</strong> — ${r.passed_cases??0}/${r.total_cases??0} cases through ${esc(r.generator?.server||"the generated server")}; base ${esc(r.base_revision||"")}; suite ${esc((r.suite_sha256||"").slice(0,12))}</p>${d.blocked_reason?`<p class="blocked-reason">${esc(d.blocked_reason)}</p>`:""}${d.submitted_by?`<p><small>Staged by ${esc(d.submitted_by)}; a different reviewer must approve.</small></p>`:""}${rows.length?dataTable(rows,"Rehearsal cases"):""}</div>`;
+}
 export function proposalDetail(s, item) {
   const d=recordData(item);
-  return `<div class="dialog-info">${badge(d.status)}<p>${esc(d.summary||d.rationale||d.type||"Semantic proposal")}</p><pre>${esc(JSON.stringify(d.definition||d, null, 2))}</pre></div><div class="dialog-actions">
-    ${canReview(s)&&d.status==="pending"?button("Reject","proposal-decision","x","secondary",`data-id="${esc(item.id)}" data-decision="reject"`)+button("Approve","proposal-decision","check","primary",`data-id="${esc(item.id)}" data-decision="approve"`):""}
+  const view=d.type==="view",reviewable=d.status==="pending"&&!view||d.status==="ready_for_review";
+  const canRehearse=view&&["pending","rehearsal_failed","stale","ready_for_review"].includes(d.status);
+  return `<div class="dialog-info">${badge(d.status)}<p>${esc(d.summary||d.rationale||d.type||"Semantic proposal")}</p>${rehearsalPanel(d)}<pre>${esc(JSON.stringify(d.definition||d, null, 2))}</pre></div><div class="dialog-actions">
+    ${canReview(s)&&canRehearse?button(d.status==="pending"?"Rehearse":"Rehearse again","proposal-rehearse","refresh","secondary",`data-id="${esc(item.id)}"`):""}
+    ${canReview(s)&&(reviewable||canRehearse)?button("Reject","proposal-decision","x","secondary",`data-id="${esc(item.id)}" data-decision="reject"`):""}
+    ${canReview(s)&&reviewable?button("Approve","proposal-decision","check","primary",`data-id="${esc(item.id)}" data-decision="approve"`):""}
     ${canReview(s)&&d.status==="published"?button("Roll back","proposal-decision","refresh","secondary",`data-id="${esc(item.id)}" data-decision="rollback"`):""}
   </div>`;
 }
@@ -204,7 +216,10 @@ function trace(turn, result) {
   ].filter(([,v])=>v);
   const sql=result.sql_statements?.length?result.sql_statements:result.sql?[result.sql]:[];
   const sourceRows=sources.map(x=>typeof x==="string"?{source:x}:{source:x.object_name||x.dataset_id,run:x.source_run_id,freshness:x.freshness?prettyDate(x.freshness):undefined});
-  return `<div class="trace">${turn.definitions_used?.length?`<div class="definitions-used"><small>Definitions used</small>${turn.definitions_used.map(d=>`<span class="definition-chip" title="${esc(d.definition)}">${esc(d.term)}${d.version?` <b>v${esc(d.version)}</b>`:""}</span>`).join("")}</div>`:""}${turn.sql_explanation?.length?`<p class="sql-explanation">${icon("ask",14)} ${turn.sql_explanation.map(esc).join(" ")}</p>`:""}${sql.length?`<details><summary>${icon("code",15)} SQL statements</summary><pre>${esc(sql.join("\n\n"))}</pre></details>`:""}${details.length||sources.length||result.lineage?`<details><summary>${icon("links",15)} Sources, lineage & audit</summary>${details.length?`<dl class="detail-list">${details.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`:""}${sources.length?dataTable(sourceRows,"Answer sources"):""}${result.lineage?`<pre>${esc(JSON.stringify(result.lineage,null,2))}</pre>`:""}</details>`:""}</div>`;
+  const releaseChip=turn.release?`<span class="definition-chip release-chip" title="Proposal ${esc(turn.release.proposal_id||"")} · rehearsal ${esc(turn.release.rehearsal_id||"")}">Reviewed release ${esc(turn.release.revision||"")}</span>`:"";
+  const calls=(turn.transport_trace||[]).length;
+  const transportChip=turn.transport==="synapse"&&calls?`<span class="definition-chip" title="${esc((turn.transport_trace||[]).map(t=>`${t.generated_tool}${t.target_tool?" → "+t.target_tool:""}: ${t.status}`).join("\n"))}">Via 2nd Brain Labs Synapse · ${calls} call${calls>1?"s":""}</span>`:"";
+  return `<div class="trace">${releaseChip||transportChip?`<div class="definitions-used"><small>Served by</small>${releaseChip}${transportChip}</div>`:""}${turn.definitions_used?.length?`<div class="definitions-used"><small>Definitions used</small>${turn.definitions_used.map(d=>`<span class="definition-chip" title="${esc(d.definition)}">${esc(d.term)}${d.version?` <b>v${esc(d.version)}</b>`:""}</span>`).join("")}</div>`:""}${turn.sql_explanation?.length?`<p class="sql-explanation">${icon("ask",14)} ${turn.sql_explanation.map(esc).join(" ")}</p>`:""}${sql.length?`<details><summary>${icon("code",15)} SQL statements</summary><pre>${esc(sql.join("\n\n"))}</pre></details>`:""}${details.length||sources.length||result.lineage?`<details><summary>${icon("links",15)} Sources, lineage & audit</summary>${details.length?`<dl class="detail-list">${details.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`:""}${sources.length?dataTable(sourceRows,"Answer sources"):""}${result.lineage?`<pre>${esc(JSON.stringify(result.lineage,null,2))}</pre>`:""}</details>`:""}</div>`;
 }
 export function resultBody(turn) {
   const r=turn.result||{};

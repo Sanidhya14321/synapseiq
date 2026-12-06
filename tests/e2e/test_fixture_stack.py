@@ -15,6 +15,7 @@ WORKSPACE = "retail"
 ANALYST = "dev-analyst"
 CURATOR = "dev-curator"
 REVIEWER = "dev-reviewer"
+STEWARD = "dev-steward"
 NOTIFIER = "dev-notifier"
 OPERATOR = "dev-operator"
 
@@ -151,20 +152,45 @@ def test_full_curator_lifecycle_and_activity(stack):
     assert outcome == replay and outcome["proposal_ids"]
     params = {"workspace_id": WORKSPACE}
     proposals = clients.request("GET", f"{url}/v1/proposals", REVIEWER, trace, params=params)["records"]
-    proposal = next(item for item in proposals if item["id"] in outcome["proposal_ids"]
-                    and item["data"]["type"] == "view")
+    proposal = max((item for item in proposals if item["id"] in outcome["proposal_ids"]
+                    and item["data"]["type"] == "view"), key=lambda item: item["version"])
     proposal_url = f"{url}/v1/proposals/{proposal['id']}/decisions"
     decision = {"workspace_id": WORKSPACE, "decision_id": str(uuid4()), "action": "approve",
                 "correlation_id": trace}
+    # The web smoke suite may already have rehearsed this shared pack proposal on the same stack.
+    with pytest.raises(RemoteFailure) as unrehearsed:
+        clients.request("POST", proposal_url, REVIEWER, trace, json=decision)
+    expected_refusal = {"pending": (409, "rehearsal_required"), "ready_for_review": (403, "separation_of_duties")}
+    assert (unrehearsed.value.status, unrehearsed.value.code) == expected_refusal[proposal["data"]["status"]]
+    rehearsed = clients.request("POST", f"{url}/v1/proposals/{proposal['id']}/rehearsals", STEWARD, trace, json={
+        "workspace_id": WORKSPACE, "attempt_id": trace, "correlation_id": trace})["data"]
+    assert rehearsed["status"] == "ready_for_review", rehearsed.get("blocked_reason")
+    assert rehearsed["rehearsal"]["passed_cases"] == rehearsed["rehearsal"]["total_cases"] == 11
+    store_evidence("rehearsal_passed", rehearsed["rehearsal"])
     with pytest.raises(RemoteFailure) as denied:
         clients.request("POST", proposal_url, ANALYST, trace, json=decision)
     assert denied.value.status == 403
+    with pytest.raises(RemoteFailure) as self_approval:
+        clients.request("POST", proposal_url, STEWARD, trace, json=decision)
+    assert (self_approval.value.status, self_approval.value.code) == (403, "separation_of_duties")
     approved = clients.request("POST", proposal_url, REVIEWER, trace, json=decision)["data"]
     store_evidence("curator", trace_evaluations(clients, url, trace))
     assert approved["status"] == "published", approved
     assert approved["artifact_verification"] == "verified"
     tools = clients.tools(WORKSPACE, trace)
     assert any(tool["name"] == "query_v_net_by_region" for tool in tools)
+    # R12: ordinary Ask is served by the active release, through the Synapse-generated server.
+    for _ in range(2):
+        _, served = ask(clients, "Net sales by region after refunds")
+        assert served["status"] == "success", served
+        assert served["release"]["proposal_id"] == proposal["id"], served.get("release")
+        assert served["release"]["rehearsal_id"] == rehearsed["rehearsal_id"]
+        assert served["transport"] == "synapse"
+        assert {item["generated_tool"] for item in served["transport_trace"]} >= {"call"}
+        assert all(item["server"] == "synapseiq_governed" for item in served["transport_trace"])
+        assert {row["region"]: round(row["net_revenue"] * 100) for row in served["result"]["rows"]} == {
+            "South": 55500, "North": 43000, "West": 46000}
+    store_evidence("ask_release", {key: served.get(key) for key in ("release", "transport", "transport_trace", "result")})
     digest = clients.request("POST", f"{url}/v1/schedule", REVIEWER, trace, json={**body, "workflow": "digest"})
     assert digest["type"] == "automation.digest"
     anomaly = clients.request("POST", f"{url}/v1/schedule", REVIEWER, trace, json={**body, "workflow": "anomaly"})
@@ -212,20 +238,49 @@ def test_real_regression_triggers_automatic_rollback(stack):
         "definition": {"source": "curated.order_facts", "group_by": ["region"],
                        "metrics": {"net_revenue": ["max", "net_amount"]}},
     }, trace)
+    # A protected view's wrong candidate is now stopped by private rehearsal, before activation;
+    # post-publication automatic rollback stays covered by tests/curator/test_workflow.py.
+    rehearsed = clients.request("POST", f"{curator}/v1/proposals/{proposal}/rehearsals", STEWARD, trace, json={
+        "workspace_id": WORKSPACE, "attempt_id": trace, "correlation_id": trace})["data"]
+    store_evidence("rehearsal_blocked_max", rehearsed["rehearsal"])
+    assert rehearsed["status"] == "rehearsal_failed"
+    assert rehearsed["rehearsal"]["passed_cases"] < rehearsed["rehearsal"]["total_cases"]
     endpoint = f"{curator}/v1/proposals/{proposal}/decisions"
     body = {"workspace_id": WORKSPACE, "decision_id": str(uuid4()), "action": "approve",
             "correlation_id": trace}
-    result = clients.request("POST", endpoint, REVIEWER, trace, json=body)
-    measured = trace_evaluations(clients, curator, trace)
-    store_evidence("automatic_rollback", {"proposal": result, "evaluations": measured})
-    assert result["data"]["status"] == "rolled_back", result["data"]
-    assert result["data"]["rollback_reason"] == "evaluation_regression"
-    assert result["data"]["artifact_verification"] == "failed"
-    assert result["data"]["baseline_correct"] == result["data"]["restored_correct"]
+    with pytest.raises(RemoteFailure) as blocked:
+        clients.request("POST", endpoint, REVIEWER, trace, json=body)
+    assert (blocked.value.status, blocked.value.code) == (409, "rehearsal_required")
     assert ("query_v_net_by_region" in {tool["name"] for tool in clients.tools(WORKSPACE, trace)}) == had_view
-    candidate = next(entry for entry in measured if entry["stage"] == "candidate")
-    assert candidate["artifact_coverage"]["exercised"] > 0
-    assert candidate["artifact_coverage"]["correct"] < candidate["artifact_coverage"]["exercised"]
+
+
+def test_gross_as_net_candidate_is_blocked_before_activation(stack):
+    clients, curator = stack
+    trace = str(uuid4())
+    policy = clients.request("GET", f"{curator}/v1/releases/policy", REVIEWER, trace,
+                             params={"workspace_id": WORKSPACE})
+    before = policy["active"]["copilot_views.v_net_by_region"]
+    proposal = str(uuid4())
+    clients.save(WORKSPACE, "proposals", proposal, {
+        "type": "view", "key": "v_net_by_region", "status": "pending", "workspace_id": WORKSPACE,
+        "source_run_id": trace, "correlation_id": trace, "source": "gross-as-net-control",
+        "definition": {"source": "curated.order_facts", "group_by": ["region"],
+                       "metrics": {"net_revenue": ["sum", "order_amount"]}},
+    }, trace)
+    rehearsed = clients.request("POST", f"{curator}/v1/proposals/{proposal}/rehearsals", STEWARD, trace, json={
+        "workspace_id": WORKSPACE, "attempt_id": trace, "correlation_id": trace})["data"]
+    store_evidence("rehearsal_blocked_gross", rehearsed["rehearsal"])
+    assert rehearsed["status"] == "rehearsal_failed"
+    assert rehearsed["blocked_reason"].startswith("R03: North is 40.00 higher than net revenue (142.50 observed, 102.50 expected)")
+    r03 = next(case for case in rehearsed["rehearsal"]["cases"] if case["case_id"] == "R03")
+    assert r03["reason"] == "gross_not_net"
+    with pytest.raises(RemoteFailure) as refused:
+        clients.request("POST", f"{curator}/v1/proposals/{proposal}/decisions", REVIEWER, trace, json={
+            "workspace_id": WORKSPACE, "decision_id": str(uuid4()), "action": "approve", "correlation_id": trace})
+    assert refused.value.code == "rehearsal_required"
+    after = clients.request("GET", f"{curator}/v1/releases/policy", REVIEWER, trace,
+                            params={"workspace_id": WORKSPACE})["active"]["copilot_views.v_net_by_region"]
+    assert after == before
 
 
 def test_semantic_pack_metadata_and_rejection(stack):

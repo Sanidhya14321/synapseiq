@@ -1,4 +1,4 @@
-.PHONY: setup check dev container-up container-down test test-curator test-e2e test-metadata-e2e test-web evaluate fixture-acceptance live-check
+.PHONY: setup check dev container-up container-down test test-curator test-e2e test-metadata-e2e test-web evaluate fixture-acceptance judge-proof live-check
 
 setup:
 	uv venv --allow-existing --python 3.12 .venv/backend
@@ -40,6 +40,9 @@ evaluate:
 
 fixture-acceptance:
 	bash automation/fixture_acceptance.sh "$${STATE:?Set STATE to a new evidence directory}" "$${PORT_BASE:-8120}"
+
+judge-proof:
+	bash automation/judge_proof.sh "$${STATE:?Set STATE to a new evidence directory}" "$${PORT_BASE:-8150}"
 
 live-check:
 	.venv/curator/bin/python -m automation.check azure

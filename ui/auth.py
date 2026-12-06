@@ -13,7 +13,7 @@ from jwt import InvalidTokenError
 from agent.contracts import Actor, ServiceError
 from integrations.identity import EntraIdentity
 
-DEMO_ROLES = {"analyst", "south", "operator", "reviewer", "federated"}
+DEMO_ROLES = {"analyst", "south", "operator", "reviewer", "steward", "federated"}
 
 
 def fixture_mode():

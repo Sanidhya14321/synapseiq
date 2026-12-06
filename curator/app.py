@@ -258,6 +258,25 @@ def decide(proposal_id: Identifier, body: Decision, curator: Service, token: Tok
                   body.correlation_id, proposal_id=proposal_id, decision_id=body.decision_id, action=body.action)
 
 
+class Rehearse(BaseModel):
+    workspace_id: Workspace
+    attempt_id: Identifier
+    correlation_id: Identifier
+
+
+@app.post("/v1/proposals/{proposal_id}/rehearsals")
+def rehearse(proposal_id: Identifier, body: Rehearse, curator: Service, token: Token):
+    actor = authorized(curator, body.workspace_id, token, body.correlation_id, {"reviewer", "approver"}, human=True)
+    return curator.rehearse(body.workspace_id, proposal_id, body.attempt_id, actor, body.correlation_id)
+
+
+@app.get("/v1/releases/policy")
+def releases_policy(workspace_id: Workspace, curator: Service, token: Token):
+    correlation = str(uuid.uuid4())
+    authorized(curator, workspace_id, token, correlation, {"reviewer", "approver", "auditor"})
+    return curator.release_policy(workspace_id, correlation)
+
+
 @app.get("/v1/proposals")
 def proposals(workspace_id: Workspace, curator: Service, token: Token,
               correlation: Annotated[str, Header(alias="X-Correlation-ID")] = "curator-list"):

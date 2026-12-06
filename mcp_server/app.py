@@ -30,6 +30,7 @@ from backend.auth import Auth, PolicyError, identifier, require
 from mcp_server.catalog import Catalog, sql_name
 from mcp_server.relationships import RETAIL_VIEWS, sources_allowed
 from mcp_server.subscriptions import Subscriptions
+from mcp_server.release import Rehearsals, release_policy
 from mcp_server.tools import WORKSPACE_ROLES, Tools
 from storage.store import Store, canonical, now
 
@@ -127,6 +128,13 @@ def event_payload(body, workspace):
     if kind == "fixture.view_published":
         require(isinstance(body.get("definition"), dict), 422, "invalid_event", "A view definition is required.")
         values["definition"] = body["definition"]
+    if "release" in body:
+        release = body["release"]
+        require(isinstance(release, dict) and len(release) <= 6
+                and set(release) <= {"proposal_id", "rehearsal_id", "expected_revision", "kind"}
+                and all(isinstance(v, str) and len(v) <= 200 for v in release.values()),
+                422, "invalid_event", "Invalid release binding.")
+        values["release"] = dict(release)
     return values
 
 
@@ -237,6 +245,8 @@ def create_app(settings=None, adapter=None):
     catalog = Catalog(store, source, settings, max(interval * 3, 10))
     tools = Tools(catalog, source, store, settings)
     subscriptions = Subscriptions(store, tools, auth)
+    rehearsals = Rehearsals(store, auth, settings, Path(os.environ.get(
+        "SYNAPSEIQ_FIXTURE_CATALOG", Path(__file__).resolve().parent / "fixtures/catalog.json")))
     server = DynamicServer("synapseiq")
     manager = StreamableHTTPSessionManager(app=server, json_response=True, stateless=False)
     sessions = {}
@@ -408,6 +418,27 @@ def create_app(settings=None, adapter=None):
     def run_due_subscriptions(workspace: str, request: Request, force: bool = False):
         workspace, who = workspace_access(request, workspace, "curator")
         return subscriptions.run_due(workspace, who, correlation(request), force=force and profile == "fixture")
+
+    @app.get("/v1/workspaces/{workspace}/releases/policy")
+    def release_policy_route(workspace: str, request: Request):
+        workspace, who = workspace_access(request, workspace, "curator", "reviewer", "approver")
+        return release_policy(store, auth, workspace, settings[workspace])
+
+    @app.post("/v1/workspaces/{workspace}/rehearsals")
+    async def start_rehearsal(workspace: str, request: Request):
+        require(profile == "fixture", 403, "forbidden", "Release rehearsal runs on the fixture profile.")
+        workspace, who = workspace_access(request, workspace, "curator")
+        try:
+            body = await request.json()
+        except ValueError as exc:
+            raise PolicyError(422, "invalid_rehearsal", "Send a JSON rehearsal request.") from exc
+        require(isinstance(body, dict), 422, "invalid_rehearsal", "Send a JSON rehearsal request.")
+        return await run_in_threadpool(rehearsals.run, workspace, who, body, correlation(request))
+
+    @app.get("/v1/workspaces/{workspace}/rehearsals/{rehearsal_id}")
+    def get_rehearsal(workspace: str, rehearsal_id: str, request: Request):
+        workspace, who = workspace_access(request, workspace)
+        return rehearsals.get(workspace, who, rehearsal_id)
 
     @app.post("/admin/refresh")
     async def refresh(request: Request):

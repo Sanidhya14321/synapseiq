@@ -134,6 +134,18 @@ class Tools:
         result = [value[0] for value in tools.values()]
         return {"workspace_id": workspace, "revision": digest([revision, result]), "tools": result}
 
+    def _release(self, workspace, config, datasets):
+        """Provenance of a protected reviewed view: the release and rehearsal that activated it."""
+        from mcp_server.release import active_revision, protected
+        for dataset in datasets:
+            if protected(config, dataset["id"]):
+                with self.store.transaction(workspace, "catalog") as conn:
+                    record = self.store.record(conn, workspace, "fixture_objects", dataset["id"])
+                    revision = active_revision(self.store, conn, workspace, dataset["id"])
+                view = (record or {}).get("data", {}).get("view") or {}
+                return {"release": {"artifact": dataset["id"], "revision": revision, **view.get("release", {})}}
+        return {}
+
     def execute(self, workspace, principal, name, args, correlation, request_key, approval_id=None):
         grant = principal.access(workspace, *WORKSPACE_ROLES)
         maximum, per_tool = (480, 320) if "evaluator" in grant.roles else (60, 25)
@@ -215,7 +227,7 @@ class Tools:
                     "dataset_ids": audit["dataset_ids"], "dataset_id": audit["dataset_ids"][0],
                     "source": [item["id"] for item in plan.datasets], "source_run_id": plan.datasets[0]["lineage"].get("source_run_id"), "sources": sources, "lineage": sources,
                     "freshness": sources[0]["freshness"], "catalog_checked_at": checked,
-                    "estimate": {"cost_usd": cost, **scan}}
+                    "estimate": {"cost_usd": cost, **scan}, **self._release(workspace, config, plan.datasets)}
         if action == "status":
             result = self.job_status(workspace, principal, args["job_id"], correlation)
             audit["job_id"] = args["job_id"]

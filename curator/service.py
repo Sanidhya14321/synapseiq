@@ -26,7 +26,7 @@ def now() -> float:
 
 LOCK_TTL_SECONDS = int(os.getenv("CURATOR_LOCK_TTL_SECONDS", "900"))
 IN_FLIGHT = {"approved", "publishing", "evaluating", "rolling_back", "rollback_evaluating"}
-OPEN_STATUSES = IN_FLIGHT | {"pending"}
+OPEN_STATUSES = IN_FLIGHT | {"pending", "rehearsing", "ready_for_review", "rehearsal_failed", "stale"}
 
 
 def metadata_kind(proposal_type: str) -> str:
@@ -244,6 +244,12 @@ class Curator:
                      "event_type": "fixture.view_published" if restoring else "fixture.view_removed"}
             if restoring:
                 event["definition"] = restoring
+            if proposal.get("rehearsal_id") and action == "rollback":
+                event["release"] = {"proposal_id": proposal["proposal_id"], "kind": "rollback",
+                                    "expected_revision": proposal.get("published_revision_fingerprint") or ""}
+            elif proposal.get("rehearsal_id"):
+                event["release"] = {"proposal_id": proposal["proposal_id"], "rehearsal_id": proposal["rehearsal_id"],
+                                    "expected_revision": proposal.get("rehearsal_base_revision") or ""}
             self.clients.refresh(event)
             return {"revision": proposal.get("previous_revision") if action == "rollback" else operation,
                     "event_id": operation}
@@ -251,6 +257,64 @@ class Curator:
         if action != "validate":
             self.clients.refresh(response["event"])
         return response
+
+    def release_policy(self, workspace: str, correlation: str) -> dict:
+        if not hasattr(self.clients, "backend_request"):  # In-memory boundaries publish no protected views.
+            return {"protected_views": [], "active": {}}
+        try:
+            return self.clients.backend_request("GET", workspace, "releases/policy", correlation)
+        except RemoteFailure as failure:
+            if failure.status == 404:
+                return {"protected_views": [], "active": {}}
+            raise
+
+    @staticmethod
+    def protected_name(proposal: dict, policy: dict) -> str | None:
+        name = "copilot_views." + proposal.get("key", "")
+        return name if proposal.get("type") == "view" and name in policy.get("protected_views", []) else None
+
+    def rehearse(self, workspace: str, proposal_id: str, attempt_id: str, actor: str, correlation: str) -> dict:
+        """Private rehearsal of a protected view candidate; the stager is recorded as its submitter."""
+        record = self.clients.get(workspace, "proposals", proposal_id, correlation)
+        if not record:
+            raise RemoteFailure(404, "proposal_not_found")
+        data = record["data"]
+        policy = self.release_policy(workspace, correlation)
+        name = self.protected_name(data, policy)
+        if not name:
+            raise RemoteFailure(422, "not_protected")
+        rehearsal_id = stable(workspace, proposal_id, attempt_id, "rehearsal")
+        if data["status"] in {"ready_for_review", "rehearsal_failed"} and data.get("rehearsal_id") == rehearsal_id:
+            return record
+        # Re-staging a ready proposal re-runs the rehearsal and records the new stager.
+        if data["status"] not in {"pending", "rehearsal_failed", "stale", "rehearsing", "ready_for_review"}:
+            raise RemoteFailure(409, "invalid_proposal_transition")
+        record = self.clients.save(workspace, "proposals", proposal_id, {
+            **data, "status": "rehearsing", "proposal_id": proposal_id, "submitted_by": actor,
+            "rehearsal_id": rehearsal_id}, correlation, record["version"])
+        try:
+            result = self.clients.backend_request("POST", workspace, "rehearsals", correlation, json={
+                "name": name, "rehearsal_id": rehearsal_id, "proposal_id": proposal_id,
+                "requested_by": actor, "definition": data["definition"]})
+        except RemoteFailure as failure:
+            self.clients.save(workspace, "proposals", proposal_id, {**record["data"], "status": "rehearsal_failed",
+                              "rehearsal_error": failure.code}, correlation, record["version"])
+            raise
+        summary = {key: result.get(key) for key in (
+            "status", "passed_cases", "total_cases", "blocked_reason", "base_revision", "candidate_sha256",
+            "suite_version", "suite_sha256", "policy_fingerprint", "generator", "duration_ms", "error_code")}
+        summary["cases"] = [{key: case.get(key) for key in (
+            "case_id", "seed", "role", "control", "correct", "reason", "expected_cents", "observed_cents",
+            "explanation")} for case in result.get("cases", [])]
+        record = self.clients.save(workspace, "proposals", proposal_id, {
+            **record["data"], "status": "ready_for_review" if result["status"] == "passed" else "rehearsal_failed",
+            "rehearsal": summary, "rehearsal_base_revision": result.get("base_revision"),
+            "blocked_reason": result.get("blocked_reason")}, correlation, record["version"])
+        self.notice(workspace, correlation, rehearsal_id + ":rehearsed", {
+            "type": "curator.rehearsed", "workspace_id": workspace, "proposal_id": proposal_id,
+            "source_run_id": rehearsal_id, "actor": actor, "correlation_id": correlation,
+            "status": result["status"], "blocked_reason": result.get("blocked_reason")})
+        return record
 
     def _prior(self, workspace: str, proposal: dict, correlation: str) -> tuple:
         if proposal["type"] == "view":
@@ -328,6 +392,23 @@ class Curator:
             self._unlock(workspace, lock_id, decision, correlation)
             return record
         expected = {"approve": "pending", "reject": "pending", "rollback": "published"}[action]
+        protected = data.get("decision_operation") != decision and action in {"approve", "reject"} and \
+            self.protected_name(data, policy := self.release_policy(workspace, correlation))
+        if protected:
+            # Protected views: rehearse first, a different reviewer decides, and the rehearsal's base
+            # revision must still be active (compare-and-set before any publication work starts).
+            if action == "reject" and data["status"] in {"pending", "ready_for_review", "rehearsal_failed", "stale"}:
+                expected = data["status"]
+            elif action == "approve":
+                if data["status"] != "ready_for_review":
+                    raise RemoteFailure(409, "rehearsal_required")
+                if actor == data.get("submitted_by"):
+                    raise RemoteFailure(403, "separation_of_duties")
+                if policy["active"].get(protected) != data.get("rehearsal_base_revision"):
+                    self.clients.save(workspace, "proposals", proposal_id, {**data, "status": "stale"},
+                                      correlation, record["version"])
+                    raise RemoteFailure(409, "rehearsal_stale")
+                expected = "ready_for_review"
         if data["status"] != expected and data.get("decision_operation") != decision:
             raise RemoteFailure(409, "invalid_proposal_transition")
         if action == "reject":
@@ -378,8 +459,12 @@ class Curator:
             result = apply(*arguments, "publish" if data["type"] == "view" else False)
             publication_time = (result.get("event") or {}).get("published_at")
             published_at = datetime.fromisoformat(publication_time).timestamp() if publication_time else now()
+            fingerprint = None
+            if data.get("rehearsal_id"):
+                fingerprint = self.release_policy(workspace, correlation)["active"].get("copilot_views." + data["key"])
             record = update(record, status="evaluating", published_at=published_at,
-                            published_revision=result["revision"], publication_event_id=result["event_id"])
+                            published_revision=result["revision"], publication_event_id=result["event_id"],
+                            published_revision_fingerprint=fingerprint)
             data = record["data"]
         if data["status"] == "evaluating":
             failed = {tuple(case) for case in data.get("baseline_failed_cases", [])}

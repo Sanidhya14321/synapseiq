@@ -77,6 +77,8 @@ class Fixture:
         view = None
         if event["event_type"] == "fixture.view_published":
             view = build_fixture_view(workspace, name, event["definition"], previous["datasets"], event)
+            if event.get("release"):
+                view["release"] = {key: event["release"].get(key) for key in ("proposal_id", "rehearsal_id")}
         self.store.put(conn, workspace, "fixture_objects", name, actor, event["correlation_id"],
                        {"view": view}, before["version"] if before else None)
 

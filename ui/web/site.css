@@ -286,3 +286,8 @@ fieldset legend { color: var(--muted); padding: 0 5px; font-size: 11px; }.form-e
 .report-item small { color: var(--sub); font-size: 11px; }
 .alert-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
 .alert-fields legend { font-size: 11px; color: var(--sub); padding: 0 4px; }
+
+.rehearsal{margin:.5rem 0;padding:.6rem .75rem;border:1px solid var(--line,#ddd);border-radius:8px}
+.rehearsal .blocked-reason{color:var(--danger,#b42318);font-weight:600}
+.rehearsal-note{font-size:.9em;opacity:.8}
+.release-chip{border-color:var(--ok,#067647)}

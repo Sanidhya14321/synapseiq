@@ -1,0 +1,146 @@
+{
+ "version": "release-net-revenue-1",
+ "metric": "net revenue by region: gross order_amount once per order, less the sum of that order's refunds, summed by region; exact cents",
+ "artifact": "copilot_views.v_net_by_region",
+ "tool": "query_v_net_by_region",
+ "measure": "net_revenue",
+ "roles": {
+  "retail": {
+   "principal": "dev-analyst",
+   "row_scopes": {}
+  },
+  "south": {
+   "principal": "dev-south",
+   "row_scopes": {
+    "region": "South"
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "R01",
+   "seed": "repository",
+   "role": "retail",
+   "expect": "rows",
+   "path": "rehearsal",
+   "note": "unchanged repository seed, all permitted regions"
+  },
+  {
+   "id": "R02",
+   "seed": "repository",
+   "role": "south",
+   "expect": "rows",
+   "path": "rehearsal",
+   "note": "South scope only"
+  },
+  {
+   "id": "R03",
+   "seed": "alternate",
+   "role": "retail",
+   "expect": "rows",
+   "path": "rehearsal",
+   "declared_cents": {
+    "North": 10250,
+    "South": 8700
+   },
+   "control": true
+  },
+  {
+   "id": "R04",
+   "seed": "alternate",
+   "role": "south",
+   "expect": "rows",
+   "path": "rehearsal",
+   "declared_cents": {
+    "South": 8700
+   },
+   "control": true
+  },
+  {
+   "id": "R05",
+   "seed": "o1_only",
+   "role": "retail",
+   "expect": "rows",
+   "path": "rehearsal",
+   "declared_cents": {
+    "North": 6000
+   },
+   "note": "two refunds, gross counted once"
+  },
+  {
+   "id": "R06",
+   "seed": "o2_only",
+   "role": "retail",
+   "expect": "rows",
+   "path": "rehearsal",
+   "declared_cents": {
+    "North": 4250
+   },
+   "note": "no refund, order survives the join"
+  },
+  {
+   "id": "R07",
+   "seed": "o2_only",
+   "role": "south",
+   "expect": "empty",
+   "path": "rehearsal",
+   "declared_cents": {},
+   "note": "authorized empty result, no fabricated zero row"
+  },
+  {
+   "id": "R08",
+   "seed": "o4_only",
+   "role": "retail",
+   "expect": "rows",
+   "path": "rehearsal",
+   "declared_cents": {
+    "South": 1500
+   },
+   "note": "cents without rounding drift"
+  },
+  {
+   "id": "R09",
+   "seed": "alternate_extra_refund",
+   "role": "retail",
+   "expect": "rows",
+   "path": "rehearsal",
+   "declared_cents": {
+    "North": 10250,
+    "South": 8650
+   },
+   "note": "changed input seed"
+  },
+  {
+   "id": "R10",
+   "seed": "alternate_permuted",
+   "role": "retail",
+   "expect": "rows",
+   "path": "rehearsal",
+   "declared_cents": {
+    "North": 10250,
+    "South": 8700
+   },
+   "note": "input order independence"
+  },
+  {
+   "id": "R11",
+   "seed": "two_regions",
+   "role": "south",
+   "expect": "rows",
+   "path": "rehearsal",
+   "declared_cents": {
+    "South": 7000
+   },
+   "note": "South cannot inherit the North refund or order"
+  },
+  {
+   "id": "R12",
+   "seed": "repository",
+   "role": "retail",
+   "expect": "rows",
+   "path": "ask",
+   "repeat": 2,
+   "note": "ordinary Ask on the live stack against the active release; the live stack serves the repository seed, so R12 uses it (manifest mapping)"
+  }
+ ]
+}

@@ -14,6 +14,10 @@ COPY mcp_server/*.py /app/mcp_server/
 COPY mcp_server/fixtures /app/mcp_server/fixtures
 COPY storage/*.py /app/storage/
 COPY storage/migrations /app/storage/migrations
+# Release rehearsal: independent oracle, frozen suite, and the Synapse-generated MCP server it reads through.
+COPY eval/__init__.py eval/release_oracle.py /app/eval/
+COPY eval/release /app/eval/release
+COPY agent/__init__.py agent/synapse_auto_server.py agent/synapse_connector.py /app/agent/
 USER app
 ENV SYNAPSEIQ_DATABASE_URL=sqlite:////state/backend.sqlite3
 EXPOSE 8000

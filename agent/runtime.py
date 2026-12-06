@@ -17,6 +17,7 @@ from agent.gateway import Actor, Gateway, ServiceError
 from agent.graph import Context, compile_graph, stable_id
 from agent.planner import AzurePlanner, DemoPlanner, choose_tools
 from agent.sql_explain import explain_result
+from agent.synapse_connector import TRACE
 
 logger = logging.getLogger("synapseiq.chat")
 
@@ -114,10 +115,17 @@ class Experience:
                     "question": question, "question_id": question_id, "correlation_id": correlation,
                     "mode": mode, "history": await self.history(conversation, question_id), "attempts": 0,
                 }
-                await self.graph.ainvoke(graph_input, config, context=Context(actor, self.gateway, self.planner))
+                trace = []
+                token = TRACE.set(trace)
+                try:
+                    await self.graph.ainvoke(graph_input, config, context=Context(actor, self.gateway, self.planner))
+                finally:
+                    TRACE.reset(token)
+                return await self.finish(actor, thread_id, row, config, trace)
             return await self.finish(actor, thread_id, row, config)
 
-    async def finish(self, actor: Actor, thread_id: str, row: aiosqlite.Row, config: dict) -> dict:
+    async def finish(self, actor: Actor, thread_id: str, row: aiosqlite.Row, config: dict,
+                     trace: list | None = None) -> dict:
         state = await self.graph.aget_state(config)
         values = state.values
         status = "approval_required" if state.interrupts else values["status"]
@@ -141,6 +149,13 @@ class Experience:
         if status == "success" and (tool.startswith("query_") or tool == "run_readonly_sql") and not values.get("variants"):
             # The executed read, so the caller can schedule it as a report (re-run under their own access).
             response["plan"] = {"tool": tool, "arguments": values.get("arguments") or {}}
+        # Observed calls through the 2nd Brain Labs Synapse-generated MCP server for this turn.
+        response["transport"] = getattr(self.gateway, "transport", "mcp")
+        if trace:
+            response["transport_trace"] = [{**item, "actor": actor.id} for item in trace[:20]]
+        release = (values.get("result") or {}).get("release") if status == "success" else None
+        if release:
+            response["release"] = release
         if status == "success" and values.get("definitions"):
             response["definitions_used"] = values["definitions"]
         approval_id = values.get("approval", {}).get("approval_id") if values.get("approval") else None

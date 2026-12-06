@@ -227,7 +227,8 @@ def curator_payload(kind, data, workspace):
                 and isinstance(definition, dict)
                 and data.get("status") in {"pending", "approved", "rejected", "deploying", "deployed", "evaluated",
                                            "failed", "rolled_back", "publishing", "evaluating", "published", "rolling_back",
-                                           "rollback_evaluating"},
+                                           "rollback_evaluating", "rehearsing", "rehearsal_failed",
+                                           "ready_for_review", "stale"},
                 422, "invalid_record", "Invalid proposal.")
     elif kind == "evaluations":
         total, correct, accuracy = data.get("total", data.get("total_questions")), data.get("correct"), data.get("accuracy")

@@ -9,7 +9,7 @@ from chainlit.auth.jwt import decode_jwt
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import FileResponse, RedirectResponse
 from jwt import InvalidTokenError
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field
 from starlette.staticfiles import StaticFiles
 
 from agent.api import Approval, Ask, Body, Feedback, Id, ProposalDecision, Run, Text, report
@@ -225,6 +225,18 @@ async def operation(workspace: str, operation_id: Id, request: Request, user: Us
 async def review(workspace: str, proposal_id: Id, body: ProposalDecision, request: Request, user: User):
     experience, actor = await scoped(workspace, request, user)
     return await experience.gateway.curate(actor, "POST", f"proposals/{proposal_id}/decisions", body.model_dump())
+
+
+class RehearsalRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    attempt_id: Id
+    correlation_id: Id
+
+
+@router.post("/{workspace}/curator/proposals/{proposal_id}/rehearsals")
+async def rehearse(workspace: str, proposal_id: Id, body: RehearsalRequest, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    return await experience.gateway.curate(actor, "POST", f"proposals/{proposal_id}/rehearsals", body.model_dump())
 
 
 class ExampleSuggestion(Run):
