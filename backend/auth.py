@@ -107,6 +107,7 @@ class Auth:
         self.token_lookup = None  # set by the app: digest -> stored token record data, or None
         self.session_lookup = None  # set by the app when self-serve accounts are enabled: token -> session data
         self.account_grants = None  # actor -> configured-grant shape for a self-serve account
+        self.membership_lookup = None  # actor -> {workspace: grant} from connected data sources and invites
         self.grants = json.loads(os.environ["SYNAPSEIQ_GRANTS_JSON"]) if "SYNAPSEIQ_GRANTS_JSON" in os.environ else (FIXTURE_GRANTS if mode == "fixture" else {})
         self.tokens = json.loads(os.environ.get("SYNAPSEIQ_FIXTURE_TOKENS_JSON", json.dumps({key: key for key in FIXTURE_GRANTS}))) if mode == "fixture" else {}
         self.hmac_secrets = json.loads(os.environ.get("SYNAPSEIQ_EVENT_HMAC_JSON", "{}"))
@@ -161,8 +162,12 @@ class Auth:
         return self._principal(actor, config, user, app_roles, token, expires_at)
 
     def config_for(self, actor: str) -> dict | None:
-        """Static configured grants first, then self-serve account grants."""
-        return self.grants.get(actor) or (self.account_grants(actor) if self.account_grants else None)
+        """Static configured grants, else self-serve account grants; plus workspace memberships (connected data, invites)."""
+        base = self.grants.get(actor) or (self.account_grants(actor) if self.account_grants else None)
+        extra = self.membership_lookup(actor) if self.membership_lookup else None
+        if not extra or (base and not base.get("user")):
+            return base
+        return {**(base or {}), "user": True, "workspaces": {**(base or {}).get("workspaces", {}), **extra}}
 
     def _personal(self, token: str) -> Principal:
         """A personal access token: the owner's current grants, cut down to read roles, until expiry or revocation."""

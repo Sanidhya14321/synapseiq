@@ -28,6 +28,7 @@ from starlette.routing import Route
 from backend import records
 from backend.adapters import FIXTURES, Fixture
 from backend.accounts import Accounts
+from backend.sources import Router, Sources
 from backend.auth import TOKEN_PREFIX, TOKEN_ROLES, Auth, PolicyError, identifier, require, token_digest
 from mcp_server.catalog import Catalog, sql_name
 from mcp_server.relationships import RETAIL_VIEWS, sources_allowed
@@ -141,6 +142,7 @@ def event_payload(body, workspace):
 
 
 TOKEN_SPACE = "_access_tokens"
+SPACE_SOURCES = "_sources"
 
 
 class SignupRequest(BaseModel):
@@ -154,6 +156,19 @@ class LoginRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     email: str = Field(min_length=3, max_length=254)
     password: str = Field(min_length=1, max_length=200)
+
+
+class SourceRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=2, max_length=40)
+    url: str = Field(min_length=12, max_length=500)
+    schemas: str = Field(default="", max_length=200, pattern=r"^[A-Za-z0-9_, ]*$")
+
+
+class InviteRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: str = Field(min_length=6, max_length=254)
+    role: str = Field(default="analyst", pattern="^(analyst|owner)$")
 
 
 class TokenRequest(BaseModel):
@@ -278,11 +293,13 @@ def create_app(settings=None, adapter=None):
         adapter = Warehouse(os.environ["SYNAPSEIQ_WAREHOUSE_URL"])
     if adapter is None and profile == "azure":
         raise ValueError("Entra ID (azure) mode requires SYNAPSEIQ_WAREHOUSE_URL for the PostgreSQL warehouse")
-    source = adapter or Fixture()
+    source = Router(adapter or Fixture())
     source.store = store
     interval = max(1, int(os.environ.get("SYNAPSEIQ_POLL_SECONDS", "300")))
     catalog = Catalog(store, source, settings, max(interval * 3, 10))
     tools = Tools(catalog, source, store, settings)
+    sources = Sources(store, settings, aliases, source, catalog, database, route_id)
+    auth.membership_lookup = sources.memberships
     subscriptions = Subscriptions(store, tools, auth)
     rehearsals = Rehearsals(store, auth, settings, Path(os.environ.get(
         "SYNAPSEIQ_FIXTURE_CATALOG", Path(__file__).resolve().parent / "fixtures/catalog.json")))
@@ -360,6 +377,7 @@ def create_app(settings=None, adapter=None):
     async def lifespan(_):
         if os.environ.get("SYNAPSEIQ_MIGRATE", "1") == "1":
             await run_in_threadpool(store.migrate)
+        await run_in_threadpool(sources.load)  # databases connected from the web, after a restart
         async with manager.run():
             task = asyncio.create_task(poll())
             try:
@@ -431,6 +449,59 @@ def create_app(settings=None, adapter=None):
             accounts.logout(token, correlation(request))
         return {"signed_out": True}
 
+    def person(request):
+        """A signed-in person (not a service, not a personal access token)."""
+        who = auth.authenticate(request.headers.get("Authorization"))
+        require(who.user and not who.via_token, 403, "forbidden", "Sign in as a person to manage data and members.")
+        return who
+
+    def owner(request, workspace):
+        key = resolve(workspace)
+        who = person(request)
+        who.access(key, "reviewer")
+        return key, who
+
+    @app.get("/v1/sources")
+    def list_sources(request: Request):
+        """Databases the caller connected."""
+        return {"sources": sources.mine(person(request).actor)}
+
+    @app.post("/v1/sources")
+    async def connect_source(body: SourceRequest, request: Request):
+        """Connect a PostgreSQL database: discover tables, withhold PII columns, create a workspace you own."""
+        who = person(request)
+        store.rate_limit(SPACE_SOURCES, who.actor, "connect", 10, 10, "connect")
+        found = await run_in_threadpool(accounts.email_for, who.actor)
+        made = await run_in_threadpool(sources.connect, who.actor, found or who.actor, body.name, body.url,
+                                       [s.strip() for s in body.schemas.split(",") if s.strip()], correlation(request))
+        return made
+
+    @app.delete("/v1/sources/{workspace}")
+    def disconnect_source(workspace: str, request: Request):
+        """Disconnect a database you connected; its workspace disappears for every member."""
+        key = resolve(workspace)
+        sources.disconnect(key, person(request).actor, correlation(request))
+        return {"disconnected": key}
+
+    @app.get("/v1/workspaces/{workspace}/members")
+    def list_members(workspace: str, request: Request):
+        """People invited to this workspace (owners only)."""
+        key, _ = owner(request, workspace)
+        return {"members": sources.members(key)}
+
+    @app.post("/v1/workspaces/{workspace}/members")
+    def invite_member(workspace: str, body: InviteRequest, request: Request):
+        """Invite someone by email as analyst or owner; it applies when they sign up with that email (or at once)."""
+        key, who = owner(request, workspace)
+        return sources.invite(key, body.email, body.role, who.actor, correlation(request))
+
+    @app.delete("/v1/workspaces/{workspace}/members/{member}")
+    def remove_member(workspace: str, member: str, request: Request):
+        """Remove an invited member's access."""
+        key, who = owner(request, workspace)
+        sources.remove_member(key, member, who.actor, correlation(request))
+        return {"removed": member}
+
     @app.post("/v1/tokens")
     def create_token(body: TokenRequest, request: Request):
         """Issue a read-only personal access token for an AI tool or script (shown once, stored as a hash)."""
@@ -479,7 +550,8 @@ def create_app(settings=None, adapter=None):
         who = auth.authenticate(request.headers.get("Authorization"))
         correlation(request)
         return {"actor": who.actor, "user": who.user, "workspaces": [
-            {"id": workspace, "route_id": route_id(workspace), "roles": sorted(grant.roles)}
+            {"id": workspace, "route_id": route_id(workspace), "roles": sorted(grant.roles),
+             **({"label": settings[workspace]["label"]} if settings[workspace].get("label") else {})}
             for workspace, grant in sorted(who.grants.items()) if workspace in settings
         ]}
 

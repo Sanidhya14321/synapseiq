@@ -3,7 +3,7 @@ import {icon, esc, word, fmt, num, pct, short, prettyDate, badge, empty, button,
 export const views = {
   overview:["Overview","overview"], ask:["Ask Synapse","ask"], catalog:["Data catalog","catalog"],
   models:["Models","models"], jobs:["Pipelines & jobs","jobs"], approvals:["Approvals","approvals"],
-  curator:["Curator","curator"], activity:["Activity","activity"], integrations:["Integrations","integrations"],
+  curator:["Curator","curator"], activity:["Activity","activity"], data:["Data & team","catalog"], integrations:["Integrations","integrations"],
 };
 export const roles = (s, ...wanted) => wanted.some(role=>s.workspace?.roles?.includes(role));
 const packNames=["retail","bfsi"];
@@ -22,7 +22,7 @@ const canCurate = s => roles(s,"curator","reviewer","approver");
 const canReview = s => roles(s,"reviewer","approver");
 
 export function nav(s) {
-  const groups = [["Workspace",["overview","ask","catalog","models"]],["Operations",["jobs","approvals","curator","activity"]],["Settings",["integrations"]]];
+  const groups = [["Workspace",["overview","ask","catalog","models"]],["Operations",["jobs","approvals","curator","activity"]],["Settings",["data","integrations"]]];
   return groups.map(([title,keys])=>`<section class="nav-section"><div>${title}</div>${keys.filter(key=>key!=="curator"||canCurate(s)).map(key=>{
     const [label,glyph]=views[key];
     return `<button type="button" class="nav-link ${s.view===key?"selected":""}" data-action="nav" data-view="${key}" ${s.view===key?'aria-current="page"':""}>${icon(glyph)}<span>${label}</span>${key==="approvals"&&pending(s).length?`<b aria-hidden="true">${pending(s).length}</b>`:""}</button>`;
@@ -82,6 +82,7 @@ export function overview(s) {
     ["Jobs recorded",s.jobs.length,"jobs","Job history","jobs"],
   ];
   return heading("Workspace overview", "Explore your data and manage governed operations from one workspace.", button("Refresh","refresh","refresh"))
+    + checklist(s)
     + `<section class="hero"><div class="hero-copy"><h2>Ask your data.</h2><p>Plain-language questions, answered from approved datasets with the SQL, sources and policy checks attached.</p></div><div class="hero-cta">${go("Start a query","ask","arrow","primary")}<small>Served through 2nd Brain Labs Synapse</small></div></section>`
     + `<div class="stats">${metrics.map(([title,value,glyph,link,target],idx)=>`<button class="stat" data-action="nav" data-view="${target}"><div class="stat-top"><span class="metric-icon tone-${idx}">${icon(glyph,17)}</span>${icon("diagonal",15)}</div><div class="stat-value">${idx===3&&!roles(s,"operator","auditor")?"—":num(value)}</div><div class="stat-label">${title}</div><small>${link}</small></button>`).join("")}</div>`
     + `<div class="overview-grid">${panel("Available datasets","Review schemas and source metadata.",assets(items.slice(0,5)),go("View catalog","catalog","arrow","text-btn"))}<div class="side-panels">${s.subscriptions?.length?panel("Scheduled reports","Run as you, with your current access.",`<ul class="report-list">${s.subscriptions.map(reportItem).join("")}</ul>`):""}${s.pins?.length?panel("Pinned answers","Re-run under your current access.",`<ul class="pin-list">${s.pins.map(p=>`<li><button class="text-link" data-action="run-pin" data-question="${esc(p.question)}">${icon("refresh",14)} ${esc(p.question)}</button><button class="icon-btn subtle" aria-label="Unpin ${esc(p.question)}" data-action="unpin" data-question="${esc(p.question)}">${icon("x",14)}</button></li>`).join("")}</ul>`):""}${panel("Catalog by schema","Authorized datasets only.",counts.length?`<div class="schema-chart">${counts.map(([schema,n],i)=>`<div class="schema-row"><span class="schema-label"><i class="tone-${i%4}"></i>${esc(schema)}</span><strong>${n}</strong><div class="bar-track"><i class="tone-${i%4}" style="--fill:${n/Math.max(items.length,1)*100}%"></i></div></div>`).join("")}</div>`:empty("Catalog is empty","New assets will appear here.","catalog"))}${panel("Recent activity","Workspace changes and alerts.",events(s,4),go("Activity","activity","arrow","text-btn"))}</div></div>`;
@@ -204,6 +205,50 @@ function aiTools(s) {
   return `<section class="panel ai-tools"><div class="panel-head"><div><h2>Use SynapseIQ in your AI tools</h2><p>Claude, Cursor and any MCP client get your governed tools through the 2nd Brain Labs Synapse-generated server, with your row scope and PII rules. Tokens are read-only: they can't approve or run jobs.</p></div></div>
     <div class="dialog-body">${setup||`<form id="token-form" class="token-form"><label>Token name<input name="name" required maxlength="60" placeholder="Claude Desktop on my laptop" value="Claude Desktop"></label><label>Expires in<select name="days"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></label>${button("Create token","make-token","plus","primary",'type="submit"')}</form>`}${rows}</div></section>`;
 }
+// Connect a database from the browser, and share the workspace with teammates.
+function connectForm(first) {
+  return `<form id="source-form" class="source-form"><label>Name<input name="name" required minlength="2" maxlength="40" placeholder="Sales database" aria-label="Data source name"></label>
+    <label class="wide">Connection URL<input name="url" required type="password" autocomplete="off" spellcheck="false" placeholder="postgresql://reader:password@db.example.com:5432/sales" aria-label="Connection URL"></label>
+    <details class="wide"><summary>Advanced</summary><label>Schemas (optional, comma-separated)<input name="schemas" placeholder="public, sales" pattern="[A-Za-z0-9_, ]*"></label></details>
+    <div class="wide button-row">${button(first?"Connect and start asking":"Connect database","connect-source","plus","primary",'type="submit"')}</div></form>
+    <ul class="connect-notes"><li>${icon("check",14)} Ask whoever runs your database for a <b>read-only</b> PostgreSQL URL (Supabase, Neon, RDS, Cloud SQL and self-hosted all work).</li><li>${icon("check",14)} SynapseIQ only reads, inside read-only transactions. Columns that look personal (email, phone, names, addresses) are withheld automatically.</li><li>${icon("check",14)} The URL is encrypted and never shown again. You become the owner and can invite your team.</li></ul>`;
+}
+export function welcome(s) {
+  return heading(`Welcome${s.session.name?`, ${s.session.name.split(" ")[0]}`:""}.`,"Connect a database to start asking questions in plain English. Or ask a teammate to invite you to theirs.")
+    + panel("Connect your data","Takes about a minute.",`<div class="dialog-body">${connectForm(true)}</div>`,"","connect-panel");
+}
+function sourceRows(s) {
+  const list=s.sources?.sources||[];
+  if(!list.length) return `<p class="muted pad">No databases connected yet.</p>`;
+  return `<div class="table-wrap"><table aria-label="Connected databases"><thead><tr><th scope="col">Name</th><th scope="col">Database</th><th scope="col">Tables</th><th scope="col">Personal data withheld</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>${list.map(x=>`<tr><td><strong>${esc(x.name)}</strong>${x.writable?`<small class="warn-text">This login can write. A read-only login is safer.</small>`:""}</td><td><code>${esc(x.database)}</code></td><td class="numeric">${x.tables}</td><td>${Object.entries(x.pii).map(([t,c])=>`<small>${esc(t.split(".").at(-1))}: ${esc(c.join(", "))}</small>`).join("<br>")||"None found"}</td><td>${button("Disconnect","disconnect-source","x","text-btn",`data-id="${esc(x.workspace)}" aria-label="Disconnect ${esc(x.name)}"`)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+function team(s) {
+  if(!roles(s,"reviewer")) return panel("Team",`You're an analyst in ${labelWorkspace(s.workspace.id)}.`,`<p class="muted pad">Workspace owners invite people and choose who can approve changes.</p>`);
+  const list=s.members?.members||[], link=`${location.origin}/`;
+  return panel(`Team for ${labelWorkspace(s.workspace.id)}`,"Invite people by email. They get access as soon as they sign up with that address.",
+    `<div class="dialog-body"><form id="invite-form" class="token-form"><label>Email<input name="email" type="email" required placeholder="colleague@company.com" aria-label="Invite email"></label><label>Role<select name="role" aria-label="Invite role"><option value="analyst">Analyst: ask and explore</option><option value="owner">Owner: also approve and invite</option></select></label>${button("Invite","invite","plus","primary",'type="submit"')}</form>
+    <p class="muted">Send them this link to sign up: <code>${esc(link)}</code> ${button("Copy link","copy-link","copy","text-btn",`data-link="${esc(link)}"`)}</p>
+    ${list.length?`<div class="table-wrap"><table aria-label="Members"><thead><tr><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Added</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>${list.map(m=>`<tr><td>${esc(m.email)}</td><td>${badge(m.role)}</td><td>${esc(prettyDate(m.added_at*1000))}</td><td>${m.id===s.session.actor?"You":button("Remove","remove-member","x","text-btn",`data-id="${esc(m.id)}" aria-label="Remove ${esc(m.email)}"`)}</td></tr>`).join("")}</tbody></table></div>`:""}</div>`);
+}
+export function dataTeam(s) {
+  return heading("Data & team","Connect databases, see what's protected, and share access.")
+    + panel("Connect a database","Each database becomes its own workspace that you own.",`<div class="dialog-body">${connectForm(false)}</div>`)
+    + panel("Your databases","Only you see this list.",sourceRows(s))
+    + team(s);
+}
+// First-run checklist on the overview for workspace owners.
+export function checklist(s) {
+  if(!s.accountsMode||!roles(s,"reviewer")||s.checklistHidden) return "";
+  const steps=[
+    ["Connect your data",(s.sources?.sources||[]).length>0,"data","Connect a database"],
+    ["Ask your first question",!!s.asked,"ask","Ask a question"],
+    ["Invite a teammate",(s.members?.members||[]).some(m=>m.id!==s.session.actor),"data","Invite"],
+    ["Use it from Claude or Cursor",(s.tokens?.tokens||[]).length>0,"integrations","Create a token"],
+  ];
+  const done=steps.filter(x=>x[1]).length;
+  if(done===steps.length) return "";
+  return `<section class="panel checklist" aria-label="Get started"><header class="panel-head"><div><h2>Get started</h2><p>${done} of ${steps.length} done</p></div>${button("Hide","hide-checklist","x","text-btn")}</header><ol>${steps.map(([label,ok,view,cta])=>`<li class="${ok?"done":""}"><span class="tick">${icon(ok?"check":"right",14)}</span><span>${label}</span>${ok?"":button(cta,"nav","arrow","text-btn",`data-view="${view}"`)}</li>`).join("")}</ol></section>`;
+}
 export function integrations(s) {
   const {teams,servicenow,powerbi}=s.session.integrations;
   const list=[
@@ -306,4 +351,4 @@ export function askView(s) {
     <form id="ask-form" class="composer"><label class="sr-only" for="question">Ask a question</label><textarea id="question" name="question" rows="2" maxlength="4000" placeholder="Ask about your data…" ${s.askBusy?"disabled":""}>${esc(s.draft||"")}</textarea><div class="composer-row"><div><select name="mode" aria-label="Query mode"><option value="auto" ${s.mode==="auto"?"selected":""}>Automatic</option><option value="typed" ${s.mode==="typed"?"selected":""}>Typed tools</option><option value="sql" ${s.mode==="sql"?"selected":""}>SQL fallback</option></select><label class="opt-in"><input name="contribute" type="checkbox" ${s.optIn?"checked":""}> Share with Curator</label></div><button class="send" aria-label="Send question" ${s.askBusy?"disabled":""}>${icon("send",20)}</button></div></form></section>`;
 }
 
-export const viewBuilders={overview,ask:askView,catalog,models:modelView,jobs,approvals,curator,activity:activityView,integrations};
+export const viewBuilders={overview,ask:askView,catalog,models:modelView,jobs,approvals,curator,activity:activityView,data:dataTeam,integrations};

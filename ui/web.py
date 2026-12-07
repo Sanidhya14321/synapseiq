@@ -235,6 +235,59 @@ async def revoke_token(token_id: str, request: Request, user: User):
     return await gateway.request("DELETE", f"{gateway.backend_url}/v1/tokens/{token_id}", user.token)
 
 
+class SourceCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: Annotated[str, Field(min_length=2, max_length=40)]
+    url: Annotated[str, Field(min_length=12, max_length=500)]
+    schemas: Annotated[str, Field(max_length=200)] = ""
+
+
+class Invite(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: Annotated[str, Field(min_length=6, max_length=254)]
+    role: Literal["analyst", "owner"] = "analyst"
+
+
+@router.get("/sources")
+async def list_sources(request: Request, user: User):
+    gateway = request.app.state.experience.gateway
+    return await gateway.request("GET", f"{gateway.backend_url}/v1/sources", user.token)
+
+
+@router.post("/sources")
+async def connect_source(body: SourceCreate, request: Request, user: User):
+    gateway = request.app.state.experience.gateway
+    return await gateway.request("POST", f"{gateway.backend_url}/v1/sources", user.token, json=body.model_dump())
+
+
+@router.delete("/sources/{workspace}")
+async def disconnect_source(workspace: str, request: Request, user: User):
+    _, actor = await scoped(workspace, request, user)
+    gateway = request.app.state.experience.gateway
+    return await gateway.request("DELETE", f"{gateway.backend_url}/v1/sources/{actor.route_id}", user.token)
+
+
+@router.get("/{workspace}/members")
+async def list_members(workspace: str, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    return await experience.gateway.request("GET", experience.gateway.route(actor, "members"), user.token)
+
+
+@router.post("/{workspace}/members")
+async def invite_member(workspace: str, body: Invite, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    return await experience.gateway.request("POST", experience.gateway.route(actor, "members"), user.token,
+                                            json=body.model_dump())
+
+
+@router.delete("/{workspace}/members/{member}")
+async def remove_member(workspace: str, member: str, request: Request, user: User):
+    if not re.fullmatch(r"[A-Za-z0-9_.@-]{1,120}", member):
+        raise ServiceError(422, "invalid_id", "Unknown member.")
+    experience, actor = await scoped(workspace, request, user)
+    return await experience.gateway.request("DELETE", experience.gateway.route(actor, f"members/{member}"), user.token)
+
+
 @router.get("/{workspace}/subscriptions")
 async def list_subscriptions(workspace: str, request: Request, user: User):
     experience, actor = await scoped(workspace, request, user)

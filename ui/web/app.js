@@ -1,5 +1,5 @@
-import {icon, esc, word, short, prettyDate, empty, button, labelWorkspace, toCsv, answerSnapshot, answerChange} from "./ui.js";
-import {views, viewBuilders, nav, roles, filterAssets, datasets, resultBody, approvalDetail, proposalDetail} from "./views.js";
+import {icon, esc, word, short, prettyDate, empty, button, labelWorkspace, setWorkspaceLabels, toCsv, answerSnapshot, answerChange} from "./ui.js";
+import {views, viewBuilders, nav, roles, welcome, filterAssets, datasets, resultBody, approvalDetail, proposalDetail} from "./views.js";
 import {toolForm, toolShape, schemaValues} from "./forms.js";
 
 const root=document.querySelector("#app"), modal=document.querySelector("#dialog"), toasts=document.querySelector("#toasts");
@@ -83,7 +83,7 @@ function render({focus=false,scroll=false}={}) {
   const schema=document.querySelector("#schema-filter")?.value;
   layout();
   const target=document.querySelector("#main");
-  if(!state.workspace) target.innerHTML=empty("No workspace access","Ask a workspace administrator to assign a role.","approvals");
+  if(!state.workspace) target.innerHTML=accounts?welcome(state):empty("No workspace access","Ask a workspace administrator to assign a role.","approvals");
   else {
     const error=state.error?`<div class="banner" role="alert">${icon("info",17)}${esc(state.error)}${button("Try again","refresh","refresh","text-btn")}</div>`:"";
     const loading=state.loading&&!state.tools.length&&["overview","catalog","models"].includes(state.view);
@@ -117,6 +117,7 @@ async function chooseWorkspace(route) {
   Object.assign(state,{subscriptions:[],tools:[],jobs:[],approvals:[],proposals:[],evaluations:[],activity:null,audit:[],glossary:[],recommendations:[],turns:[],draft:"",optIn:false,askBusy:false,request:null,error:"",loading:true});
   state.thread=memoryGet("thread")||uid();memoryPut("thread",state.thread);
   try{sessionStorage.setItem("synapseiq.lastWorkspace",selected.route_id);}catch{}
+  try{state.checklistHidden=localStorage.getItem(storageKey("checklist"))==="hidden";state.asked=localStorage.getItem(storageKey("asked"))==="1";}catch{}
   render();await Promise.all([refresh(true),loadHistory(current)]);
 }
 async function loadHistory(current=epoch) {
@@ -140,7 +141,9 @@ async function refresh(full=true) {
   if(full||["approvals","overview","ask"].includes(view))requests.approvals=get("approvals",workspace);
   if(roles(state,"operator","auditor")&&(full||["jobs","overview"].includes(view)))requests.jobs=get("jobs",workspace);
   if(roles(state,"auditor")&&view==="activity")requests.audit=get("audit",workspace);
-  if(view==="integrations")requests.tokens=api("/tokens");
+  if(view==="integrations"||(view==="overview"&&roles(state,"reviewer")))requests.tokens=api("/tokens");
+  if(accounts&&(view==="data"||(view==="overview"&&roles(state,"reviewer"))))requests.sources=api("/sources");
+  if(roles(state,"reviewer")&&["data","overview"].includes(view))requests.members=get("members",workspace);
   if(roles(state,"reviewer","approver","curator")&&view==="curator"){
     requests.proposals=get("curator/proposals",workspace);requests.evaluations=get("curator/evaluations",workspace);
   }
@@ -154,7 +157,7 @@ async function refresh(full=true) {
       if(item.reason.status!==403)state.error=item.reason.message;
     } else {
       const value=item.value;
-      state[key]=key==="activity"||key==="tokens"?value:key==="glossary"?value.entries||[]:value[key]||value.records||[];
+      state[key]=["activity","tokens","sources","members"].includes(key)?value:key==="glossary"?value.entries||[]:value[key]||value.records||[];
       if(key==="proposals")state.proposals=latestVersions(state.proposals);
     }
   }
@@ -178,6 +181,7 @@ async function submit(question,mode=state.mode,existing=null) {
   state.request=request;state.askBusy=true;state.draft="";
   state.turns=state.turns.filter(entry=>entry.turn);
   state.turns.push({question:request.question,turn:null});navigate("ask",{focus:false});
+  if(!state.asked){state.asked=true;try{localStorage.setItem(storageKey("asked"),"1");}catch{}}
   try{
     const turn=await post("ask",request,workspace);
     if(current!==epoch||request.thread_id!==state.thread)return;
@@ -292,8 +296,14 @@ const actions={
   "pack-stage"(el){return adminRun(`packs/${el.dataset.name}`,runId(),"Pack staging");},
   schedule(el){return adminRun("curator/schedule",{...runId(),workflow:el.dataset.workflow},word(el.dataset.workflow));},
   "make-token"(el){el.closest("form")?.requestSubmit();},
+  "connect-source"(el){el.closest("form")?.requestSubmit();},
+  "invite"(el){el.closest("form")?.requestSubmit();},
   async "revoke-token"(el){await api(`/tokens/${encode(el.dataset.id)}`,undefined,"DELETE");state.newToken=null;await refresh(false);notify("Access token revoked.");},
   "dismiss-token"(){state.newToken=null;render();},
+  async "disconnect-source"(el){if(!confirm("Disconnect this database? Everyone you invited loses access to it."))return;await api(`/sources/${encode(el.dataset.id)}`,undefined,"DELETE");state.session=await api("/session");setWorkspaceLabels(state.session.workspaces);await chooseWorkspace(null);notify("Database disconnected.");},
+  async "remove-member"(el){await api(`/${encode(state.workspace.route_id)}/members/${encode(el.dataset.id)}`,undefined,"DELETE");await refresh(false);notify("Access removed.");},
+  async "copy-link"(el){try{await navigator.clipboard.writeText(el.dataset.link);notify("Sign-up link copied.");}catch{notify("Select the link and copy it.","error");}},
+  "hide-checklist"(){state.checklistHidden=true;try{localStorage.setItem(storageKey("checklist"),"hidden");}catch{}render();},
   "toggle-signup"(){signupMode=!signupMode;showLogin();document.querySelector('.login input')?.focus();},
   async "copy-config"(){const text=document.querySelector('[aria-label="MCP client configuration"]')?.textContent||"";try{await navigator.clipboard.writeText(text);notify("Configuration copied.");}catch{notify("Select the configuration and copy it.","error");}},
   choose(el){return submit(el.dataset.question,"auto");},
@@ -404,7 +414,7 @@ document.addEventListener("keydown",event=>{
 });
 document.addEventListener("submit",async event=>{
   const form=event.target;
-  if(!["ask-form","login-form","signup-form","tool-form","recover-form","compare-form","feedback-form","servicenow-form","schedule-form","token-form"].includes(form.id))return;
+  if(!["ask-form","login-form","signup-form","tool-form","recover-form","compare-form","feedback-form","servicenow-form","schedule-form","token-form","source-form","invite-form"].includes(form.id))return;
   event.preventDefault();
   const data=new FormData(form), submitter=event.submitter;
   if(submitter) submitter.disabled=true;
@@ -421,6 +431,18 @@ document.addEventListener("submit",async event=>{
       signupMode=false;
       if(!response.ok){showLogin("Account created. Sign in to continue.");return;}
       await boot();notify("Welcome to SynapseIQ.");return;
+    }
+    if(form.id==="source-form"){
+      const made=await api("/sources",{name:String(data.get("name")||"").trim(),url:String(data.get("url")||"").trim(),schemas:String(data.get("schemas")||"")});
+      state.session=await api("/session");setWorkspaceLabels(state.session.workspaces);
+      await chooseWorkspace(state.session.workspaces.find(w=>w.id===made.workspace)?.route_id);
+      const hidden=Object.values(made.pii).flat().length;
+      notify(`Connected ${made.name}: ${made.tables} tables${hidden?`, ${hidden} personal columns withheld`:""}.`);
+      navigate("ask");return;
+    }
+    if(form.id==="invite-form"){
+      const made=await api(`/${encode(state.workspace.route_id)}/members`,{email:String(data.get("email")||""),role:String(data.get("role")||"analyst")});
+      notify(`Invited ${made.email}. They get access when they sign up with that address.`);form.reset();await refresh(false);return;
     }
     if(form.id==="token-form"){
       const made=await api("/tokens",{name:String(data.get("name")||"").trim(),days:Number(data.get("days")||30)});
@@ -479,9 +501,9 @@ document.addEventListener("submit",async event=>{
 async function boot(){
   const requestedView=location.hash.slice(1);
   state.view=Object.hasOwn(views,requestedView)?requestedView:"overview";
-  try {const config=await api("/config");fixture=config.fixture;accounts=config.accounts?config:null;}
+  try {const config=await api("/config");fixture=config.fixture;accounts=config.accounts?config:null;state.accountsMode=!!accounts;}
   catch(error){root.innerHTML=`<main id="main" class="page">${empty("Workspace unavailable",error.message,"info")}<a href="/" class="btn secondary">Try again</a></main>`;return;}
-  try{state.session=await api("/session");}
+  try{state.session=await api("/session");setWorkspaceLabels(state.session.workspaces);}
   catch(error){showLogin(error.status===401?"":error.message);return;}
   let previous=null;
   try{previous=sessionStorage.getItem("synapseiq.lastWorkspace");}catch{}

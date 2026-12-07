@@ -10,6 +10,15 @@ AGGREGATES = {exp.Sum: "total", exp.Avg: "average", exp.Count: "count", exp.Min:
 
 
 def _name(node) -> str:
+    """Readable column name; time buckets read as "month of issued_on" rather than the truncation SQL."""
+    while isinstance(node, (exp.Cast, exp.Alias, exp.Paren)):
+        node = node.this
+    if isinstance(node, (exp.TimestampTrunc, exp.DateTrunc, exp.TimeStrToTime)) and node.args.get("unit") is not None:
+        return f"{node.args['unit'].name.lower()} of {_name(node.this)}"
+    if isinstance(node, exp.Anonymous) and node.name.lower() in {"datetrunc", "synapseiq_trunc"} and len(node.expressions) == 2:
+        first, second = node.expressions
+        unit, column = (first, second) if isinstance(first, (exp.Var, exp.Column)) and not isinstance(second, exp.Literal) and first.name.lower() in {"day", "week", "month", "quarter", "year"} else (second, first)
+        return f"{unit.name.lower()} of {_name(column)}"
     return node.sql()
 
 

@@ -45,7 +45,18 @@ Use a clean fixture state for rehearsal with `.venv/curator/bin/python -m automa
 
 ## Re-recording the demo video and deck
 
-The video needs Playwright's ffmpeg (`npx playwright install ffmpeg` in `ui/.state/browser`). Converting to MP4/GIF needs any ffmpeg, for example `imageio-ffmpeg`.
+**Product walkthrough** (`docs/demo/media/synapseiq-demo.mp4` and `.gif`, about 70 s). It covers sign-up, the sample, connecting a database, asking, "Did you mean", inviting a teammate and creating an AI-tool token:
+
+```sh
+S=.synapseiq/demo-$(date +%s); make app STATE=$S PORT_BASE=8400 &   # fresh accounts store
+node automation/record_product.cjs postgresql://reader@127.0.0.1:55432/yourdb .synapseiq/video
+ffmpeg -i .synapseiq/video/*.webm -c:v libx264 -crf 23 -pix_fmt yuv420p -movflags +faststart docs/demo/media/synapseiq-demo.mp4
+ffmpeg -i .synapseiq/video/*.webm -vf "fps=8,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer" docs/demo/media/synapseiq-demo.gif
+```
+
+The recorder blurs the MCP configuration, because it contains local paths. Use a database without real personal data.
+
+**Governance story** (protected release blocked, then approved by a second reviewer). The video needs Playwright's ffmpeg (`npx playwright install ffmpeg` in `ui/.state/browser`). Converting to MP4/GIF needs any ffmpeg, for example `imageio-ffmpeg`.
 
 ```sh
 S=.synapseiq/demo-video-$(date +%s); mkdir -p $S/video

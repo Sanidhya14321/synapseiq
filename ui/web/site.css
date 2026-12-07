@@ -438,3 +438,22 @@ fieldset legend { color: var(--muted); padding: 0 5px; font-size: 12.5px; }
   table[aria-label="Datasets"] .asset-link small { max-width: 45vw; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+
+/* Data & team, welcome and get-started checklist */
+.source-form{display:grid;grid-template-columns:minmax(180px,1fr) 2fr;gap:12px 16px;align-items:end}
+.source-form .wide{grid-column:1/-1}
+.source-form details summary{cursor:pointer;color:var(--muted,#667085);font-size:13px}
+.connect-notes{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px;color:var(--muted,#667085);font-size:13px}
+.connect-notes li{display:flex;gap:8px;align-items:flex-start}
+.connect-notes svg{flex:none;margin-top:2px;color:#12805c}
+.warn-text{display:block;color:#a15c07;font-size:12px}
+.pad{padding:16px 20px}
+.checklist{margin-bottom:16px}
+.checklist ol{list-style:none;margin:0;padding:4px 20px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 24px}
+.checklist li{display:flex;align-items:center;gap:10px;min-height:36px}
+.checklist li>span:nth-child(2){flex:1}
+.checklist .tick{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid var(--line,#d0d5dd)}
+.checklist li.done{color:var(--muted,#667085)}
+.checklist li.done .tick{background:#12805c;border-color:#12805c;color:#fff}
+.checklist li.done>span:nth-child(2){text-decoration:line-through}
+@media (max-width:720px){.source-form{grid-template-columns:1fr}}

@@ -1,7 +1,7 @@
 """Self-serve accounts: email + password sign-up into the workspaces a deployment opens for sign-up.
 
 Enabled by SYNAPSEIQ_SIGNUP_WORKSPACES, e.g. {"shop": {"roles": ["reader", "sql", "analyst"]}} (optionally
-"row_scopes"). SYNAPSEIQ_SIGNUP_DOMAINS (comma-separated) limits who may sign up, e.g. "acme.com". The first
+"row_scopes"; "owner": false keeps a shared sample workspace from electing an owner). SYNAPSEIQ_SIGNUP_DOMAINS (comma-separated) limits who may sign up, e.g. "acme.com". The first
 account in a workspace becomes its owner (adds reviewer, approver, operator, auditor); later accounts get the
 configured roles. Passwords are scrypt-hashed; sessions are opaque `siq_ses_` bearers stored as SHA-256 digests
 and expire after SESSION_SECONDS. Account grants live in the application store, next to static configured grants.
@@ -51,7 +51,7 @@ class Accounts:
 
     @property
     def enabled(self) -> bool:
-        return bool(self.workspaces)
+        return bool(self.workspaces) or os.environ.get("SYNAPSEIQ_ACCOUNTS") == "1"
 
     def _get(self, kind, key):
         with self.store.engine.connect() as conn:
@@ -62,6 +62,10 @@ class Accounts:
         """Configured-grant shape for a self-serve account, or None."""
         found = self._get("accounts", actor)
         return {"user": True, "workspaces": found["data"]["workspaces"]} if found else None
+
+    def email_for(self, actor: str) -> str | None:
+        found = self._get("accounts", actor)
+        return found["data"]["email"] if found else None
 
     def signup(self, email: str, password: str, name: str, correlation: str) -> dict:
         require(self.enabled, 404, "signup_disabled", "Sign-up is not enabled on this deployment.")
@@ -80,7 +84,7 @@ class Accounts:
             workspaces = {}
             for workspace, grant in self.workspaces.items():
                 roles = list(grant.get("roles", ["reader", "sql", "analyst"]))
-                if self.store.record(conn, SPACE, "owners", workspace) is None:
+                if grant.get("owner", True) and self.store.record(conn, SPACE, "owners", workspace) is None:
                     roles += [role for role in OWNER_ROLES if role not in roles]
                     self.store.put(conn, SPACE, "owners", workspace, actor, correlation, {"actor": actor})
                 workspaces[workspace] = {"roles": roles, **({"row_scopes": grant["row_scopes"]} if grant.get("row_scopes") else {})}

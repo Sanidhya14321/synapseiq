@@ -1,4 +1,4 @@
-.PHONY: setup check dev connect test-mcp-client container-up container-down test test-curator test-e2e test-metadata-e2e test-web evaluate fixture-acceptance judge-proof real-data real-data-postgres real-data-dev real-data-check
+.PHONY: app test-product setup check dev connect test-mcp-client container-up container-down test test-curator test-e2e test-metadata-e2e test-web evaluate fixture-acceptance judge-proof real-data real-data-postgres real-data-dev real-data-check
 
 setup:
 	uv venv --allow-existing --python 3.12 .venv/backend
@@ -20,6 +20,18 @@ test-curator:
 test: test-curator
 	.venv/backend/bin/python -m pytest -q tests/backend tests/e2e/test_connect_database.py
 	.venv/chat/bin/python -m pytest -q -o asyncio_default_fixture_loop_scope=function tests/experience
+
+# SynapseIQ as a product: sign up, explore the shared sample, connect your own database from the browser.
+# State (accounts, connected databases, encrypted URLs) persists in .synapseiq/app.
+app:
+	SYNAPSEIQ_UI_AUTH=local SYNAPSEIQ_ACCOUNTS=1 \
+	SYNAPSEIQ_SIGNUP_WORKSPACES='{"retail":{"roles":["reader","sql","analyst"],"owner":false}}' \
+	.venv/curator/bin/python -m automation.dev --state $(or $(STATE),.synapseiq/app) --port-base $(or $(PORT_BASE),8000)
+
+# Browser journey against `make app`: sign up, connect a database from the web, ask, invite (needs PostgreSQL).
+test-product:
+	SYNAPSEIQ_TEST_WAREHOUSE=$(or $(SYNAPSEIQ_TEST_WAREHOUSE),postgresql://synapseiq@127.0.0.1:55432/postgres) \
+	.venv/backend/bin/python -m pytest -q tests/e2e/test_product_journey.py
 
 connect:  # make connect URL=postgresql://reader@host:5432/db [WORKSPACE=name] [SCHEMAS=public] [PORT_BASE=8260]
 	@test -n "$(URL)" || (echo "usage: make connect URL=postgresql://user@host:5432/database" && exit 2)

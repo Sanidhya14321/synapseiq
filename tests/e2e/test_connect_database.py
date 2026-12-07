@@ -82,6 +82,7 @@ def test_connected_database_answers_plain_english_with_policy(connected):
         "Total amount by status": "SELECT status, SUM(amount) FROM invoices GROUP BY 1",
         "How many customers per country": "SELECT country, COUNT(*) FROM customers GROUP BY 1",
         "Count invoices by status": "SELECT status, COUNT(*) FROM invoices GROUP BY 1",
+        "Count customers by plan": "SELECT plan, COUNT(*) FROM customers GROUP BY 1",
         "Monthly total amount": "SELECT to_char(date_trunc('month', issued_on), 'YYYY-MM-DD'), SUM(amount) FROM invoices GROUP BY 1",
     }
     for question, sql in expect.items():

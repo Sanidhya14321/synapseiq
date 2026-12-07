@@ -91,11 +91,11 @@ Definitions improve through the Curator (reviewed, rehearsed, rolled back if wor
 
 ## 6. What is still missing for a real public launch (honest list)
 
-1. **Hosting and multi-tenant onboarding.** Self-serve sign-up now exists (section 8). A public SaaS still needs:
-   - connecting a database from a web form instead of `make connect`
-   - an encrypted store for connection secrets
-   - per-tenant isolation of the application store
+1. **Hosting.** Sign-up, connecting a database from the browser, encrypted connection secrets and invites now exist (sections 8 and 9). A public SaaS still needs:
+   - a hosted deployment with TLS
+   - per-tenant isolation of the application store (today one deployment is one organisation)
    - Google sign-in, email verification and password reset (these need an email-sending provider)
+   - an outbound network policy for user-supplied database URLs (a hosted service must not let users reach its internal network)
 2. **Remote MCP over HTTPS with OAuth**, so Claude.ai or ChatGPT can connect without a local process. The backend already serves native streamable-HTTP MCP. What's missing is an OAuth authorization server and the Synapse CLI's hosted mode.
 3. **An LLM planner evaluated on a broad question set** (BIRD-style), for joins and phrasing the schema planner can't handle. The OpenAI-compatible planner is wired in but has not been evaluated on a broad question set.
 4. **Cross-table questions on new databases** ("top customers by invoice amount" needs a join). The schema planner answers single-table questions; joins need relationships or the LLM planner.
@@ -105,14 +105,14 @@ Definitions improve through the Curator (reviewed, rehearsed, rolled back if wor
 
 | | Morning of 7 Dec | After the redesign and features (now) |
 | --- | --- | --- |
-| Product, for a company with PostgreSQL, run by a technical person | 7/10 | **8/10** |
-| Product, for a non-technical person signing up alone | 3/10 | **6/10** (they can sign up and ask once someone has connected the database; no hosting yet) |
+| Product, for a company with PostgreSQL, run by a technical person | 7/10 | **8.5/10** |
+| Product, for a non-technical person signing up alone | 3/10 | **7.5/10** (sign up, sample, connect from the browser, invite; only hosting is missing) |
 | Governance and change safety vs market | 9/10 | **9.5/10** |
-| Usability and UX | 5/10 | **8/10** |
+| Usability and UX | 5/10 | **8.5/10** |
 | 2nd Brain Labs Synapse usage | 6 generated tools inside the agent | **The agent, external MCP clients with self-issued tokens, and release rehearsals all go through it** |
 | Hackathon or portfolio entry | 9.5/10 | **9.5/10** |
 
-**Verdict: viable now** for its real first market: a team with a PostgreSQL database and someone who can run one command, who wants trustworthy plain-English answers inside the web UI *and* inside the AI assistants they already use. Colleagues can now sign up themselves once the database is connected. **Not yet viable** as a public SaaS: item 1 above (hosting and web-form onboarding) is the gap, and item 2 is close behind it.
+**Verdict: viable now** for its real first market: a team with a PostgreSQL database and someone who can run one command, who wants trustworthy plain-English answers inside the web UI *and* inside the AI assistants they already use. With `make app`, one person on a laptop or a small server can run the whole product: sign up, connect a database in the browser and invite the team. **Not yet viable** as a public multi-tenant SaaS: item 1 above (hosting, tenant isolation, email flows) is the gap, and item 2 is close behind it.
 
 ## 8. Added after the review: self-serve sign-up
 
@@ -132,3 +132,29 @@ Security choices:
 - Account grants pass through the same policy engine as configured users, so row scope, PII rules and tokens all apply unchanged.
 
 ![Create your account](../demo/media/signup.png)
+
+## 9. Added after the review: one product for every user
+
+The goal was to serve every kind of user without diluting the core idea, *governed answers from your data, wherever you ask*. So every addition is a way into that same loop, not a new product area.
+
+| User | Before this round | Now, all in the browser after `make app` |
+| --- | --- | --- |
+| Non-technical newcomer | Needed someone to run `make connect` | Sign up, ask the shared sample, then a **Get started** checklist |
+| Team lead | Edited grants JSON to add people | **Invite by email** as analyst or owner; access applies at sign-up |
+| Database owner | Terminal command with a URL | **Data & team** page: paste a URL. PII is withheld, the URL is encrypted, and a warning appears if the login can write |
+| Analyst | Same | Same, plus explanations that read as English ("groups by month of issued_on") |
+| Developer or AI user | Token page | Same, plus the checklist points there |
+
+Checked end to end:
+- `make test-product` drives Chrome through the full journey. A new person signs up, connects a database the stack has never seen, asks "Monthly total amount", and invites a teammate. The teammate signs up and lands in the shared workspace.
+- `tests/backend/test_accounts.py` covers:
+  - a bad URL, refused with a readable reason
+  - PII detection
+  - URLs that are never returned
+  - membership and invites
+  - restart persistence
+  - owner-only disconnect
+  - tokens that can't manage people
+- The 70-second walkthrough video was re-recorded from this flow (`automation/record_product.cjs`).
+
+![Get started](../demo/media/get-started.png)

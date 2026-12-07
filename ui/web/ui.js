@@ -54,7 +54,10 @@ export const prettyDate = value => {
   const d = new Date(typeof value === "number" && value < 1e12 ? value*1000 : value);
   return Number.isNaN(+d) ? String(value) : new Intl.DateTimeFormat(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}).format(d);
 };
+const workspaceLabels={};
+export const setWorkspaceLabels = list => { for (const w of list||[]) if (w.label) workspaceLabels[w.id]=workspaceLabels[w.route_id]=w.label; };
 export const labelWorkspace = value => {
+  if (workspaceLabels[value]) return workspaceLabels[value];
   const text=String(value || "");
   const name=text.includes("/") ? text.split("/").filter(Boolean).at(-1) : text;
   return word(name).replaceAll("-", " ");
