@@ -319,6 +319,15 @@ pre { overflow: auto; max-width: 100%; border-radius: var(--radius); border: 1px
 .alert-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; }
 .alert-fields legend { font-size: 12.5px; color: var(--muted); padding: 0 4px; }
 
+.answer-change { margin: 12px 0 4px; padding: 12px 14px; border-radius: var(--radius); background: var(--mark-soft); border: 1px solid color-mix(in srgb, var(--mark) 60%, transparent); }
+.answer-change h3 { font-size: 14px; font-weight: 750; margin-bottom: 6px; }
+.answer-change ul { margin: 0 0 8px; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 13.5px; }
+.answer-change li b { display: inline-block; min-width: 78px; font-weight: 750; }
+.answer-change .table-wrap { background: var(--paper); }
+/* Direction is not judged: a rising return rate is bad, rising sales good. */
+.answer-change td.up, .answer-change td.down { color: var(--ink); font-weight: 750; }
+.answer-change.same { display: flex; gap: 8px; align-items: center; background: transparent; border-color: var(--line); color: var(--sub); font-size: 13px; }
+
 /* Dialogs, toasts, banners */
 dialog { width: min(640px,calc(100% - 24px)); max-height: calc(100dvh - 32px); border: 1px solid var(--line-strong); border-radius: 10px; padding: 0; color: var(--ink); background: var(--paper); box-shadow: 0 24px 60px -24px rgb(16 20 24 / .45); }
 dialog:has(table) { width: min(920px,calc(100% - 24px)); }

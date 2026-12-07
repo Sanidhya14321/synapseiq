@@ -29,7 +29,7 @@ test-metadata-e2e:
 	.venv/curator/bin/python -m pytest -q tests/e2e/test_fixture_stack.py -k test_semantic_pack_metadata_and_rejection
 
 test-web:
-	node --test tests/experience/csv_export.test.mjs
+	node --test tests/experience/csv_export.test.mjs tests/experience/answer_change.test.mjs
 	node tests/experience/web_smoke.cjs
 
 evaluate:

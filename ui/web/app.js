@@ -1,4 +1,4 @@
-import {icon, esc, word, short, prettyDate, empty, button, labelWorkspace, toCsv} from "./ui.js";
+import {icon, esc, word, short, prettyDate, empty, button, labelWorkspace, toCsv, answerSnapshot, answerChange} from "./ui.js";
 import {views, viewBuilders, nav, roles, filterAssets, datasets, resultBody, approvalDetail, proposalDetail} from "./views.js";
 import {toolForm, toolShape, schemaValues} from "./forms.js";
 
@@ -163,6 +163,8 @@ function rememberApproval(turn) {
 function integrateTurn(turn,question) {
   const at=state.turns.findIndex(t=>t.turn?.question_id===turn.question_id);
   const entry={question:question||state.turns[at]?.question,turn};
+  const pins=loadPins(),pinned=pins.find(p=>p.question===entry.question);
+  if(pinned?.snapshot&&turn?.result&&!turn.approval){turn.change=answerChange(pinned.snapshot,turn);pinned.snapshot=answerSnapshot(turn);savePins(pins);}
   if(at>=0)state.turns[at]=entry;else state.turns.push(entry);
   rememberApproval(turn);
 }
@@ -310,7 +312,7 @@ const actions={
   pin(el){
     const entry=getEntry(el.dataset.id);if(!entry?.question)return;
     const pins=loadPins().filter(p=>p.question!==entry.question);
-    savePins([{question:entry.question,pinned_at:new Date().toISOString()},...pins]);
+    savePins([{question:entry.question,pinned_at:new Date().toISOString(),snapshot:entry.turn?.result?answerSnapshot(entry.turn):undefined},...pins]);
     render();notify("Pinned to the overview.");
   },
   unpin(el){savePins(loadPins().filter(p=>p.question!==el.dataset.question));render();notify("Unpinned.");},

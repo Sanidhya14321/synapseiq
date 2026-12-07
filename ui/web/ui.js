@@ -44,7 +44,7 @@ export function icon(name, size=18) {
 export const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"})[char]);
 export const word = value => String(value || "").replaceAll("_", " ").replaceAll(".", " ").replace(/\b(id|sql|ml|mcp|api|utc)\b/g, c => c.toUpperCase()).replace(/^./, c => c.toUpperCase());
 export const fmt = value => typeof value === "number" ? new Intl.NumberFormat(undefined, {maximumFractionDigits: 4}).format(value) : value == null ? "—" : typeof value === "object" ? JSON.stringify(value) : String(value);
-const formatCell = (key,value) => typeof value==="number" && value>=0 && value<=1 && /(?:^|_)(?:rate|probability)$/.test(key)
+export const formatCell = (key,value) => typeof value==="number" && value>=0 && value<=1 && /(?:^|_)(?:rate|probability)$/.test(key)
   ? new Intl.NumberFormat(undefined,{style:"percent",maximumFractionDigits:2}).format(value) : fmt(value);
 export const num = value => new Intl.NumberFormat().format(value);
 export const pct = value => value == null ? "—" : `${Math.round(value * 100)}%`;
@@ -97,4 +97,49 @@ export function toCsv(rows){
     return /[",\r\n]/.test(t)?`"${t.replace(/"/g,'""')}"`:t;};
   const line=r=>(Array.isArray(r)?r:keys.map(k=>r[k])).map(cell).join(",");
   return [keys.map(cell).join(","),...rows.map(line)].join("\r\n")+"\r\n";
+}
+
+// Answer change attribution: a pinned answer keeps a small snapshot of what produced it, so a re-run can say
+// what moved (per-row deltas) and why (definition, query, data or access), from provenance the backend already returns.
+const sqlOf = result => (result?.sql_statements?.length ? result.sql_statements : result?.sql ? [result.sql] : []).join(";\n");
+export function answerSnapshot(turn) {
+  const result = turn?.result || {};
+  const rows = Array.isArray(result.rows) ? result.rows.filter(r => r && typeof r === "object" && !Array.isArray(r)).slice(0, 50) : [];
+  return {
+    at: new Date().toISOString(),
+    rows,
+    row_count: Array.isArray(result.rows) ? result.rows.length : 0,
+    sql: sqlOf(result),
+    release: turn?.release?.revision || null,
+    definitions: Object.fromEntries((turn?.definitions_used || []).map(d => [d.term, d.version ?? null])),
+    source_run: result.source_run_id || null,
+    freshness: result.freshness || null,
+    sources: (result.sources || []).map(s => typeof s === "string" ? s : s.object_name || s.dataset_id).filter(Boolean).sort(),
+  };
+}
+export function answerChange(before, turn) {
+  if (!before || !turn?.result) return null;
+  const after = answerSnapshot(turn);
+  const sample = before.rows[0] || after.rows[0] || {};
+  const keys = Object.keys(sample).filter(c => typeof sample[c] !== "number");
+  const measures = Object.keys(sample).filter(c => typeof sample[c] === "number");
+  const keyOf = row => keys.map(c => String(row[c])).join(" · ") || "(total)";
+  const old = new Map(before.rows.map(r => [keyOf(r), r])), now = new Map(after.rows.map(r => [keyOf(r), r]));
+  const deltas = [];
+  for (const [key, row] of now) for (const m of measures) {
+    const was = old.get(key)?.[m];
+    if (typeof was === "number" && typeof row[m] === "number" && Math.abs(row[m] - was) > 1e-9) deltas.push({key, measure: m, before: was, after: row[m], change: row[m] - was});
+  }
+  const added = [...now.keys()].filter(k => !old.has(k)), removed = [...old.keys()].filter(k => !now.has(k));
+  const reasons = [];
+  if (before.release !== after.release) reasons.push({kind: "definition", text: before.release && after.release ? `Metric definition changed: reviewed release ${before.release} → ${after.release}.` : after.release ? `Now served by reviewed release ${after.release}.` : `No longer served by reviewed release ${before.release}.`});
+  const terms = [...new Set([...Object.keys(before.definitions), ...Object.keys(after.definitions)])].filter(t => before.definitions[t] !== after.definitions[t]);
+  if (terms.length) reasons.push({kind: "definition", text: `Glossary definition changed: ${terms.map(t => `${t} ${before.definitions[t] != null ? "v" + before.definitions[t] : "—"} → ${after.definitions[t] != null ? "v" + after.definitions[t] : "—"}`).join(", ")}.`});
+  if (before.sql !== after.sql) reasons.push({kind: "query", text: "The question was answered with different SQL."});
+  if (before.sources.join() !== after.sources.join()) reasons.push({kind: "access", text: "Different sources answered it: your access or the catalog changed."});
+  if (before.source_run !== after.source_run || before.freshness !== after.freshness) reasons.push({kind: "data", text: "New data was loaded since you pinned it."});
+  const moved = deltas.length || added.length || removed.length;
+  if (moved && !reasons.length) reasons.push({kind: "data", text: "Same definition and query, so the underlying data changed."});
+  if (!moved && !reasons.length) return {changed: false, since: before.at, deltas, added, removed, reasons};
+  return {changed: true, since: before.at, deltas, added, removed, reasons};
 }

@@ -102,6 +102,14 @@ async function main() {
     await reports.first().waitFor();
     await reports.first().locator(".badge").filter({hasText:/alert/i}).waitFor();
     await page.locator(".pin-list").getByRole("button",{name:/return rate/i}).first().waitFor();
+    // Change attribution: age the pinned snapshot (other numbers, earlier data run), re-run it, expect a data-attributed change.
+    await page.evaluate(()=>{for(const k of Object.keys(localStorage).filter(k=>k.startsWith("synapseiq:pins:"))){const pins=JSON.parse(localStorage.getItem(k));for(const p of pins)if(p.snapshot){p.snapshot.rows=p.snapshot.rows.map(r=>Object.fromEntries(Object.entries(r).map(([c,v])=>[c,typeof v==="number"?v*0.9:v])));p.snapshot.source_run="earlier-run";}localStorage.setItem(k,JSON.stringify(pins));}});
+    await page.reload();await page.getByRole("heading",{name:"Workspace overview"}).waitFor();
+    await page.locator(".pin-list").getByRole("button",{name:/return rate/i}).first().click();
+    const changed=page.getByRole("region",{name:"What changed since pinned"}).last();
+    await changed.getByText(/New data was loaded since you pinned it/).waitFor();
+    await changed.getByRole("table",{name:"Changed values"}).waitFor();
+    if(evidence) await page.screenshot({path:`${evidence}/answer-change.png`});
     await route(page,"Data catalog");
     await page.getByRole("button",{name:"Run read-only SQL"}).click();
     await page.getByLabel("SQL",{exact:true}).fill("SELECT COUNT(order_id) AS order_total FROM curated.orders");

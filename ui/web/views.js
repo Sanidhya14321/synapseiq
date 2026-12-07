@@ -1,4 +1,4 @@
-import {icon, esc, word, fmt, num, pct, short, prettyDate, badge, empty, button, dataTable, chartFor, toolMeta, recordData, labelWorkspace} from "./ui.js";
+import {icon, esc, word, fmt, num, pct, short, prettyDate, badge, empty, button, dataTable, chartFor, toolMeta, recordData, labelWorkspace, formatCell} from "./ui.js";
 
 export const views = {
   overview:["Overview","overview"], ask:["Ask Synapse","ask"], catalog:["Data catalog","catalog"],
@@ -208,6 +208,14 @@ function singleSql(result) {
   const sql=result.sql_statements?.length?result.sql_statements:result.sql?[result.sql]:[];
   return sql.length===1&&/^\s*select\b/i.test(sql[0])?sql[0]:"";
 }
+function changePanel(change) {
+  if (!change) return "";
+  if (!change.changed) return `<p class="answer-change same">${icon("approvals",14)} Unchanged since you pinned it ${esc(prettyDate(change.since))}.</p>`;
+  const rate=m=>/(?:^|_)(?:rate|probability)$/.test(m),show=(m,n)=>formatCell(m,n),signed=(m,n)=>(n>0?"+":"")+(rate(m)?`${(n*100).toFixed(1)} pts`:fmt(n));
+  const rows=change.deltas.slice(0,6).map(d=>`<tr><td>${esc(d.key)}</td><td>${esc(word(d.measure))}</td><td class="numeric">${esc(show(d.measure,d.before))}</td><td class="numeric">${esc(show(d.measure,d.after))}</td><td class="numeric ${d.change>0?"up":"down"}">${esc(signed(d.measure,d.change))}</td></tr>`).join("");
+  const rowsNote=[change.added.length?`New: ${change.added.slice(0,4).map(esc).join(", ")}`:"",change.removed.length?`No longer shown: ${change.removed.slice(0,4).map(esc).join(", ")}`:""].filter(Boolean).join(" · ");
+  return `<section class="answer-change" aria-label="What changed since pinned"><h3>Changed since you pinned it ${esc(prettyDate(change.since))}</h3><ul>${change.reasons.map(x=>`<li data-kind="${esc(x.kind)}"><b>${esc({definition:"Definition",query:"Query",data:"Data",access:"Access"}[x.kind]||x.kind)}</b> ${esc(x.text)}</li>`).join("")}</ul>${rows?`<div class="table-wrap"><table aria-label="Changed values"><thead><tr><th scope="col">Row</th><th scope="col">Measure</th><th scope="col" class="numeric">Was</th><th scope="col" class="numeric">Now</th><th scope="col" class="numeric">Change</th></tr></thead><tbody>${rows}</tbody></table></div>`:""}${rowsNote?`<p class="muted">${rowsNote}</p>`:""}</section>`;
+}
 function trace(turn, result) {
   const sources=result.sources||[];
   const details=[
@@ -244,7 +252,7 @@ function chatTurn(entry, s) {
   return `<div class="turn"><div class="user-line"><p>${esc(question||"Recovered request")}</p></div><article class="answer">
     <div class="answer-head"><img src="/workspace/assets/mark.svg" alt=""><div><strong>SynapseIQ</strong><small>${esc(labelWorkspace(turn.workspace_id))}${turn.latency_ms!==undefined?` · ${num(turn.latency_ms)} ms`:""}</small></div>${badge(turn.status)}</div>
     ${a?`<div class="approval-card"><h3>Approval required</h3><p>${esc(word(a.operation||a.action||turn.tool))}</p><p>${a.estimate?.cost_usd!==undefined?`$${esc(fmt(a.estimate.cost_usd))} estimated`:""}${a.estimate?.seconds!==undefined?` · ${esc(a.estimate.seconds)} s`:""}</p><div class="button-row">${roles(s,"approver")?button("Approve","chat-decision","check","primary",`data-id="${esc(a.approval_id)}" data-decision="approved"`)+button("Decline","chat-decision","x","secondary",`data-id="${esc(a.approval_id)}" data-decision="declined"`):""}${button("Check decision & resume","chat-decision","refresh","secondary",`data-id="${esc(a.approval_id)}" data-decision="resume"`)}</div></div>`:resultBody(turn)}
-    ${trace(turn,r)}
+    ${changePanel(turn.change)}${trace(turn,r)}
     ${turn.tool&&!a?`<div class="answer-actions">${button("Helpful","feedback","check","text-btn",`data-id="${esc(turn.question_id)}" data-rating="1"`)}${button("Correct answer","feedback","ask","text-btn",`data-id="${esc(turn.question_id)}" data-rating="-1"`)}${data&&r.rows?.length&&turn.status==="success"?button("Power BI project","report","download","text-btn",`data-id="${esc(turn.question_id)}"`):""}${turn.status==="success"&&entry.question&&!entry.question.startsWith("/")&&!(s.pins||[]).some(p=>p.question===entry.question)?button("Pin","pin","plus","text-btn",`data-id="${esc(turn.question_id)}"`):""}${turn.plan&&turn.status==="success"?button("Schedule","schedule-report","clock","text-btn",`data-id="${esc(turn.question_id)}"`):""}${data&&(r.rows||r.predictions).length?button("Export CSV","export-csv","download","text-btn",`data-id="${esc(turn.question_id)}"`):""}${turn.status==="success"&&singleSql(r)&&!entry.question?.startsWith("/")?button("Save as verified query","save-example","check","text-btn",`data-id="${esc(turn.question_id)}"`):""}</div>`:""}
   </article>${followUps(entry,s)}</div>`;
 }
