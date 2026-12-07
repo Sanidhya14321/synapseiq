@@ -23,12 +23,12 @@ To verify the exact checked-in connector, run `bash automation/build_synapse_con
 
 ## Five-minute product demo
 
-Start the stack and have two browser sessions available for test users. Run the evaluation before presenting and retain the JSON result. In fixture mode, state up front that Azure data, jobs and model scoring are simulated. In Azure, run the live harness on an authorized synthetic workspace and use its timings.
+Start the stack and have two browser sessions available for test users. Run the evaluation before presenting and retain the JSON result. In fixture mode, state up front that warehouse data, jobs and model scoring are simulated. In Azure, run the live harness on an authorized synthetic workspace and use its timings.
 
 | Time | Demonstration |
 | --- | --- |
 | 0:00–0:30 | Show the sources in Synapse and describe the analyst’s wait for a new data product. The proposal’s two-to-three-day example is illustrative until a pilot supplies a baseline. |
-| 0:30–1:30 | Publish a dataset via `pl_ingest_returns` in Azure or the fixture event. Open the activity feed and ask about November returns. Expand the answer’s sources and SQL. |
+| 0:30–1:30 | Publish a dataset via the fixture event (`python -m automation.fixture_catalog publish returns_nov`). Open the activity feed and ask about November returns. Expand the answer’s sources and SQL. |
 | 1:30–2:15 | Use the South analyst, compare visible rows, and attempt a customer-email query. Show the policy decision and the recorded correlation. |
 | 2:15–3:15 | Score the synthetic return-risk model. Open the drift job’s approval, decide as the reviewer, and resume as the original requester. Observe the stable job ID and the terminal result. |
 | 3:15–4:15 | Opt in two related net-revenue questions and correct them. Start an on-demand Curator run from the admin surface, review the proposed view, publish, and open the stored baseline and candidate results. |

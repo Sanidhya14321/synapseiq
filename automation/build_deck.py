@@ -6,10 +6,10 @@ from pptx.dml.color import RGBColor
 from pptx.util import Inches, Pt
 
 MEDIA = Path("docs/demo/media")
-BG, FG, ACCENT, MUTED = RGBColor(0x0F, 0x11, 0x1A), RGBColor(0xF5, 0xF6, 0xFA), RGBColor(0x8B, 0x7C, 0xF6), RGBColor(0xA8, 0xAD, 0xC2)
+BG, FG, ACCENT, MUTED = RGBColor(0x10, 0x14, 0x18), RGBColor(0xEE, 0xF1, 0xF4), RGBColor(0xFF, 0xD8, 0x4A), RGBColor(0x9A, 0xA5, 0xB0)
 SLIDES = [
-    ("SynapseIQ", "Governed analytics and protected metric releases over Azure Synapse, built on the 2nd Brain Labs Synapse-generated MCP server",
-     None, ["Hackathon build · fixture profile with synthetic data · 6 December 2026"]),
+    ("SynapseIQ", "Governed analytics and protected metric releases on PostgreSQL, built on the 2nd Brain Labs Synapse-generated MCP server",
+     None, ["Hackathon build · runs locally on synthetic or real retail data · 7 December 2026"]),
     ("The problem", "One wrong metric definition silently misleads everyone who asks", None,
      ["Analysts ask in plain English; an AI agent picks a view and answers.",
       "If someone redefines net sales as gross order amount, every answer is wrong, and nobody notices.",
@@ -28,12 +28,12 @@ SLIDES = [
       "The backend itself refuses direct activation without a release (403)."]),
     ("Answers served by the release", "Analyst sees all regions; the South user sees only South, matching the oracle to the cent", "ask-analyst.png",
      ["Each answer names its release and rehearsal, plus a transport_trace of the generated-server calls."]),
-    ("Evidence", "Re-run of every gate on 6 December 2026", None,
-     ["Unit: curator 25, backend 42, experience 29 (+2 skipped), azure 20: all pass",
+    ("Evidence", "Re-run of every gate on 7 December 2026", None,
+     ["Unit tests: 99 pass, including PostgreSQL warehouse parity",
       "Fixture acceptance: e2e 15/15, held-out eval 96/96, policy red team 20/20 blocked, approvals 8/8, browser E2E across 5 roles plus mobile",
       "make judge-proof: 13/13 steps; receipt verified offline (python -m eval.check_receipt)",
       "CI green on main; Synapse connector parity is checked in CI",
-      "Not yet run: live Azure sandbox and authorized real-record extract"]),
+      "Real data (UCI Online Retail II on PostgreSQL 17): 10/10 checks match independent ground truth"]),
     ("Try it", "No account or key needed", None,
      ["make setup && make dev   → http://127.0.0.1:8002 (password local-demo)",
       "make judge-proof STATE=.synapseiq/<new-dir> PORT_BASE=8150",

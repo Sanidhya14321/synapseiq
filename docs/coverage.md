@@ -1,5 +1,7 @@
 # Proposal coverage
 
+> **Note (7 December 2026):** this page records the original Azure-based proposal. Azure Synapse, Spark, Functions and Bicep were removed in `6ccd8bd`; the warehouse is now PostgreSQL (`backend/warehouse.py`) and the agent reads through the 2nd Brain Labs Synapse-generated server. Rows that mention Azure describe that earlier design; see [architecture](architecture.md) for the current one.
+
 Owners refer to the four implementation workstreams. Fixture evidence uses synthetic providers. Azure evidence requires a deployed environment and configured identities. A check marked pending requires the external dependency in the verification column.
 
 ## Workflows and controls

@@ -5,6 +5,14 @@ Notable changes. The format follows [Keep a Changelog](https://keepachangelog.co
 ## [Unreleased]
 
 ### Changed
+- **Web workspace redesign.** The "audit report" look replaces the dark purple theme:
+  - light paper pages with an ink navigation rail and one yellow accent; dark mode follows the system setting
+  - Manrope, self-hosted so the strict CSP still holds
+  - every text size is 12.5px or larger; numeric columns are right-aligned with tabular figures
+  - the largest chart bar is highlighted; answers are framed as receipts with a compact action bar
+  - the sign-in page shows a real answer receipt; dialogs widen for tables; the sidebar is full height
+  - all accessible names are unchanged
+- Demo video, GIF, screenshots and slide deck re-recorded on the new UI, with Azure wording removed. README rewritten.
 - **PostgreSQL replaces Microsoft Azure Synapse.** Removed: `infra/` (Bicep), `synapse/` (SQL, pipelines, Spark), `functions/`, `ml/`, `tests/azure/`, the Synapse adapter, the ODBC driver, `automation/deploy.sh` and the ACR release workflow. Restore from `5468c84` if ever needed. The `azure` profile now means Entra ID identity only, and requires `SYNAPSEIQ_WAREHOUSE_URL`. Curator publishes views through governed backend events unless an external publisher URL is set. `automation/release.sh` pushes to any OCI registry.
 - Shared dependency versions are aligned across services: fastapi 0.165, httpx 0.29, mcp 1.30, azure-identity 1.27, uvicorn 0.54.
 

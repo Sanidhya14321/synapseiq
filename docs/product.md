@@ -1,5 +1,7 @@
 # Product and pilot
 
+> **Note (7 December 2026):** this page records the original Azure-based proposal. Azure Synapse, Spark, Functions and Bicep were removed in `6ccd8bd`; the warehouse is now PostgreSQL (`backend/warehouse.py`) and the agent reads through the 2nd Brain Labs Synapse-generated server. Rows that mention Azure describe that earlier design; see [architecture](architecture.md) for the current one.
+
 ## Customer and offer
 
 SynapseIQ targets enterprise analytics teams already running Azure Synapse. Retail is the initial vertical because returns, refund timing and product risk make business vocabulary and model drift visible in a five-minute workflow. The buyer is a data or analytics executive. The daily users are analysts and ML operators. A governance lead owns access and publication requirements.

@@ -113,7 +113,7 @@ fixture backend. The Azure planner and local fixture planner use different
 planning implementations.
 ## Web workspace
 
-Run `make dev` from the repository root and open `http://127.0.0.1:8002/`. The web routes in `ui/web.py` use the same authenticated LangGraph, MCP, and Curator services as Chainlit. Buildless frontend assets are in `ui/web/`. Azure deployments serve the same site and use the existing Entra sign-in. The user’s delegated token remains server-side.
+Run `make dev` from the repository root and open `http://127.0.0.1:8002/`. The web routes in `ui/web.py` use the same authenticated LangGraph, MCP, and Curator services as Chainlit. Buildless frontend assets are in `ui/web/`. The design intent (voice, palette, type, layout) is written at the top of `ui/web/site.css`: paper and ink with one yellow accent, self-hosted Manrope, tabular figures, and dark mode from the system setting. Deployments with Entra ID serve the same site with Entra sign-in. The user’s delegated token remains server-side.
 
 | Page | Supported features |
 | --- | --- |

@@ -44,7 +44,7 @@ async function session(browser, role, fn) {
   const browser = await chromium.launch({channel:"chrome",headless:true,slowMo:250});
   const clips = [];
   clips.push(await session(browser, "reviewer", async page => {
-    await caption(page, "SynapseIQ: governed analytics over Azure Synapse, exposed as MCP tools", 4000);
+    await caption(page, "SynapseIQ: governed analytics on PostgreSQL, served through 2nd Brain Labs Synapse", 4000);
     await route(page, "Data catalog");
     await caption(page, "The catalog lists only what this caller may read");
     await page.getByRole("searchbox",{name:"Search datasets"}).fill("order_facts");

@@ -45,7 +45,7 @@ The data owner needs to keep the access policy in force as the catalog changes.
 
 **SynapseIQ** publishes the catalog, enforces role and row policy, and returns SQL and lineage for each answer.
 
-**Azure Synapse** is the target data and compute platform. The walkthrough runs on a synthetic local fixture.
+**PostgreSQL** is the warehouse. The walkthrough runs on a synthetic local fixture; `make real-data` runs the same stack on real UCI Online Retail II records.
 
 ---
 

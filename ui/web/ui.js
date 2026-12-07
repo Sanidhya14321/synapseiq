@@ -75,7 +75,7 @@ export function button(label, action, glyph, style="secondary", attr="") {
 export function dataTable(rows, caption="Query results") {
   if (!rows.length) return empty("No matching rows", "Try a wider filter or a different measure.", "table");
   const columns = [...new Set(rows.slice(0,100).flatMap(Object.keys))];
-  return `<div class="table-wrap"><table aria-label="${esc(caption)}"><thead><tr>${columns.map(c=>`<th scope="col">${esc(word(c))}</th>`).join("")}</tr></thead><tbody>${rows.slice(0,100).map(row=>`<tr>${columns.map(c=>`<td class="${typeof row[c]==="number"?"numeric":""}">${esc(formatCell(c,row[c]))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${rows.length>100?`<p class="muted inset">Showing 100 of ${num(rows.length)} rows. Export for the complete result.</p>`:""}`;
+  return `<div class="table-wrap"><table aria-label="${esc(caption)}"><thead><tr>${columns.map(c=>`<th scope="col"${rows.slice(0,100).every(r=>r[c]==null||typeof r[c]==="number")&&rows.some(r=>typeof r[c]==="number")?' class="numeric"':""}>${esc(word(c))}</th>`).join("")}</tr></thead><tbody>${rows.slice(0,100).map(row=>`<tr>${columns.map(c=>`<td class="${typeof row[c]==="number"?"numeric":""}">${esc(formatCell(c,row[c]))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${rows.length>100?`<p class="muted inset">Showing 100 of ${num(rows.length)} rows. Export for the complete result.</p>`:""}`;
 }
 export function chartFor(rows) {
   if (rows.length<2 || rows.length>30) return "";
@@ -84,7 +84,7 @@ export function chartFor(rows) {
   const dimension=columns.find(c=>rows.every(r=>typeof r[c]==="string") && new Set(rows.map(r=>r[c])).size===rows.length);
   if (!measure || !dimension) return "";
   const max=Math.max(1,...rows.map(r=>Math.abs(r[measure])));
-  return `<div class="bars" aria-label="${esc(word(measure))} by ${esc(word(dimension))}">${rows.map(r=>`<div class="bar-row"><span>${esc(r[dimension])}</span><div class="bar-track"><i style="--fill:${Math.abs(r[measure])/max*100}%"></i></div><strong>${esc(formatCell(measure,r[measure]))}</strong></div>`).join("")}</div>`;
+  return `<div class="bars" aria-label="${esc(word(measure))} by ${esc(word(dimension))}">${rows.map(r=>`<div class="bar-row${Math.abs(r[measure])===max?" top":""}"><span>${esc(r[dimension])}</span><div class="bar-track"><i style="--fill:${Math.abs(r[measure])/max*100}%"></i></div><strong>${esc(formatCell(measure,r[measure]))}</strong></div>`).join("")}</div>`;
 }
 export const toolMeta = tool => tool?._meta || tool?.meta || {};
 export const recordData = record => record?.data || record || {};

@@ -1,1 +1,1 @@
-"""Integration harnesses for fixture and Azure SynapseIQ stacks."""
+"""Integration harnesses for fixture and PostgreSQL SynapseIQ stacks."""
