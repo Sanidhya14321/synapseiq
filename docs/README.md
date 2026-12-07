@@ -19,4 +19,5 @@
 
 - [Architecture](architecture.md), [configuration and accounts](configuration.md), [deployment](deployment.md), and [operations](operations.md)
 - [Proposal coverage](coverage.md) and [product and pilot materials](product.md)
+- [Review of 7 December 2026](review/2026-12-07.md): real-data run, Synapse status, stack assessment and market rating
 - [Demo runbook](demo/runbook.md), [pitch slides](demo/slides.md), [judge Q&A](demo/judge-qa.md), and [offline replay](demo/offline-replay.md)

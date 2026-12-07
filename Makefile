@@ -1,4 +1,4 @@
-.PHONY: setup check dev container-up container-down test test-curator test-e2e test-metadata-e2e test-web evaluate fixture-acceptance judge-proof live-check
+.PHONY: setup check dev container-up container-down test test-curator test-e2e test-metadata-e2e test-web evaluate fixture-acceptance judge-proof live-check real-data real-data-dev real-data-check
 
 setup:
 	uv venv --allow-existing --python 3.12 .venv/backend
@@ -53,3 +53,19 @@ container-up:
 
 container-down:
 	bash automation/container.sh down
+
+# Real public retail records (UCI Online Retail II, CC BY 4.0) on the local stack: no Azure needed.
+REAL ?= .synapseiq/real
+REAL_PORT_BASE ?= 8230
+real-data:
+	uv run -q --no-project --with openpyxl --with httpx python automation/real_data.py $(REAL)/catalog.json
+
+real-data-dev: check
+	@test -f $(REAL)/catalog.json || $(MAKE) real-data
+	SYNAPSEIQ_FIXTURE_CATALOG=$(abspath $(REAL))/catalog.json SYNAPSEIQ_WORKSPACES_FILE=$(abspath $(REAL))/workspaces.json \
+	SYNAPSEIQ_SPONSOR_TRACE=1 .venv/curator/bin/python -m automation.dev --state $(REAL)/state --port-base $(REAL_PORT_BASE)
+
+real-data-check:
+	.venv/chat/bin/python automation/real_data_check.py --catalog $(REAL)/catalog.json \
+	  --backend http://127.0.0.1:$(REAL_PORT_BASE) --chat http://127.0.0.1:$$(($(REAL_PORT_BASE)+2)) \
+	  --log $(REAL)/state/chat.log --report $(REAL)/report.json

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from azure.identity.aio import DefaultAzureCredential, get_bearer_token_provider
 from jsonschema import Draft202012Validator
-from openai import AsyncAzureOpenAI, OpenAIError
+from openai import AsyncAzureOpenAI, AsyncOpenAI, OpenAIError
 
 from agent.analytics import plan_analytics
 from agent.gateway import ServiceError
@@ -209,6 +209,38 @@ class AzurePlanner:
             return Plan(output["tool"], output["arguments"], variants=tuple(
                 (entry["label"][:100], entry["arguments"]) for entry in variants))
         return Plan(None, {}, "Which dataset or operation should I use?")
+
+
+class OpenAICompatiblePlanner(AzurePlanner):
+    """Same prompt, schema checks and refusals as AzurePlanner, against any OpenAI-compatible endpoint.
+
+    Runs the agent with a real LLM without Azure: Ollama (http://127.0.0.1:11434/v1), LM Studio, vLLM,
+    OpenAI or a gateway. The model must support JSON-object responses.
+    """
+
+    def __init__(self, *, http_client=None):
+        self.deployment = os.environ["SYNAPSEIQ_LLM_MODEL"]
+        self.credential = None
+        self.client = AsyncOpenAI(
+            base_url=os.environ.get("SYNAPSEIQ_LLM_BASE_URL", "http://127.0.0.1:11434/v1"),
+            api_key=os.environ.get("SYNAPSEIQ_LLM_API_KEY") or "local",
+            timeout=float(os.environ.get("SYNAPSEIQ_LLM_TIMEOUT", "60")), max_retries=1, http_client=http_client,
+        )
+
+    async def close(self):
+        await self.client.close()
+
+
+def make_planner(demo: bool):
+    """SYNAPSEIQ_PLANNER: demo (deterministic), azure (Azure OpenAI) or openai (any compatible endpoint)."""
+    choice = os.environ.get("SYNAPSEIQ_PLANNER") or ("demo" if demo else "azure")
+    if choice == "demo":
+        return DemoPlanner()
+    if choice == "azure":
+        return AzurePlanner()
+    if choice == "openai":
+        return OpenAICompatiblePlanner()
+    raise RuntimeError("SYNAPSEIQ_PLANNER must be demo, azure or openai.")
 
 
 class DemoPlanner:

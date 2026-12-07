@@ -149,6 +149,40 @@ async def test_live_planner_uses_the_same_scoped_catalog_via_real_sdk(monkeypatc
         await live.close()
 
 
+@pytest.mark.asyncio
+async def test_openai_compatible_planner_runs_without_azure(monkeypatch):
+    import json
+
+    from agent.planner import OpenAICompatiblePlanner, make_planner
+
+    tools = catalog()
+    seen = {}
+
+    async def transport(request):
+        seen.update(url=str(request.url), auth=request.headers.get("authorization"), body=json.loads(request.content))
+        return httpx.Response(200, json={"id": "local", "choices": [{"message": {"content": json.dumps({
+            "tool": "query_order_facts", "arguments": {
+                "group_by": ["segment"], "metrics": [{"op": "avg", "column": "order_amount", "alias": "avg_order_amount"}],
+            }})}}]})
+
+    monkeypatch.setenv("SYNAPSEIQ_LLM_MODEL", "llama3.1")
+    monkeypatch.setenv("SYNAPSEIQ_LLM_BASE_URL", "http://127.0.0.1:11434/v1")
+    monkeypatch.delenv("SYNAPSEIQ_LLM_API_KEY", raising=False)
+    live = OpenAICompatiblePlanner(http_client=httpx.AsyncClient(transport=httpx.MockTransport(transport)))
+    try:
+        question = "Average order amount for each customer segment"
+        assert await live.plan(question, tools, {"_discovered_tools": tools}, [], None) == await plan(question, tools=tools)
+        assert seen["url"] == "http://127.0.0.1:11434/v1/chat/completions" and seen["body"]["model"] == "llama3.1"
+        assert seen["body"]["response_format"] == {"type": "json_object"} and seen["auth"] == "Bearer local"
+    finally:
+        await live.close()
+    monkeypatch.setenv("SYNAPSEIQ_PLANNER", "demo")
+    assert isinstance(make_planner(False), DemoPlanner)
+    monkeypatch.setenv("SYNAPSEIQ_PLANNER", "gpt")
+    with pytest.raises(RuntimeError):
+        make_planner(True)
+
+
 def test_verifier_rejects_wrong_identity_shape_grain_and_source():
     contract = result_contract("query_orders", {"group_by": ["region"], "metrics": [
         {"op": "count", "alias": "order_count"}]}, {"source": "curated.orders"})

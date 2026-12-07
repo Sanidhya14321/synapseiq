@@ -5,6 +5,9 @@ Notable changes. The format follows [Keep a Changelog](https://keepachangelog.co
 ## [Unreleased]
 
 ### Added
+- **Real data locally**: `make real-data` builds a catalog from the public UCI Online Retail II transactions, `make real-data-dev` runs the full stack on it without Azure, and `make real-data-check` compares chat answers with independently computed ground truth. It also checks row scope, PII refusal, the approval gate, and Synapse-generated transport (9/9).
+- **Synapse server for any MCP client**: `python -m agent.synapse_stdio` serves the unedited Synapse-generated MCP server over stdio, under one caller's token, with backend policy enforced.
+- **OpenAI-compatible planner** (`SYNAPSEIQ_PLANNER=openai`): the Azure planner's prompt and checks against Ollama, LM Studio, vLLM or OpenAI.
 - **Demo media**: a silent captioned walkthrough video (`docs/demo/media/synapseiq-demo.{mp4,gif}`) recorded from a fresh fixture stack by `automation/record_demo.{cjs,py}`, and a slide deck (`docs/demo/SynapseIQ.pptx`, built by `automation/build_deck.py`). The fixture login now offers the `steward` role.
 - **Protected view releases.** These add private rehearsal in a disposable side backend through the Synapse-generated MCP server, graded by an independent integer-cent oracle (`eval/release_oracle.py`, frozen suite R01–R12 in `eval/release/`). Approval is revision-bound and must come from a reviewer other than the stager, enforced by the backend with compare-and-set. Rollback needs a binding. Ask answers carry `release` and `transport_trace`. `make judge-proof` produces a portable receipt that `python -m eval.check_receipt` verifies offline. A new fixture user, `steward`, completes the two-identity control.
 - **Scheduled reports with threshold alerts**: schedule an answered read hourly, daily or weekly, with an optional alert. The Curator scheduler (`CURATOR_REPORT_SECONDS`, default 60) asks the backend to run due reports. The backend runs each as its owner with the owner's current access, and a revoked grant suspends the report.
@@ -23,7 +26,9 @@ Notable changes. The format follows [Keep a Changelog](https://keepachangelog.co
 - Apple `container` launcher (`make container-up`, `PORT_BASE`).
 - MIT license, contributing guide, security policy, code of conduct, configuration reference, `.env.example`, PR and issue templates.
 
+
 ### Fixed
+- `COUNT(*)` in read-only SQL was always refused as `pii_policy`: sqlglot 28 keeps None-valued slots on `Star`. Regression test added.
 - A duplicate `schedule` UI action handler silently disabled the Curator digest **Run now** button (caught by the browser smoke test).
 - The PII scrubber corrupted about 1% of UUIDs in automation notices, which caused digest 422s.
 - Curator publication lock stuck after an interrupted approval: approvals now resume, and stale locks can be taken over after a TTL.

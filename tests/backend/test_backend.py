@@ -182,6 +182,16 @@ def test_order_by_select_alias_is_allowed_without_widening_column_access(client)
         assert call(client, "run_readonly_sql", {"sql": sql}).status_code in {403, 422}, sql
 
 
+def test_count_star_is_allowed_but_other_stars_are_not(client):
+    # Regression: sqlglot 28 keeps None-valued slots on Star, which made every COUNT(*) a pii_policy refusal.
+    ok = call(client, "run_readonly_sql", {"sql": "SELECT region, COUNT(*) AS n FROM curated.orders GROUP BY region"})
+    assert ok.status_code == 200, ok.text
+    assert sum(row["n"] for row in ok.json()["rows"]) > 0
+    for sql in ("SELECT * FROM curated.orders", "SELECT COUNT(o.*) FROM curated.orders o",
+                "SELECT o.* FROM curated.orders o"):
+        assert call(client, "run_readonly_sql", {"sql": sql}).status_code in {403, 422}, sql
+
+
 def test_rejections_carry_hints_without_revealing_restricted_columns(client):
     typo = call(client, "run_readonly_sql", {"sql": "SELECT categry FROM curated.orders"}).json()["error"]
     assert typo["code"] == "pii_policy" and "category" in typo["details"]["did_you_mean"]

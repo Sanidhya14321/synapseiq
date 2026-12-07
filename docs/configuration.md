@@ -55,6 +55,9 @@ Keep secrets in Key Vault or a secure file mount, never in the repo. Put the dep
 | `SYNAPSEIQ_BACKEND_URL`, `SYNAPSEIQ_CURATOR_URL` | service URLs |
 | `CHAINLIT_AUTH_SECRET` | session signing, ≥32 bytes (**secret**) |
 | `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_DEPLOYMENT`, `AZURE_OPENAI_API_VERSION` | planner model |
+| `SYNAPSEIQ_PLANNER` (`demo` in local mode, else `azure`) | `demo`: deterministic planner; `azure`: Azure OpenAI; `openai`: any OpenAI-compatible endpoint |
+| `SYNAPSEIQ_LLM_MODEL`, `SYNAPSEIQ_LLM_BASE_URL` (`http://127.0.0.1:11434/v1`), `SYNAPSEIQ_LLM_API_KEY`, `SYNAPSEIQ_LLM_TIMEOUT` (60) | model for `SYNAPSEIQ_PLANNER=openai` (Ollama, LM Studio, vLLM, OpenAI) |
+| `SYNAPSEIQ_TOKEN_FILE` / `SYNAPSEIQ_TOKEN`, `SYNAPSEIQ_BACKEND_URL` | caller and backend for the stdio Synapse server, `python -m agent.synapse_stdio` |
 | `OAUTH_AZURE_AD_CLIENT_ID`, `OAUTH_AZURE_AD_CLIENT_SECRET`, `OAUTH_AZURE_AD_TENANT_ID`, `OAUTH_AZURE_AD_SCOPES` | Chainlit Entra OAuth (**secret**) |
 | `SYNAPSEIQ_ENTRA_USER_SCOPE` | delegated scope requested for users |
 | `SYNAPSEIQ_CHAT_STATE` | checkpoint path (single replica unless distributed) |

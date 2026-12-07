@@ -165,7 +165,8 @@ def fallback(sql, datasets, config, grant):
             422, "sql_policy", "SQL uses syntax outside the supported read-only subset.")
     for node in nodes:
         if isinstance(node, exp.Star):
-            require(isinstance(node.parent, exp.Count) and not node.args,
+            # sqlglot keeps EXCEPT/REPLACE/RENAME slots on Star set to None, so test values, not keys.
+            require(isinstance(node.parent, exp.Count) and not any(node.args.values()),
                     403, "pii_policy", "Select individual readable columns.")
         if isinstance(node, exp.Literal):
             require(len(node.this) <= 512, 422, "sql_policy", "SQL literal exceeds the allowed size.")

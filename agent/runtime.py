@@ -15,7 +15,7 @@ from langgraph.types import Command
 from agent.config import Settings
 from agent.gateway import Actor, Gateway, ServiceError
 from agent.graph import Context, compile_graph, stable_id
-from agent.planner import AzurePlanner, DemoPlanner, choose_tools
+from agent.planner import AzurePlanner, choose_tools, make_planner
 from agent.sql_explain import explain_result
 from agent.synapse_connector import TRACE
 
@@ -381,7 +381,7 @@ class Experience:
 @asynccontextmanager
 async def open_experience(settings: Settings | None = None, planner=None, gateway=None):
     settings = settings or Settings.from_env()
-    planner = planner or (DemoPlanner() if settings.demo else AzurePlanner())
+    planner = planner or make_planner(settings.demo)
     settings.state_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     # SQLite files are readable only to the service owner in new deployments.
     settings.state_path.touch(mode=0o600, exist_ok=True)
