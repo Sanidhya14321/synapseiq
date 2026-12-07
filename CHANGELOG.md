@@ -5,6 +5,11 @@ Notable changes. The format follows [Keep a Changelog](https://keepachangelog.co
 ## [Unreleased]
 
 ### Added
+- README "Who it's for": a short clip, screenshot and MP4 for business users, analysts, developers and data owners, recorded by `automation/record_audiences.cjs` on a fresh `make app`.
+
+### Fixed
+- SQL mode now runs an analyst's own SELECT as written. Before, the local planner replaced it with retail SQL, which was denied on connected databases. The backend guard still enforces PII, scope and read-only.
+- Verified queries, evaluations and reports work on databases connected from the browser: service identities (Curator, evaluator, notifier) get their configured roles there, as `make connect` grants them.
 - **`make app`: SynapseIQ as a product.** Email sign-up, a shared sample workspace for every account, and persistent state in `.synapseiq/app`.
 - **Connect your data from the browser** (`backend/sources.py`; **Data & team** page; `POST/GET/DELETE /v1/sources`). Paste a PostgreSQL URL: SynapseIQ discovers the tables, withholds PII columns, creates a workspace while running and makes you its owner. URLs are Fernet-encrypted at rest (`SYNAPSEIQ_DATA_KEY` or a 0600 key file beside the store) and never returned. Connected databases come back after a restart. Each workspace is served by its own `Warehouse` through a per-workspace adapter `Router`.
 - **Invite teammates** (`/v1/workspaces/{ws}/members`): owners invite by email as analyst or owner. Memberships use the same email-derived identity as accounts, so an invite applies whether the person signs up before or after. Personal access tokens can't manage people.

@@ -254,6 +254,11 @@ PHRASE_TOOLS = {"query_orders", "query_order_facts", "query_return_facts", "quer
 class DemoPlanner:
     """Deterministic fixture intent routing for a local workspace."""
     async def plan(self, question: str, tools: list[dict], glossary: dict, history: list[dict], failure: str | None) -> Plan:
+        # An analyst's own SELECT runs as written; the backend SQL guard still enforces PII, scope and read-only.
+        statement = question.strip().rstrip(";").strip()
+        if (re.match(r"(?is)^(select|with)\s", statement) and ";" not in statement
+                and any(tool["name"] == "run_readonly_sql" for tool in tools)):
+            return Plan("run_readonly_sql", {"sql": statement})
         plan = await self._phrase_plan(question, tools, glossary, history, failure)
         # Phrase rules own the retail demo (including its deliberate clarifications); other databases fall back.
         phrase_domain = any(tool["name"] in PHRASE_TOOLS for tool in tools)

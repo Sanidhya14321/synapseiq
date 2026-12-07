@@ -65,11 +65,12 @@ def connected(tmp_path, request):
             admin.execute(f"DROP DATABASE {name} WITH (FORCE)")
 
 
-def ask(question):
+def ask(question, mode="auto"):
     rid = str(uuid.uuid4())
     return httpx.post(f"http://127.0.0.1:{PORT + 2}/v1/chat/shop/ask", timeout=90,
                       headers={"Authorization": "Bearer dev-analyst", "X-Request-ID": rid},
-                      json={"question": question, "thread_id": rid, "request_id": rid, "curator_opt_in": False}).json()
+                      json={"question": question, "thread_id": rid, "request_id": rid, "curator_opt_in": False,
+                            "mode": mode}).json()
 
 
 def truth(url, sql):
@@ -93,6 +94,11 @@ def test_connected_database_answers_plain_english_with_policy(connected):
         assert got == pytest.approx(truth(connected, sql)), question
     paid = ask("Average amount for paid invoices")["result"]["rows"][0]
     assert list(paid.values())[0] == pytest.approx(truth(connected, "SELECT 'x', AVG(amount) FROM invoices WHERE status='paid'")["x"])
+    own = ask("SELECT status, AVG(amount) AS avg_amount FROM public.invoices GROUP BY status", "sql")
+    assert own["status"] == "success", own.get("answer")  # an analyst's own SQL runs as written
+    assert {r["status"]: r["avg_amount"] for r in own["result"]["rows"]} == pytest.approx(
+        truth(connected, "SELECT status, AVG(amount) FROM invoices GROUP BY 1"))
+    assert ask("SELECT full_name, email FROM public.customers", "sql")["status"] != "success"
     unclear = ask("How are we doing?")
     assert unclear["status"] == "clarification" and unclear.get("choices")
     pii = httpx.post(f"http://127.0.0.1:{PORT}/v1/workspaces/shop/tools/run_readonly_sql", headers={"Authorization": "Bearer dev-analyst"},

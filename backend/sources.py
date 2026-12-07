@@ -93,8 +93,9 @@ def masked(url: str) -> str:
 
 
 class Sources:
-    def __init__(self, store, settings, aliases, router, catalog, database_url, route_id):
+    def __init__(self, store, settings, aliases, router, catalog, database_url, route_id, auth=None):
         self.store, self.settings, self.aliases, self.router, self.catalog = store, settings, aliases, router, catalog
+        self.auth = auth
         self.cipher, self.route_id = _cipher(database_url), route_id
 
     # Memberships -------------------------------------------------------------------------------------------
@@ -153,6 +154,21 @@ class Sources:
         self.router.connected[workspace] = adapter
         self.settings[workspace] = {**data["settings"], "label": data["name"]}
         self.aliases[self.route_id(workspace)] = workspace
+        self._services(workspace, add=True)
+
+    def _services(self, workspace, add):
+        """Service identities (Curator, evaluator, notifier) keep their configured roles on connected workspaces,
+        as `make connect` grants them, so verified queries, evaluations and reports work there too."""
+        for config in (self.auth.grants.values() if self.auth else ()):
+            spaces = config.setdefault("workspaces", {})
+            if config.get("user") and not any("evaluator" in g.get("roles", []) for g in spaces.values()):
+                continue
+            if not add:
+                spaces.pop(workspace, None)
+                continue
+            roles = sorted({role for name, grant in spaces.items() if name != workspace for role in grant.get("roles", [])})
+            if roles:
+                spaces[workspace] = {"roles": roles}
 
     def load(self):
         """Re-register every connected database after a restart."""
@@ -206,5 +222,6 @@ class Sources:
             self.store.put(conn, SPACE, "sources", workspace, actor, correlation,
                            {**found["data"], "removed": True, "url": ""}, expected_version=found["version"])
         self.router.connected.pop(workspace, None)
+        self._services(workspace, add=False)
         self.settings.pop(workspace, None)
         self.aliases.pop(self.route_id(workspace), None)

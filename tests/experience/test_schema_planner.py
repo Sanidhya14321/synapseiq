@@ -32,3 +32,14 @@ async def test_schema_planner_never_reaches_pii_and_admits_what_it_cannot_plan()
     emails = await plan("Count customers by email")
     assert "email" not in str(emails.arguments)  # PII columns are absent from the generated schema
     assert (await plan("How are we doing?")).tool is None
+
+
+def test_an_analysts_own_select_runs_as_written():
+    import asyncio
+    from agent.planner import DemoPlanner
+    tools = TOOLS + [{"name": "run_readonly_sql", "inputSchema": {"type": "object", "properties": {"sql": {"type": "string"}}}}]
+    sql = "SELECT status, AVG(amount) AS avg_amount FROM public.invoices GROUP BY status"
+    plan = asyncio.run(DemoPlanner().plan(sql + ";", tools, {}, [], None))
+    assert (plan.tool, plan.arguments) == ("run_readonly_sql", {"sql": sql})
+    assert asyncio.run(DemoPlanner().plan("select a from t; drop table t", tools, {}, [], None)).arguments.get("sql") != \
+        "select a from t; drop table t"

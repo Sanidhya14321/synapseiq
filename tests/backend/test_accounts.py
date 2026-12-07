@@ -142,6 +142,8 @@ def test_connect_a_database_from_the_api_and_keep_it_across_restarts(open_signup
         assert schema_plan("Count tickets by priority", tools) == ("query_tickets", {
             "metrics": [{"op": "count", "alias": "count"}], "group_by": ["priority"]})
         assert schema_plan("How many tickets per team", tools)[1]["group_by"] == ["team"]
+        assert "support_desk" in [w["id"] for w in client.get(  # the Curator service can work here too
+            "/v1/workspaces", headers={"Authorization": "Bearer fixture-curator"}).json()["workspaces"]]
         ben_signed = signup(client, "ben@acme.com")
         assert ben_signed.status_code == 200
         ben = bearer(client, "ben@acme.com")

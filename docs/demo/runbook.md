@@ -54,6 +54,8 @@ ffmpeg -i .synapseiq/video/*.webm -c:v libx264 -crf 23 -pix_fmt yuv420p -movflag
 ffmpeg -i .synapseiq/video/*.webm -vf "fps=8,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer" docs/demo/media/synapseiq-demo.gif
 ```
 
+**Per-audience clips** (`docs/demo/media/for-{owner,business,analyst,developer}.{mp4,gif,png}`). Run `node automation/record_audiences.cjs <postgres-url> .synapseiq/audiences` on a fresh `make app`, then encode each `<scene>/<scene>.webm` with the same two ffmpeg commands (GIF at `fps=7,scale=880:-1`). `SCENES=owner,analyst` records a subset; the owner scene must run first, because it invites the others.
+
 The recorder blurs the MCP configuration, because it contains local paths. Use a database without real personal data.
 
 **Governance story** (protected release blocked, then approved by a second reviewer). The video needs Playwright's ffmpeg (`npx playwright install ffmpeg` in `ui/.state/browser`). Converting to MP4/GIF needs any ffmpeg, for example `imageio-ffmpeg`.

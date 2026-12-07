@@ -298,7 +298,7 @@ def create_app(settings=None, adapter=None):
     interval = max(1, int(os.environ.get("SYNAPSEIQ_POLL_SECONDS", "300")))
     catalog = Catalog(store, source, settings, max(interval * 3, 10))
     tools = Tools(catalog, source, store, settings)
-    sources = Sources(store, settings, aliases, source, catalog, database, route_id)
+    sources = Sources(store, settings, aliases, source, catalog, database, route_id, auth)
     auth.membership_lookup = sources.memberships
     subscriptions = Subscriptions(store, tools, auth)
     rehearsals = Rehearsals(store, auth, settings, Path(os.environ.get(
