@@ -124,6 +124,21 @@ def group_dimensions(text):
     return list(dict.fromkeys(plurals.get(item, item) for item in requested))
 
 
+GRAIN_WORDS = {"daily": "day", "weekly": "week", "monthly": "month", "quarterly": "quarter", "yearly": "year",
+               "annual": "year", "annually": "year"}
+
+
+def time_grain(text):
+    """'by month', 'per week', 'monthly', 'each quarter', 'over time'/'trend' (month) -> typed time_grain."""
+    if match := re.search(r"\b(?:by|per|each|every|for each|across)\s+(day|week|month|quarter|year)s?\b", text):
+        return match[1]
+    if match := re.search(r"\b(daily|weekly|monthly|quarterly|yearly|annual|annually)\b", text):
+        return GRAIN_WORDS[match[1]]
+    if re.search(r"\b(?:over time|trend|trends|trending|time series)\b", text):
+        return "month"
+    return None
+
+
 @dataclass(frozen=True)
 class Ranking:
     limit: int | None
@@ -340,6 +355,7 @@ def projection_request(text, sources, names, filters, periods, make_period_filte
                   r"\s+(?:is\s+)?(?:at least|at most|over|under|above|below|greater than|less than|equals|between)")
     target = re.split(boundaries + (r"|by)\b" if ranking else r")\b"), text, maxsplit=1)[0]
     projection = referenced_fields(target)
+    named_fields = bool(projection)
     if not projection:
         entity = re.search(
             r"\b(?:which|list|show|display|top\s+\d+|bottom\s+\d+)\s+"
@@ -353,6 +369,10 @@ def projection_request(text, sources, names, filters, periods, make_period_filte
     if ranking and len(rank_fields) != 1:
         return clarification("Which available field should I use to rank those rows?")
     sort_field = rank_fields[0] if rank_fields else None
+    if sort_field and not named_fields and sort_field not in projection:
+        # "Top 10 orders by amount" names an entity, not fields: show the value the rows are ranked by.
+        # Named fields ("Top 2 order IDs by amount") are returned exactly as requested.
+        projection = [*projection, sort_field]
     if len(periods) > 1:
         return clarification("Choose one period for this row listing.")
     here = re.findall(QUALIFIED, text)
@@ -446,7 +466,9 @@ def plan_analytics(text, tools, glossary, filters, periods, make_period_filters,
     if reasons:
         filters = [*filters, {"column": "reason", "op": "in" if len(reasons) > 1 else "eq",
                               "value": reasons if len(reasons) > 1 else reasons[0]}]
-    if projected := projection_request(text, sources, names, filters, periods, make_period_filters, where_sql, ranking):
+    grain = time_grain(text)
+    if not grain and (projected := projection_request(text, sources, names, filters, periods, make_period_filters,
+                                                      where_sql, ranking)):
         return projected
     # An approved definition takes precedence over fixture vocabulary.
     if ranking and ranking.dimension and ranking.measure and not re.search(
@@ -462,6 +484,11 @@ def plan_analytics(text, tools, glossary, filters, periods, make_period_filters,
         requested = [glossary_match(piece, glossary, sources) or fixture_metric(piece) for piece in pieces]
     if problem := next((item for item in requested if isinstance(item, Analytics)), None):
         return problem
+    if grain and not any(requested) and (noun := re.search(r"\b(orders|returns|refunds|customers)\b", text)):
+        # "Orders by month" names no measure: count the entity per bucket.
+        counted = fixture_metric(f"number of {noun[1]}")
+        if counted and not isinstance(counted, Analytics):
+            requested = [counted]
     dimensions = group_dimensions(text)
     if not dimensions and not ranking and re.search(r"\b(?:grouped|split|broken down) by\b", text):
         return clarification("Which available dimension should I group by?")
@@ -500,12 +527,12 @@ def plan_analytics(text, tools, glossary, filters, periods, make_period_filters,
     qualified = re.findall(QUALIFIED, text)
     if qualified and any(ref not in {metric.source, *metric.alternatives} for ref in qualified):
         return clarification("The specified dataset does not match this measure's grain. Which source should I use?")
-    if not siblings and not qualified and (review := reviewed_view(sources, names, metric, dimensions, filters, periods, ranking)):
+    if not siblings and not qualified and not grain and (review := reviewed_view(sources, names, metric, dimensions, filters, periods, ranking)):
         return review
     if metric.condition:
         filters = [*filters, metric.condition]
     required = {*(item.field for item in requested), *dimensions, *(predicate["column"] for predicate in filters)}
-    if periods:
+    if periods or grain:
         required.add(metric.date_field)
     explicitly_joined = bool(re.search(r"\bjoin(?:ed|ing)?\b", text))
     candidates = [sources.get(name) for name in (metric.source, *metric.alternatives)
@@ -520,6 +547,8 @@ def plan_analytics(text, tools, glossary, filters, periods, make_period_filters,
             args = {"metrics": [{"op": item.op, "column": item.field, "alias": item.alias} for item in requested]}
             if dimensions:
                 args["group_by"] = dimensions
+            if grain:
+                args["time_grain"] = {"column": metric.date_field, "grain": grain}
             if filters:
                 args["filters"] = filters
             args = ordered_arguments(source, args, ranking, rank_metric.alias if rank_metric else None, dimensions)
@@ -534,6 +563,8 @@ def plan_analytics(text, tools, glossary, filters, periods, make_period_filters,
                     return Analytics(source.tool, variants[0][1] if variants else args)
                 return Analytics(source.tool, args, variants=variants)
 
+    if grain:
+        return clarification(f"Which dataset should I use to show that measure by {grain}?")
     if "run_readonly_sql" not in names:
         return clarification("This analysis needs a reviewed dataset at the requested grain.")
     if len(periods) > 1:

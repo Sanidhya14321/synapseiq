@@ -183,6 +183,14 @@ async def test_openai_compatible_planner_runs_without_azure(monkeypatch):
         make_planner(True)
 
 
+def test_verifier_expects_the_time_bucket_column():
+    contract = result_contract("query_orders", {"time_grain": {"column": "order_date", "grain": "month"},
+                                                "group_by": ["region"],
+                                                "metrics": [{"op": "count", "alias": "n"}]}, {"source": "curated.orders"})
+    assert contract["groups"] == ["order_date_month", "region"]
+    assert contract["fields"] == ["order_date_month", "region", "n"] and not contract["one_row"]
+
+
 def test_verifier_rejects_wrong_identity_shape_grain_and_source():
     contract = result_contract("query_orders", {"group_by": ["region"], "metrics": [
         {"op": "count", "alias": "order_count"}]}, {"source": "curated.orders"})
@@ -217,6 +225,12 @@ async def test_ranked_groups_and_ranked_projected_rows():
     assert hidden.tool == "run_readonly_sql"
     assert "TOP (2) s0.order_id FROM" in hidden.arguments["sql"]
     assert "ORDER BY s0.order_amount DESC" in hidden.arguments["sql"]
+    entity = await plan("Top 10 orders by order amount")
+    assert entity.tool == "query_orders" and entity.arguments["columns"] == ["order_id", "order_amount"]
+    monthly = await plan("Monthly net sales by region")
+    assert monthly.arguments["time_grain"] == {"column": "order_date", "grain": "month"}
+    assert monthly.arguments["group_by"] == ["region"]
+    assert (await plan("Orders by week")).arguments["metrics"][0]["op"] == "count"
     assert (await plan("Top 3 customer segments")).tool is None
     assert (await plan("Top 2 order IDs by order amount", mode="typed")).tool is None
     minimal = [item for item in catalog() if item["name"] not in {"query_orders", "query_order_facts"}]

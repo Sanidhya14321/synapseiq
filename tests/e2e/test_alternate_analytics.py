@@ -16,7 +16,7 @@ MODES = ("auto", "typed", "sql")
 
 
 def reference_cases():
-    fixture = json.loads((ROOT / "synapse/fixtures/retail.json").read_text())
+    fixture = json.loads((ROOT / "eval/fixtures/retail_seed.json").read_text())
     orders = {row["order_id"]: row for row in fixture["orders"]}
     segments = {row["customer_id"]: row["segment"] for row in fixture["customers"]}
     expenses = defaultdict(float)

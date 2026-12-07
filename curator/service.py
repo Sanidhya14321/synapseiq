@@ -133,7 +133,7 @@ class Curator:
     def _diagnose(self, workspace: str, run: str, actor: str, correlation: str,
                   observations: list[dict], known: set[str]) -> list[dict]:
         candidates: dict[tuple, dict] = {}
-        if not self.clients.local and len(observations) >= 2:
+        if not self.clients.local and getattr(self.clients, "deployment", "") and len(observations) >= 2:
             vectors = self.clients.embeddings([" ".join(sorted(row["terms"]))[:500] for row in observations], correlation)
             indexed = {row["id"]: row for row in observations}
             groups = [[indexed[item] for item in group if item in indexed] for group in self.clients.spark_clusters({
@@ -231,7 +231,8 @@ class Curator:
             request["target_revision"] = proposal.get("previous_revision")
         else:
             request["definition"] = proposal["definition"]
-        if self.clients.local:
+        if self.clients.local or not getattr(self.clients, "deployment", ""):
+            # Governed backend events publish views (fixture and PostgreSQL warehouse); no external publisher.
             if action == "validate":
                 schemas = {item["name"] for item in self.clients.tools(workspace, correlation)}
                 if "query_" + proposal["definition"]["source"].split(".")[-1] not in schemas:

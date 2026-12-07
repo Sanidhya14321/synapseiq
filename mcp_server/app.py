@@ -25,7 +25,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from backend import records
-from backend.adapters import Azure, FIXTURES, Fixture
+from backend.adapters import FIXTURES, Fixture
 from backend.auth import Auth, PolicyError, identifier, require
 from mcp_server.catalog import Catalog, sql_name
 from mcp_server.relationships import RETAIL_VIEWS, sources_allowed
@@ -239,7 +239,12 @@ def create_app(settings=None, adapter=None):
         raise ValueError("Azure mode requires a Postgres database")
     auth = Auth(profile)
     store = Store(database)
-    source = adapter or (Azure(settings) if profile == "azure" else Fixture())
+    if adapter is None and os.environ.get("SYNAPSEIQ_WAREHOUSE_URL"):
+        from backend.warehouse import Warehouse
+        adapter = Warehouse(os.environ["SYNAPSEIQ_WAREHOUSE_URL"])
+    if adapter is None and profile == "azure":
+        raise ValueError("Entra ID (azure) mode requires SYNAPSEIQ_WAREHOUSE_URL for the PostgreSQL warehouse")
+    source = adapter or Fixture()
     source.store = store
     interval = max(1, int(os.environ.get("SYNAPSEIQ_POLL_SECONDS", "300")))
     catalog = Catalog(store, source, settings, max(interval * 3, 10))
@@ -370,6 +375,7 @@ def create_app(settings=None, adapter=None):
 
     @app.get("/v1/workspaces")
     def workspaces(request: Request):
+        """List the SynapseIQ workspaces this caller can use, with the caller's roles in each."""
         who = auth.authenticate(request.headers.get("Authorization"))
         correlation(request)
         return {"actor": who.actor, "user": who.user, "workspaces": [
@@ -519,11 +525,13 @@ def create_app(settings=None, adapter=None):
 
     @app.get("/v1/workspaces/{workspace}/approvals")
     def list_approvals(workspace: str, request: Request, limit: int = Query(50, ge=1, le=100)):
+        """List recent approval requests for paused governed jobs that this caller may see."""
         workspace, who = workspace_access(request, workspace, *WORKSPACE_ROLES)
         return {"approvals": tools.approvals(workspace, who, limit)}
 
     @app.get("/v1/workspaces/{workspace}/approvals/{approval_id}")
     def get_approval(workspace: str, approval_id: str, request: Request):
+        """Read one approval request: pending, approved or declined. Once approved, repeat the paused call with this approval_id."""
         workspace, who = workspace_access(request, workspace)
         return tools.approval(workspace, who, approval_id, correlation(request))
 
@@ -553,6 +561,7 @@ def create_app(settings=None, adapter=None):
 
     @app.get("/v1/workspaces/{workspace}/glossary")
     def glossary(workspace: str, request: Request):
+        """Read reviewed business definitions and reviewer-verified example questions with SQL for tables this caller may read."""
         workspace, who = workspace_access(request, workspace, *WORKSPACE_ROLES)
         grant = who.access(workspace)
         allowed, _, _, _ = catalog.view(workspace, grant)

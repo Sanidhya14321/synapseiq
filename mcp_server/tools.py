@@ -380,7 +380,7 @@ class Tools:
 
     def _query_cost(self, config, datasets, visible):
         costs = config.get("scan_estimates_usd", {})
-        default = config.get("default_scan_estimate_usd", 0 if self.adapter.mode == "fixture" else None)
+        default = config.get("default_scan_estimate_usd", 0 if self.adapter.mode in ("fixture", "database") else None)
         def estimate(dataset):
             value = costs.get(dataset["id"], default)
             require(isinstance(value, (int, float)) and 0 <= value < float("inf"),

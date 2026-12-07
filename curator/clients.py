@@ -1,4 +1,4 @@
-"""HTTP adapters for the governed store, Azure deployment and chat evaluation."""
+"""HTTP adapters for the governed store, optional view publisher and chat evaluation."""
 from __future__ import annotations
 
 import base64

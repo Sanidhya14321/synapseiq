@@ -7,7 +7,7 @@ Thanks for helping. This guide covers the local loop, the checks a change must p
 Requirements: Python 3.12, [uv](https://docs.astral.sh/uv/), Make, and Node 20+ with Playwright for the browser smoke test.
 
 ```sh
-make setup   # four venvs under .venv/: backend, curator, chat, azure
+make setup   # three venvs under .venv/: backend, curator, chat
 make dev     # fixture stack: backend :8000, curator :8001, web :8002
 ```
 
@@ -33,7 +33,7 @@ CI runs `make fixture-acceptance` on every push. Keep it green.
 - **Curator changes are reviewed and evaluated.** Anything that alters what the agent knows (glossary, views, verified queries) is a proposal that a reviewer approves, the evaluator scores, and the curator rolls back automatically on regression.
 - **Tests with behaviour.** Add a regression test for every fix. Put fixture-only behaviour behind the fixture profile and say so in the docs.
 - **Docs.** User-visible changes update `README.md`, `ui/README.md` or `docs/operations.md`, and `CHANGELOG.md` under *Unreleased*.
-- **Secrets.** Never commit `.env` files, tokens or Azure parameter files. Keep `azure-parameters.json` outside the repository.
+- **Secrets.** Never commit `.env` files, tokens, warehouse URLs with passwords or workspace manifests for real tenants.
 
 ## Commits and reviews
 

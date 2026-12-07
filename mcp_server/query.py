@@ -17,6 +17,7 @@ Literal Neg Null Boolean Star EQ NEQ GT GTE LT LTE And Or Not In Between Is Like
 Paren Add Sub Mul Div Mod Distinct Count Sum Min Max Avg
 """.split())
 COMPARISONS = {"eq": "=", "ne": "<>", "lt": "<", "lte": "<=", "gt": ">", "gte": ">="}
+TIME_GRAINS = ("day", "week", "month", "quarter", "year")
 
 
 @dataclass
@@ -78,8 +79,13 @@ def query_schema(dataset, maximum):
                {"count", "count_distinct"} if kind == "boolean" else {"count", "count_distinct", "min", "max"})
         metrics.append(obj({"op": choice(ops), "column": {"const": column},
                             "alias": output_alias}, ("op", "column")))
+    dates = [column for column, kind in columns.items() if kind in {"date", "datetime"}]
+    grain = ({"time_grain": {**obj({"column": choice(dates), "grain": choice(TIME_GRAINS)}, ("column", "grain")),
+                             "description": "Bucket a date column (output column <column>_<grain>, ISO date of the "
+                                            "bucket start; weeks start Monday) and group by it first. Needs metrics."}}
+             if dates else {})
     return obj({"columns": {**array(choice(columns), 30, 1), "uniqueItems": True},
-                "group_by": {**array(choice(columns), 8), "uniqueItems": True},
+                "group_by": {**array(choice(columns), 8), "uniqueItems": True}, **grain,
                 "filters": array({"oneOf": filters} if filters else {"not": {}}, 16),
                 "metrics": array({"oneOf": metrics}, 8),
                 "order_by": array(obj({"column": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"},
@@ -95,11 +101,24 @@ def compile_query(dataset, arguments, config, grant):
     metrics = arguments.get("metrics", [])
     explicit = arguments.get("columns", [])
     require(not explicit or not (metrics or group), 422, "invalid_query", "Use columns or grouped metrics.")
-    require(not group or metrics, 422, "invalid_query", "Grouping requires metrics.")
+    bucket = arguments.get("time_grain")
+    require(not (group or bucket) or metrics, 422, "invalid_query", "Grouping requires metrics.")
     selection = group if metrics else explicit or list(columns)[:30]
     select = [quoted(name) for name in selection]
     names = {name.lower() for name in selection}
     output_names = set(selection)
+    grouping = [quoted(name) for name in group]
+    if bucket:
+        column, grain = bucket.get("column"), bucket.get("grain")
+        require(columns.get(column) in {"date", "datetime"} and grain in TIME_GRAINS, 422, "invalid_query",
+                "time_grain needs a readable date column and one of day, week, month, quarter, year.")
+        alias = f"{column}_{grain}"
+        require(alias.lower() not in names, 422, "invalid_query", "Use unique output names.")
+        expression = f"CAST(DATETRUNC({grain.upper()}, {quoted(column)}) AS DATE)"
+        select.insert(0, f"{expression} AS {quoted(alias)}")
+        grouping.insert(0, expression)
+        names.add(alias.lower())
+        output_names.add(alias)
     for metric in metrics:
         column = metric.get("column")
         op = metric["op"]
@@ -137,9 +156,9 @@ def compile_query(dataset, arguments, config, grant):
     sql = f"SELECT TOP ({limit}) {', '.join(select)} FROM {source}"
     if where:
         sql += " WHERE " + " AND ".join(where)
-    if group:
-        sql += " GROUP BY " + ", ".join(quoted(name) for name in group)
-    order = arguments.get("order_by", [])
+    if grouping:
+        sql += " GROUP BY " + ", ".join(grouping)
+    order = arguments.get("order_by", []) or ([{"column": f"{bucket['column']}_{bucket['grain']}"}] if bucket else [])
     if order:
         require(all(entry["column"] in output_names for entry in order),
                 422, "invalid_query", "Sort by a selected column.")

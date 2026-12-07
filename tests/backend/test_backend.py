@@ -182,6 +182,29 @@ def test_order_by_select_alias_is_allowed_without_widening_column_access(client)
         assert call(client, "run_readonly_sql", {"sql": sql}).status_code in {403, 422}, sql
 
 
+def test_time_grain_buckets_dates_and_respects_row_scope(client):
+    args = {"time_grain": {"column": "order_date", "grain": "month"},
+            "metrics": [{"op": "sum", "column": "order_amount", "alias": "total"}]}
+    analyst = call(client, "query_orders", args)
+    assert analyst.status_code == 200, analyst.text
+    rows = analyst.json()["rows"]
+    assert [row["order_date_month"] for row in rows] == sorted({row["order_date_month"] for row in rows})
+    assert all(row["order_date_month"].endswith("-01") for row in rows)
+    raw = call(client, "query_orders", {"columns": ["order_date", "order_amount"], "limit": 1000}).json()["rows"]
+    expected = {}
+    for row in raw:
+        expected[row["order_date"][:7] + "-01"] = expected.get(row["order_date"][:7] + "-01", 0) + row["order_amount"]
+    assert {row["order_date_month"]: row["total"] for row in rows} == expected
+    week = call(client, "query_orders", {**args, "time_grain": {"column": "order_date", "grain": "week"}}).json()["rows"]
+    from datetime import date
+    assert all(date.fromisoformat(row["order_date_week"]).weekday() == 0 for row in week)
+    south = call(client, "query_orders", {**args, "group_by": ["region"]}, "south").json()["rows"]
+    assert {row["region"] for row in south} == {"South"}
+    for bad in ({"column": "region", "grain": "month"}, {"column": "order_date", "grain": "hour"}):
+        assert call(client, "query_orders", {**args, "time_grain": bad}).status_code == 422
+    assert call(client, "query_orders", {"time_grain": args["time_grain"]}).status_code == 422
+
+
 def test_count_star_is_allowed_but_other_stars_are_not(client):
     # Regression: sqlglot 28 keeps None-valued slots on Star, which made every COUNT(*) a pii_policy refusal.
     ok = call(client, "run_readonly_sql", {"sql": "SELECT region, COUNT(*) AS n FROM curated.orders GROUP BY region"})

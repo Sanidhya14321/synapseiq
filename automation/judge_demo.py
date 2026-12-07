@@ -30,7 +30,7 @@ def ask(client, actor, question, thread):
 
 def expected_returns():
     """Join source orders and returns independently of the agent, catalog and query tool."""
-    source = json.loads((ROOT / "synapse/fixtures/retail.json").read_text())
+    source = json.loads((ROOT / "eval/fixtures/retail_seed.json").read_text())
     regions = {row["order_id"]: row["region"] for row in source["orders"]
                if row["order_date"].startswith("2026-11-")}
     return {row["return_id"]: (regions[row["order_id"]], Decimal(str(row["refund_amount"])))

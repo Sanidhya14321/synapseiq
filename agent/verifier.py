@@ -188,6 +188,8 @@ def result_contract(tool: str, arguments: Record, metadata: Record) -> Record:
     if not tool.startswith("query_"):
         return {}
     groups = arguments.get("group_by", [])
+    if isinstance(bucket := arguments.get("time_grain"), dict) and bucket.get("column") and bucket.get("grain"):
+        groups = [f"{bucket['column']}_{bucket['grain']}", *groups]  # the backend's bucket column comes first
     metrics = arguments.get("metrics", [])
     projection = arguments.get("columns", [])
     if projection and isinstance(review := metadata.get("reviewed_view"), dict):

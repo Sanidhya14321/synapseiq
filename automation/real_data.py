@@ -8,7 +8,7 @@ runs on real records instead of the synthetic fixture rows. No Azure account is 
   make real-data                      # downloads, converts and builds .synapseiq/real/{catalog,workspaces}.json
   make real-data-dev                  # local stack on that data (ports 8230-8232)
   make real-data-check                # asks questions and compares answers with ground truth
-  python automation/real_data.py [retail_2011.csv] .synapseiq/real/catalog.json [--start 2011-09-01 --end 2011-12-01]
+  python -m automation.real_data [retail_2011.csv] .synapseiq/real/catalog.json [--start 2011-09-01 --end 2011-12-01]
   SYNAPSEIQ_FIXTURE_CATALOG=.synapseiq/real/catalog.json \
   SYNAPSEIQ_WORKSPACES_FILE=.synapseiq/real/workspaces.json make dev
 
@@ -200,16 +200,61 @@ def catalog(data: dict, start: str, end: str, template: Path = TEMPLATE) -> dict
     return result
 
 
+PG_TYPES = {"integer": "bigint", "number": "numeric(14,2)", "boolean": "boolean", "date": "date",
+            "datetime": "timestamp", "string": "text"}
+INDEXES = {"curated.orders": ("order_id", "customer_id", "region", "order_date"),
+           "curated.returns": ("order_id", "region"), "curated.customers": ("customer_id", "region"),
+           "curated.regions": ("region_name",)}
+
+
+def load_postgres(result: dict, url: str, reader: str = "synapseiq_reader", workspace_id: str = "retail") -> None:
+    """Load one workspace's tables into PostgreSQL (replacing them), index join keys, grant a read-only role."""
+    import psycopg
+
+    with psycopg.connect(url) as conn:
+        for workspace in [result[workspace_id]]:
+            for dataset in workspace["datasets"]:
+                if dataset.get("view"):
+                    continue  # reviewed views stay governed definitions, expanded by backend/warehouse.py
+                schema, name = dataset["schema"], dataset["name"]
+                columns = ", ".join(f'"{c["name"]}" {PG_TYPES.get(c["type"], "text")}' for c in dataset["columns"])
+                conn.execute(f'CREATE SCHEMA IF NOT EXISTS "{schema}"')
+                conn.execute(f'DROP TABLE IF EXISTS "{schema}"."{name}"')
+                conn.execute(f'CREATE TABLE "{schema}"."{name}" ({columns})')
+                with conn.cursor().copy(f'COPY "{schema}"."{name}" FROM STDIN') as copy:
+                    for row in dataset.get("rows", []):
+                        copy.write_row(row)
+                present = {c["name"] for c in dataset["columns"]}
+                for column in (c for c in INDEXES.get(f"{schema}.{name}", ()) if c in present):
+                    conn.execute(f'CREATE INDEX ON "{schema}"."{name}" ("{column}")')
+        conn.execute(f"DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{reader}') THEN "
+                     f"CREATE ROLE {reader} LOGIN; END IF; END $$")
+        for schema in {d["schema"] for d in result[workspace_id]["datasets"]}:
+            conn.execute(f'GRANT USAGE ON SCHEMA "{schema}" TO {reader}')
+            conn.execute(f'GRANT SELECT ON ALL TABLES IN SCHEMA "{schema}" TO {reader}')
+            conn.execute(f'ALTER DEFAULT PRIVILEGES IN SCHEMA "{schema}" GRANT SELECT ON TABLES TO {reader}')
+    with psycopg.connect(url, autocommit=True) as conn:
+        conn.execute("ANALYZE")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("csv", type=Path, nargs="?", help="exported CSV; omit to download the public source")
     parser.add_argument("output", type=Path)
     parser.add_argument("--start", default="2011-09-01")
     parser.add_argument("--end", default="2011-12-01")
+    parser.add_argument("--postgres", help="also load the tables into this PostgreSQL URL and write catalog-meta.json")
     args = parser.parse_args()
     data = build(args.csv or download(args.output.parent / "source"), args.start, args.end)
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(catalog(data, args.start, args.end)))
+    result = catalog(data, args.start, args.end)
+    args.output.write_text(json.dumps(result))
+    if args.postgres:
+        load_postgres(result, args.postgres)
+        for workspace in result.values():
+            for dataset in workspace["datasets"]:
+                dataset.pop("rows", None)
+        (args.output.parent / "catalog-meta.json").write_text(json.dumps(result, indent=1))
     workspaces = json.loads(WORKSPACES.read_text())
     for config in workspaces.values():
         if isinstance(config, dict) and "max_scan_rows" in config:

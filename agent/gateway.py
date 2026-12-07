@@ -87,7 +87,20 @@ class Gateway:
             raise ServiceError(502, "invalid_service_response", "The service returned an unexpected response.")
         return body
 
+    async def _synapse_read(self, tool: str, arguments: dict, token: str, correlation_id: str | None = None) -> dict:
+        try:
+            body = await self.synapse.invoke(tool, arguments, headers(token, correlation_id))
+        except Exception as exc:
+            raise ServiceError(503, "service_unavailable", "The requested service is unavailable.") from exc
+        error = body.get("error")
+        if isinstance(error, dict):
+            raise ServiceError(body.get("http_status", 422), error.get("code", "service_rejected"),
+                               error.get("message", "The requested service rejected the action."), error.get("details"))
+        return body
+
     async def workspaces(self, token: str) -> dict:
+        if self.synapse:
+            return await self._synapse_read("workspaces", {}, token)
         return await self.request("GET", f"{self.backend_url}/v1/workspaces", token)
 
     async def actor(self, token: str, workspace: str) -> Actor:
@@ -185,6 +198,9 @@ class Gateway:
         return body
 
     async def approval(self, actor: Actor, approval_id: str, correlation_id: str, decision: str | None = None) -> dict:
+        if self.synapse and not decision:
+            return await self._synapse_read("get_approval", {"workspace": actor.route_id, "approval_id": approval_id},
+                                            actor.token, correlation_id)
         url = self.route(actor, f"approvals/{quote(approval_id, safe='')}")
         kwargs = {"json": {"decision": decision}} if decision else {}
         return await self.request("POST" if decision else "GET", url, actor.token, correlation_id=correlation_id, **kwargs)
@@ -196,6 +212,8 @@ class Gateway:
         )
 
     async def glossary(self, actor: Actor, correlation_id: str) -> dict:
+        if self.synapse:
+            return await self._synapse_read("glossary", {"workspace": actor.route_id}, actor.token, correlation_id)
         return await self.request("GET", self.route(actor, "glossary"), actor.token, correlation_id=correlation_id)
 
     async def events(self, actor: Actor, after: int) -> dict:

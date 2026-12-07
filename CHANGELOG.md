@@ -4,7 +4,21 @@ Notable changes. The format follows [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+### Changed
+- **PostgreSQL replaces Microsoft Azure Synapse.** Removed: `infra/` (Bicep), `synapse/` (SQL, pipelines, Spark), `functions/`, `ml/`, `tests/azure/`, the Synapse adapter, the ODBC driver, `automation/deploy.sh` and the ACR release workflow. Restore from `5468c84` if ever needed. The `azure` profile now means Entra ID identity only, and requires `SYNAPSEIQ_WAREHOUSE_URL`. Curator publishes views through governed backend events unless an external publisher URL is set. `automation/release.sh` pushes to any OCI registry.
+- Shared dependency versions are aligned across services: fastapi 0.165, httpx 0.29, mcp 1.30, azure-identity 1.27, uvicorn 0.54.
+
 ### Added
+- **PostgreSQL warehouse adapter** (`backend/warehouse.py`, `SYNAPSEIQ_WAREHOUSE_URL`):
+  - discovers tables from `information_schema` and profiles text columns
+  - runs every statement in a read-only transaction with a timeout
+  - expands reviewed and released views per query, so no DDL rights are needed
+  - estimates scans from the `EXPLAIN` plan tree
+  - stays at parity with the in-memory adapter (`tests/backend/test_warehouse.py`; CI runs Postgres 17)
+- `make real-data-dev` loads the real data into a local cluster (`automation/postgres.sh`).
+- **Time buckets.** Typed tools accept `time_grain` (day, week, month, quarter or year; weeks start Monday) and output a `<column>_<grain>` column. The planner understands "by month", "monthly", "weekly" and "trend". "Orders by month" counts orders.
+- **More Synapse-generated tools.** The 2nd Brain Labs Synapse server now also generates `workspaces`, `glossary`, `list_approvals` and `get_approval`. The agent routes workspace lookup, glossary and approval-status reads through it, and external MCP clients get all six tools. Approval decisions stay off MCP.
+- **LLM planner by default when configured.** Setting `SYNAPSEIQ_LLM_MODEL` selects the OpenAI-compatible planner.
 - **Real data locally**: `make real-data` builds a catalog from the public UCI Online Retail II transactions, `make real-data-dev` runs the full stack on it without Azure, and `make real-data-check` compares chat answers with independently computed ground truth. It also checks row scope, PII refusal, the approval gate, and Synapse-generated transport (9/9).
 - **Synapse server for any MCP client**: `python -m agent.synapse_stdio` serves the unedited Synapse-generated MCP server over stdio, under one caller's token, with backend policy enforced.
 - **OpenAI-compatible planner** (`SYNAPSEIQ_PLANNER=openai`): the Azure planner's prompt and checks against Ollama, LM Studio, vLLM or OpenAI.
@@ -28,6 +42,9 @@ Notable changes. The format follows [Keep a Changelog](https://keepachangelog.co
 
 
 ### Fixed
+- **Top-N answers show the ranking value.** "Top 10 orders by order amount" now returns the amount. Answers that name their fields are unchanged.
+- **Scan guard regression.** Indexed join keys made SQLite report a cubic self-join on `<` as cheap index searches. Range searches inside joins now multiply in both estimators, and a test covers the case.
+- **Real-data tools shadowed a standard-library module.** Run as scripts, `automation/queue.py` hid the standard library `queue`. They now run as modules (`python -m automation.real_data`).
 - `COUNT(*)` in read-only SQL was always refused as `pii_policy`: sqlglot 28 keeps None-valued slots on `Star`. Regression test added.
 - A duplicate `schedule` UI action handler silently disabled the Curator digest **Run now** button (caught by the browser smoke test).
 - The PII scrubber corrupted about 1% of UUIDs in automation notices, which caused digest 422s.

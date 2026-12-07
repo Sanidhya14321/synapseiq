@@ -53,7 +53,7 @@ def main():
         from synapse.retail import generate
         fixture = generate()
     else:
-        fixture = json.loads((ROOT / "synapse/fixtures/retail.json").read_text())
+        fixture = json.loads((ROOT / "eval/fixtures/retail_seed.json").read_text())
     db = sqlite3.connect(":memory:")
     db.execute("ATTACH DATABASE ':memory:' AS curated")
     for table, rows in fixture.items():

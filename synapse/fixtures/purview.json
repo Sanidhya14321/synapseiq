@@ -1,7 +1,0 @@
-{
-  "process_id": "synapseiq://synthetic/pl_ingest_returns/run-001",
-  "name": "Publish November returns",
-  "input_guids": ["00000000-0000-0000-0000-000000000001"],
-  "output_guids": ["00000000-0000-0000-0000-000000000002"],
-  "pii": [{"guid": "00000000-0000-0000-0000-000000000003", "classification": "MICROSOFT.CONTACT.EMAIL"}]
-}

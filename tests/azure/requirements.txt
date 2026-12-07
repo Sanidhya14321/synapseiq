@@ -1,5 +1,0 @@
--r ../../functions/requirements.txt
--r ../../infra/requirements.txt
-jsonschema>=4,<5
-pytest>=8,<10
-scikit-learn>=1.6,<2

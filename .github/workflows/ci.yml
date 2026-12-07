@@ -8,6 +8,16 @@ jobs:
   fixture:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: synapseiq
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["55432:5432"]
+        options: --health-cmd "pg_isready -U synapseiq" --health-interval 5s --health-retries 10
+    env:
+      SYNAPSEIQ_TEST_WAREHOUSE: postgresql://synapseiq@127.0.0.1:55432/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -17,10 +27,6 @@ jobs:
           node-version: 20
       - name: Synapse-generated connector matches the 2nd Brain Labs Synapse CLI
         run: bash automation/build_synapse_connector.sh --check
-      - name: Static Azure template build
-        run: |
-          az bicep build --file infra/main.bicep --stdout >/dev/null
-          az bicep build --file infra/event-grid.bicep --stdout >/dev/null
       - name: Real local services, synthetic provider adapters
         run: make fixture-acceptance STATE=.synapseiq/ci-evidence
       - uses: actions/upload-artifact@v4

@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
+# Build and push the three service images for one immutable revision to any OCI registry
+# (GHCR, Docker Hub, ECR, ACR, ...). Log in to the registry first (`docker login <registry>`).
+#   REGISTRY=ghcr.io/<owner> REVISION=$(git rev-parse HEAD) automation/release.sh
 set -euo pipefail
-: "${ACR_NAME:?Set an authorized target ACR resource name}"
+: "${REGISTRY:?Set the target registry, e.g. ghcr.io/<owner>}"
 : "${REVISION:?Set the immutable git revision to publish}"
-[[ "$ACR_NAME" =~ ^[a-zA-Z0-9]{5,50}$ && "$REVISION" =~ ^[a-f0-9]{40}$ ]]
+[[ "$REVISION" =~ ^[a-f0-9]{40}$ ]]
 [[ "$(git rev-parse HEAD)" == "$REVISION" ]]
-registry="$(az acr show --name "$ACR_NAME" --query loginServer --output tsv)"
-az acr login --name "$ACR_NAME"
-docker build -f backend/Dockerfile -t "$registry/synapseiq-backend:$REVISION" .
-docker build -f curator/Dockerfile -t "$registry/synapseiq-curator:$REVISION" .
-docker build -f ui/Dockerfile -t "$registry/synapseiq-chat:$REVISION" .
-docker build -f functions/Dockerfile -t "$registry/synapseiq-functions:$REVISION" functions
-for image in backend curator chat functions; do
-  docker push "$registry/synapseiq-$image:$REVISION"
+for image in backend curator chat; do
+  dockerfile="$([[ $image == chat ]] && echo ui || echo "$image")/Dockerfile"
+  docker build -f "$dockerfile" -t "$REGISTRY/synapseiq-$image:$REVISION" .
+  docker push "$REGISTRY/synapseiq-$image:$REVISION"
 done

@@ -14,36 +14,33 @@ The fixture stack (`make dev`, `make container-up`, CI) needs **no sign-ups, clo
 
 Optional local overrides: `PORT_BASE` (default 8000; launcher and containers), `CHAINLIT_AUTH_SECRET` (**required for `docker compose`**; e.g. `openssl rand -hex 32`), `SYNAPSEIQ_FIXTURE_UI_PASSWORD`, and the test URLs `BACKEND_URL`, `CURATOR_URL`, `CHAT_URL`, `SYNAPSEIQ_CHAT_URL`, `SYNAPSEIQ_TEST_BACKEND_URL` for a stack on non-default ports.
 
-## Live (Azure) deployment: accounts you need
+## Production: accounts you need
 
 | Account or service | Used for | Required? |
 | --- | --- | --- |
-| Azure subscription with rights to create a resource group (Owner or Contributor + User Access Administrator) | Synapse, Postgres, Container Apps, Key Vault, Event Grid, Functions | yes |
-| Microsoft Entra ID tenant, with an admin who can register apps and grant consent | user sign-in, on-behalf-of (OBO) tokens, service audiences | yes |
-| Azure OpenAI access, with a chat deployment and an embeddings deployment | live planner (`AzurePlanner`), Curator proposals | yes |
-| Azure Machine Learning workspace | registered models for scoring and drift tools | if you expose models |
-| Microsoft Purview / Fabric | lineage and catalog mappings | optional |
+| PostgreSQL 15+ (any host or managed service) with a read-only role | the warehouse (`SYNAPSEIQ_WAREHOUSE_URL`) and the application store | yes |
+| An OCI registry and a container platform | running the three service images (`automation/release.sh`) | yes |
+| Identity provider: Microsoft Entra ID (`SYNAPSEIQ_PROFILE=azure`) | user sign-in and service audiences | yes, outside fixture mode |
+| LLM endpoint: Ollama/vLLM/LM Studio, OpenAI-compatible API, or Azure OpenAI | the planner (the deterministic planner needs none) | recommended |
+| Node 20+ | regenerating the 2nd Brain Labs Synapse server (no Synapse account needed) | for development |
 | Microsoft Teams (Bot registration + OAuth connection) | Teams channel | optional |
 | Power BI workspace | hosted publishing (the project file export works without it) | optional |
 | ServiceNow instance + API token | approval reconciliation | optional |
 
-## Environment variables by service (Azure profile)
+## Environment variables by service (production)
 
-Keep secrets in Key Vault or a secure file mount, never in the repo. Put the deployment parameters file (`SYNAPSEIQ_ARM_PARAMETERS`, based on `infra/main.example.bicepparam`) **outside** the repository.
-
-**Deploy-time** (`automation/deploy.sh`): `AZURE_SUBSCRIPTION_ID`, `AZURE_RESOURCE_GROUP`, `SYNAPSEIQ_ARM_PARAMETERS`. The Bicep parameters include `prefix`, `entraAdminName`/`entraAdminObjectId`, `postgresAdminPassword`, `workspaceSqlPassword`, the notifier/catalog audiences and caller object IDs, and the `chatModel`/`chatVersion`/`chatDeploymentSku` for Azure OpenAI.
+Keep secrets in your platform's secret store or a secure file mount, never in the repo.
 
 **Backend / MCP**
 
 | Variable | Meaning |
 | --- | --- |
-| `SYNAPSEIQ_PROFILE=azure` | switch off fixture adapters (default `fixture`) |
+| `SYNAPSEIQ_PROFILE=azure` | Entra ID identity instead of fixture tokens (default `fixture`); requires `SYNAPSEIQ_WAREHOUSE_URL` |
+| `SYNAPSEIQ_WAREHOUSE_URL` | PostgreSQL warehouse, read-only role (`SYNAPSEIQ_WAREHOUSE_SCHEMAS`, `SYNAPSEIQ_WAREHOUSE_TIMEOUT_MS`) |
 | `SYNAPSEIQ_DATABASE_URL` | Postgres URI for records, audit and checkpoints |
-| `SYNAPSEIQ_WORKSPACES_FILE` / `SYNAPSEIQ_WORKSPACES_JSON` | workspace → Synapse/Fabric/Purview mapping |
+| `SYNAPSEIQ_WORKSPACES_FILE` / `SYNAPSEIQ_WORKSPACES_JSON` | workspace manifest: PII, row scope, scan ceiling, protected views |
 | `SYNAPSEIQ_GRANTS_JSON` | role and row-scope grants per principal |
 | `SYNAPSEIQ_ENTRA_TENANT`, `SYNAPSEIQ_ENTRA_AUDIENCE` | token validation |
-| `SYNAPSEIQ_OBO_CLIENT_ID`, `SYNAPSEIQ_OBO_CLIENT_SECRET` | on-behalf-of exchange to Synapse (**secret**) |
-| `SYNAPSEIQ_MANAGED_IDENTITY_CLIENT_ID`, `SYNAPSEIQ_SQL_WORKLOAD_MI_CLIENT_ID` | managed identities |
 | `SYNAPSEIQ_EVENT_HMAC_JSON` | per-workspace HMAC secrets for inbound events (**secret**) |
 | `SYNAPSEIQ_POLL_SECONDS` (300), `SYNAPSEIQ_MIGRATE` (1) | polling interval; run DB migrations at start |
 
@@ -55,7 +52,7 @@ Keep secrets in Key Vault or a secure file mount, never in the repo. Put the dep
 | `SYNAPSEIQ_BACKEND_URL`, `SYNAPSEIQ_CURATOR_URL` | service URLs |
 | `CHAINLIT_AUTH_SECRET` | session signing, ≥32 bytes (**secret**) |
 | `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_DEPLOYMENT`, `AZURE_OPENAI_API_VERSION` | planner model |
-| `SYNAPSEIQ_PLANNER` (`demo` in local mode, else `azure`) | `demo`: deterministic planner; `azure`: Azure OpenAI; `openai`: any OpenAI-compatible endpoint |
+| `SYNAPSEIQ_PLANNER` (`openai` if `SYNAPSEIQ_LLM_MODEL` is set, else `demo` locally, else `azure`) | `demo`: deterministic planner; `azure`: Azure OpenAI; `openai`: any OpenAI-compatible endpoint |
 | `SYNAPSEIQ_LLM_MODEL`, `SYNAPSEIQ_LLM_BASE_URL` (`http://127.0.0.1:11434/v1`), `SYNAPSEIQ_LLM_API_KEY`, `SYNAPSEIQ_LLM_TIMEOUT` (60) | model for `SYNAPSEIQ_PLANNER=openai` (Ollama, LM Studio, vLLM, OpenAI) |
 | `SYNAPSEIQ_TOKEN_FILE` / `SYNAPSEIQ_TOKEN`, `SYNAPSEIQ_BACKEND_URL` | caller and backend for the stdio Synapse server, `python -m agent.synapse_stdio` |
 | `OAUTH_AZURE_AD_CLIENT_ID`, `OAUTH_AZURE_AD_CLIENT_SECRET`, `OAUTH_AZURE_AD_TENANT_ID`, `OAUTH_AZURE_AD_SCOPES` | Chainlit Entra OAuth (**secret**) |
@@ -72,7 +69,7 @@ Keep secrets in Key Vault or a secure file mount, never in the repo. Put the dep
 
 | Variable | Meaning |
 | --- | --- |
-| `BACKEND_URL`, `CHAT_URL`, `CURATOR_URL`, `SYNAPSE_FUNCTION_URL` | service URLs |
+| `BACKEND_URL`, `CHAT_URL`, `CURATOR_URL` | service URLs (`SYNAPSE_FUNCTION_URL` only for an external view publisher; unset = governed backend events) |
 | `BACKEND_AUDIENCE`, `SYNAPSE_AUDIENCE`, `CURATOR_ENTRA_TENANT`, `CURATOR_AUDIENCE` | token audiences |
 | `CURATOR_AUTOMATION_OIDS`, `CURATOR_AUTOMATION_WORKSPACES` | which principals and workspaces may automate |
 | `CURATOR_OPENAI_ENDPOINT`, `CURATOR_EMBEDDINGS_DEPLOYMENT`, `CURATOR_CHAT_DEPLOYMENT` | proposal generation |

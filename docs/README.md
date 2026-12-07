@@ -7,7 +7,7 @@
 | Chat and planning | [`ui/serve.py`](../ui/serve.py) | [`agent/`](../agent/) for LangGraph, analytics planning, and answer verification. The fixture planner renders SQL through [`analytics_sql.py`](../agent/analytics_sql.py). [`integrations/`](../integrations/) for Teams, Power BI, and ServiceNow. [Chat contract](../agent/CONTRACT.md) |
 | MCP and query execution | [`mcp_server/app.py`](../mcp_server/app.py) | [`backend/`](../backend/) for adapters, identity, and record policy. [`storage/`](../storage/) for Postgres and SQLite persistence. [Backend contract](../backend/CONTRACT.md) |
 | Curator | [`curator/app.py`](../curator/app.py) | [`curator/service.py`](../curator/service.py) for proposal review and rollback. [`automation/`](../automation/) for launch, schedules, and deployment commands. [Curator contract](../curator/CONTRACT.md) |
-| Azure workloads | [`infra/`](../infra/) | [`synapse/`](../synapse/) for SQL definitions, seed data, pipelines, and Spark. [`functions/`](../functions/) for the Azure Function. [`ml/`](../ml/) for model tooling. [Synapse contract](../synapse/CONTRACT.md) |
+| Warehouse | [`backend/warehouse.py`](../backend/warehouse.py) | PostgreSQL adapter; [`automation/real_data.py`](../automation/real_data.py) and [`automation/postgres.sh`](../automation/postgres.sh) load real data into a local cluster |
 
 ## Test and runtime files
 

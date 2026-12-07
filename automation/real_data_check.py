@@ -6,7 +6,7 @@ independently of the backend's SQL path. Also checks row scope, PII refusal, the
 that the Synapse-generated server carried the traffic (needs SYNAPSEIQ_SPONSOR_TRACE=1 on the stack).
 
   make real-data-check            # builds the data, starts a stack on PORT_BASE (8230), runs this
-  python automation/real_data_check.py --catalog .synapseiq/real/catalog.json --chat http://127.0.0.1:8232 \
+  python -m automation.real_data_check --catalog .synapseiq/real/catalog.json --chat http://127.0.0.1:8232 \
       --backend http://127.0.0.1:8230 --log .synapseiq/real/state/chat.log
 """
 from __future__ import annotations
@@ -41,11 +41,14 @@ def truth(t: dict) -> dict:
         count[row["region"]] += 1
         returned[row["region"]] += row["order_id"] in by_order
         cat_count[row["category"]] += 1
+    monthly = defaultdict(float)
+    for row in orders:
+        monthly[row["order_date"][:7] + "-01"] += row["order_amount"] - by_order.get(row["order_id"], 0)
     reasons = defaultdict(float)
     for row in returns:
         reasons[row["reason"]] += row["refund_amount"]
     return {"gross": gross, "net": net, "rate": {k: returned[k] / count[k] for k in count},
-            "categories": cat_count, "reasons": reasons}
+            "categories": cat_count, "reasons": reasons, "monthly": monthly}
 
 
 class Stack:
@@ -103,6 +106,7 @@ def main() -> int:
         ("return rate by region", "Return rate by region", "rate", "region"),
         ("order count by category", "Number of orders by category", "categories", "category"),
         ("refunds by reason", "Total refund amount by reason", "reasons", "reason"),
+        ("monthly net sales (time bucketing)", "Net sales by month", "monthly", "order_date_month"),
     ]:
         answer = stack.ask(question)
         rows = (answer.get("result") or {}).get("rows") or []

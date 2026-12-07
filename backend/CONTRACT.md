@@ -10,7 +10,7 @@ make setup
 backend/run-postgres-tests.sh
 ```
 
-The Postgres command requires `initdb` and `pg_ctl` and starts an isolated loopback test cluster. Both commands exercise the same service contracts. Azure transport tests use a synthetic HTTP transport. The actual Azure deployment and end-to-end verification command are owned by Agents 1 and 4.
+The Postgres command requires `initdb` and `pg_ctl` and starts an isolated loopback test cluster. Both commands exercise the same service contracts. `tests/backend/test_warehouse.py` checks the PostgreSQL warehouse adapter against the in-memory adapter when `SYNAPSEIQ_TEST_WAREHOUSE` points at a server (CI runs it against Postgres 17).
 
 To start just the fixture backend from the repository root, load the root launcher's synthetic identities, set `SYNAPSEIQ_PROFILE=fixture`, then run `.venv/backend/bin/python -m uvicorn mcp_server.app:app --port 8000 --no-access-log`. For local state under `.synapseiq/`, create the directory and set `SYNAPSEIQ_DATABASE_URL=sqlite:///.synapseiq/backend.sqlite3` before starting the service. To switch catalog fixtures during a run, set `SYNAPSEIQ_FIXTURE_CATALOG` to a JSON file before startup and replace that file atomically when updating the data. `SYNAPSEIQ_POLL_SECONDS` defaults to 300 and can be set to 1 for a fixture demonstration.
 
@@ -18,8 +18,9 @@ To start just the fixture backend from the repository root, load the root launch
 
 | Setting | Purpose |
 | --- | --- |
-| `SYNAPSEIQ_PROFILE` | `fixture` or `azure`. Fixture bearer tokens are usable only in fixture mode. |
-| `SYNAPSEIQ_DATABASE_URL` | SQLite file for fixtures or `postgresql+psycopg://…` for Azure. Use TLS and a secret reference in Azure. |
+| `SYNAPSEIQ_PROFILE` | `fixture` or `azure` (Microsoft Entra ID bearer validation; requires `SYNAPSEIQ_WAREHOUSE_URL`). Fixture bearer tokens are usable only in fixture mode. |
+| `SYNAPSEIQ_WAREHOUSE_URL` | PostgreSQL warehouse (read-only role). Unset: in-memory catalog rows. `SYNAPSEIQ_WAREHOUSE_SCHEMAS` (`curated,landing_views`), `SYNAPSEIQ_WAREHOUSE_TIMEOUT_MS` (30000). |
+| `SYNAPSEIQ_DATABASE_URL` | SQLite file for fixtures or `postgresql+psycopg://…` in production. Use TLS and a secret reference. |
 | `SYNAPSEIQ_WORKSPACES_FILE` or `SYNAPSEIQ_WORKSPACES_JSON` | One manifest entry per workspace ID. Set the SQL database and SQL host or one `sql_targets` item, Function base URL and audience, classification, operation parameter schemas, and cost estimates. |
 | `SYNAPSEIQ_GRANTS_JSON` | Actor object ID to user flag and workspace-grant map. Each workspace grant lists roles and can restrict `datasets`, `models`, and `row_scopes`. An empty allowlist grants no assets of that kind. |
 | `SYNAPSEIQ_FIXTURE_TOKENS_JSON` | Synthetic credential-to-actor map for fixtures. |
@@ -34,7 +35,7 @@ Each grant is shaped like `{"user":true,"workspaces":{"retail":{"roles":["reader
 
 Run `python -m storage.migrate` with the migrator URL before disabling in-app migrations. The production runtime role needs schema usage, sequence usage, SELECT and INSERT on `app_records`, SELECT/INSERT/UPDATE on `catalog_snapshots` and `action_claims`, and SELECT/INSERT/UPDATE/DELETE on `rate_limits`. This keeps audit and record versions append-only to the runtime role. Application storage and Synapse query connections use separate identities and connection settings.
 
-A sample Azure manifest is [workspaces.azure.example.json](workspaces.azure.example.json). Replace domains, IDs and cost estimates with the approved environment's values. Agent 1's generator produces the deployment-specific version.
+The fixture manifest [`mcp_server/fixtures/workspaces.json`](../mcp_server/fixtures/workspaces.json) shows every field. Agent 1's generator produces the deployment-specific version.
 
 ## HTTP and MCP
 
@@ -62,7 +63,7 @@ The official Python MCP SDK serves request-scoped tool discovery and sends `noti
 
 Tool results include `untrusted_content: true`. Catalog descriptions are separate untrusted metadata. `catalog_checked_at` is the last successful scan, while source `freshness` comes from an observed source event and can be null. SQL object modification time is separately recorded when available.
 
-Query and SQL results carry `estimate: {cost_usd, rows_scanned, full_scans}`. Before execution, the fixture adapter runs SQLite `EXPLAIN QUERY PLAN` with real row counts: full scans in one statement multiply, and indexed searches add their table size. A workspace `max_scan_rows` ceiling rejects larger plans with 422 `scan_too_large`, with `details: {rows_scanned, max_scan_rows, full_scans, hint}`. The agent replans once with the hint. The Azure adapter reports `rows_scanned: null`, so the configured USD scan bounds (`scan_estimates_usd`, `max_query_cost_usd`, `approval_above_sql_usd`) stay the pre-execution control there.
+Query and SQL results carry `estimate: {cost_usd, rows_scanned, full_scans}`. Before execution, the adapter estimates rows touched from the query plan (SQLite `EXPLAIN QUERY PLAN` in memory, PostgreSQL `EXPLAIN (FORMAT JSON)` in the warehouse): full scans and range searches inside a join multiply, equality index lookups and hash/merge joins add. A workspace `max_scan_rows` ceiling rejects larger plans with 422 `scan_too_large`, with `details: {rows_scanned, max_scan_rows, full_scans, hint}`. The agent replans once with the hint. The configured USD scan bounds (`scan_estimates_usd`, `max_query_cost_usd`, `approval_above_sql_usd`) apply in addition.
 
 ### Tool shapes
 
@@ -81,13 +82,13 @@ Function jobs, template publications and writes carry the same operation UUID on
 
 ## Catalog integration and application records
 
-Agent 1's delivery format is [the Azure catalog event schema](../synapse/fixtures/catalog-event.schema.json). A synthetic minimal example is [catalog_event.json](../mcp_server/fixtures/catalog_event.json). Send an Entra service token with the workspace `notifier` role or send `X-SynapseIQ-Timestamp` in Unix seconds and `X-SynapseIQ-Signature` as the lowercase hex HMAC-SHA256 of `timestamp + "." + raw_body`. The endpoint requires the same ID on retried deliveries and rejects conflicting reuse. Azure notifications are hints. Every refresh inspects the authorized SQL catalog and reads model signatures from Agent 1's `/api/models` or the configured manifest. Polling follows the same path and detects removal and schema changes. The full snapshot is published atomically. Failed scans preserve the previous snapshot and discovery fails closed when that snapshot expires.
+A synthetic minimal catalog event is [catalog_event.json](../mcp_server/fixtures/catalog_event.json). Send an Entra service token with the workspace `notifier` role or send `X-SynapseIQ-Timestamp` in Unix seconds and `X-SynapseIQ-Signature` as the lowercase hex HMAC-SHA256 of `timestamp + "." + raw_body`. The endpoint requires the same ID on retried deliveries and rejects conflicting reuse. Notifications are hints. Every refresh re-reads the warehouse tables and catalog metadata. Polling follows the same path and detects removal and schema changes. The full snapshot is published atomically. Failed scans preserve the previous snapshot and discovery fails closed when that snapshot expires.
 
 Agent 3 forwards the caller's token and records interaction telemetry through the shared endpoint. Questions and feedback are actor-owned. `curator_opt_in` allows redacted text to reach the Curator. Optional `share_with_curator` on feedback can narrow consent inherited from the question. Private question text, private corrections, and raw SQL are omitted from shared persistence. Audit keeps generated parameterized SQL templates or a free-form SQL fingerprint. Curator service identities use `proposals`, `evaluations`, `semantic`, `glossary`, `automations` and `activity`. Versioned records use `expected_version` for compare-and-swap. Curator state transitions remain owned by Agent 4. `jobs` and `audit` are service-managed and scoped on reads.
 
-The proposal's database sketches are expressed as schema-scoped SQL grants and separate identities. Synapse SELECT cost uses operator-provided scan estimates and hard bounds because a portable per-query EXPLAIN cost is unavailable in serverless mode. Spark action pricing and time are configured estimates. Synapse pool-level consumption caps and telemetry are separate. Fixture execution uses SQLite data with T-SQL transpilation and simulated model/job results. Fixture drift values are precomputed synthetic examples. Azure SQL, Entra OBO, deployed Postgres, real Spark and billed costs require a deployed environment. Run the authorized root `make live-check` after deploying and providing the configured synthetic workspace, service identities, user token files, and evaluator suite.
+Least privilege is a read-only warehouse role plus backend policy (roles, row scope, PII, scan ceiling, approvals). Fixture execution uses in-memory data with T-SQL transpilation and simulated model/job results; fixture drift values are precomputed synthetic examples. Model scoring and Spark-style jobs are stubs in both local modes.
 
-Platform references. [MCP tool discovery and change notifications](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) · [Synapse EXPLAIN support](https://learn.microsoft.com/en-us/sql/t-sql/queries/explain-transact-sql?view=azure-sqldw-latest) · [Synapse pipeline start API](https://learn.microsoft.com/en-us/rest/api/synapse/data-plane/pipeline/create-pipeline-run)
+Platform references. [MCP tool discovery and change notifications](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) · [PostgreSQL EXPLAIN](https://www.postgresql.org/docs/current/sql-explain.html)
 
 ## Follow-up contracts
 

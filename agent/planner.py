@@ -232,8 +232,12 @@ class OpenAICompatiblePlanner(AzurePlanner):
 
 
 def make_planner(demo: bool):
-    """SYNAPSEIQ_PLANNER: demo (deterministic), azure (Azure OpenAI) or openai (any compatible endpoint)."""
-    choice = os.environ.get("SYNAPSEIQ_PLANNER") or ("demo" if demo else "azure")
+    """SYNAPSEIQ_PLANNER: demo (deterministic), azure (Azure OpenAI) or openai (any compatible endpoint).
+
+    Unset: openai when SYNAPSEIQ_LLM_MODEL is configured, else demo locally and azure otherwise.
+    """
+    choice = os.environ.get("SYNAPSEIQ_PLANNER") or (
+        "openai" if os.environ.get("SYNAPSEIQ_LLM_MODEL") else "demo" if demo else "azure")
     if choice == "demo":
         return DemoPlanner()
     if choice == "azure":

@@ -18,8 +18,8 @@ For job submission, reuse the original request and approval ID. Query `get_job_s
 
 ```sh
 az synapse pipeline-run show --workspace-name "$LIVE_SYNAPSE_NAME" --run-id "$RUN_ID"
-az containerapp logs show --name "$BACKEND_APP" --resource-group "$AZURE_RESOURCE_GROUP" --tail 80
-az containerapp logs show --name "$CURATOR_APP" --resource-group "$AZURE_RESOURCE_GROUP" --tail 80
+docker logs --tail 80 synapseiq-backend   # or your platform's log viewer
+docker logs --tail 80 synapseiq-curator
 ```
 
 The application logger should carry IDs rather than bearer tokens. Keep token files outside the project and out of support attachments. Retain audit according to tenant policy and validate Azure Monitor collection before pilot.
@@ -32,7 +32,7 @@ Each workspace allows one publication at a time. If one is interrupted, the same
 
 ## Verified queries
 
-Any workspace reader can save a successful single-statement SQL answer with **Save as verified query** (`POST /v1/examples`). This creates an `example` proposal, which works like glossary changes. On approval, Curator dry-runs the SQL as the evaluator through the read-only SQL guard. The proposal fails validation if the guard rejects it or it returns no rows. Published examples are returned with the glossary, but only to callers who can access every table the SQL reads. The fixture planner reuses an example whose question matches closely (token overlap of at least `SYNAPSEIQ_EXAMPLE_MATCH`, default 0.8). The Azure planner receives the closest matches as `verified_examples`. Reused SQL still runs as the asking user, so row scope, masking and the guard still apply. Roll back the proposal to retire an example.
+Any workspace reader can save a successful single-statement SQL answer with **Save as verified query** (`POST /v1/examples`). This creates an `example` proposal, which works like glossary changes. On approval, Curator dry-runs the SQL as the evaluator through the read-only SQL guard. The proposal fails validation if the guard rejects it or it returns no rows. Published examples are returned with the glossary, but only to callers who can access every table the SQL reads. The fixture planner reuses an example whose question matches closely (token overlap of at least `SYNAPSEIQ_EXAMPLE_MATCH`, default 0.8). LLM planners (OpenAI-compatible or Azure OpenAI) receive the closest matches as `verified_examples`. Reused SQL still runs as the asking user, so row scope, masking and the guard still apply. Roll back the proposal to retire an example.
 
 ## SQL guard hints
 
@@ -40,11 +40,11 @@ When the read-only SQL guard rejects a column or table, the error keeps its code
 
 ## Value profiles
 
-At catalog refresh, readable text columns with at most 25 distinct values are profiled, and their values are published as `column_values` on query tools. This includes the MCP tool `_meta`. The catalog drops values for any column classified as PII or sensitive, even when discovery supplied them. Callers with row scopes receive no profiles for row-scoped datasets, because profiles span every scope. The fixture planner uses profiles for category and region filters on top of its built-in lists. The fixture adapter profiles its synthetic rows. The Azure adapter does not yet emit profiles, so the catalog accepts `values` from discovery once a profiling step is added there.
+At catalog refresh, readable text columns with at most 25 distinct values are profiled, and their values are published as `column_values` on query tools. This includes the MCP tool `_meta`. The catalog drops values for any column classified as PII or sensitive, even when discovery supplied them. Callers with row scopes receive no profiles for row-scoped datasets, because profiles span every scope. The fixture planner uses profiles for category and region filters on top of its built-in lists. The fixture adapter profiles its rows and the PostgreSQL warehouse profiles each text column with a bounded `GROUP BY`; the catalog also accepts `values` from discovery once a profiling step is added there.
 
 ## Recommended questions
 
-`GET /v1/chat/{workspace}/recommendations` (and the web workspace's Ask view) suggests up to four starter questions per caller. Reviewed verified queries come first, followed by one "Count … by …" question per accessible query tool, built from its profiled columns. Each candidate is dry-planned: nothing executes, and candidates the planner would answer with a clarification are dropped. Results are cached for 10 minutes per caller, tool set and published examples. With the Azure planner, each dry plan is one model call, at most eight per cache miss. Labels are HTML-escaped because verified-query text comes from users.
+`GET /v1/chat/{workspace}/recommendations` (and the web workspace's Ask view) suggests up to four starter questions per caller. Reviewed verified queries come first, followed by one "Count … by …" question per accessible query tool, built from its profiled columns. Each candidate is dry-planned: nothing executes, and candidates the planner would answer with a clarification are dropped. Results are cached for 10 minutes per caller, tool set and published examples. With an LLM planner, each dry plan is one model call, at most eight per cache miss. Labels are HTML-escaped because verified-query text comes from users.
 
 ## Result export and follow-ups
 
@@ -56,7 +56,7 @@ Successful SQL answers include `sql_explanation`, one sentence per executed stat
 
 ## Scheduled reports, alerts and scan limits
 
-**Schedule** on a successful read answer stores the executed tool call. The server takes it from the requester's journal, never from the browser. Every `CURATOR_REPORT_SECONDS`, the Curator calls `subscriptions/run-due` in each workspace where it holds the curator role. The backend runs each due report as its owner. Results, the five-row preview and the last 10 alert triggers are stored on the subscription and shown on the Overview. A report whose owner lost access becomes `suspended` and isn't retried. Delete it and re-create it after access is restored. In Azure, user-owned reports fail closed (`delegation_unavailable`) until a delegated refresh mechanism is configured, so scheduled reports are verified in fixture mode only.
+**Schedule** on a successful read answer stores the executed tool call. The server takes it from the requester's journal, never from the browser. Every `CURATOR_REPORT_SECONDS`, the Curator calls `subscriptions/run-due` in each workspace where it holds the curator role. The backend runs each due report as its owner. Results, the five-row preview and the last 10 alert triggers are stored on the subscription and shown on the Overview. A report whose owner lost access becomes `suspended` and isn't retried. Delete it and re-create it after access is restored. With Entra ID identity, user-owned reports fail closed (`delegation_unavailable`) until a delegated refresh mechanism is configured, so scheduled reports are verified in fixture mode only.
 
 `scan_too_large` means the plan estimate exceeded the workspace `max_scan_rows`. The answer includes the hint, and the planner retries once with it. Raise the ceiling in the workspace manifest only after checking the query plan.
 

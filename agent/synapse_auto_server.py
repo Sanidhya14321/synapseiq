@@ -15,6 +15,18 @@ from mcp.server.fastmcp import FastMCP
 mcp = FastMCP("synapseiq_governed")
 
 
+@mcp.tool(name="workspaces", description="List the SynapseIQ workspaces this caller can use, with the caller's roles in each.")
+def workspaces() -> dict:
+    url = f"{os.environ["ENDPOINT_BASE_URL"]}/v1/workspaces"
+    headers = {}
+    resp = requests.get(url, headers=headers)
+    resp.raise_for_status()
+    try:
+        return resp.json()
+    except ValueError:
+        return {"status_code": resp.status_code, "text": resp.text}
+
+
 @mcp.tool(name="discover", description="List the governed SynapseIQ tools (datasets, views and ML models) this caller may use in a workspace.")
 def discover(workspace: Any = None) -> dict:
     url = f"{os.environ["ENDPOINT_BASE_URL"]}/v1/workspaces/{workspace}/tools"
@@ -33,6 +45,42 @@ def call(workspace: Any = None, name: Any = None, arguments: Any = None, approva
     headers = {}
     payload = {"arguments": arguments, "approval_id": approval_id}
     resp = requests.post(url, headers=headers, json=payload)
+    resp.raise_for_status()
+    try:
+        return resp.json()
+    except ValueError:
+        return {"status_code": resp.status_code, "text": resp.text}
+
+
+@mcp.tool(name="list_approvals", description="List recent approval requests for paused governed jobs that this caller may see.")
+def list_approvals(workspace: Any = None) -> dict:
+    url = f"{os.environ["ENDPOINT_BASE_URL"]}/v1/workspaces/{workspace}/approvals"
+    headers = {}
+    resp = requests.get(url, headers=headers)
+    resp.raise_for_status()
+    try:
+        return resp.json()
+    except ValueError:
+        return {"status_code": resp.status_code, "text": resp.text}
+
+
+@mcp.tool(name="get_approval", description="Read one approval request: pending, approved or declined. Once approved, repeat the paused call with this approval_id.")
+def get_approval(workspace: Any = None, approval_id: Any = None) -> dict:
+    url = f"{os.environ["ENDPOINT_BASE_URL"]}/v1/workspaces/{workspace}/approvals/{approval_id}"
+    headers = {}
+    resp = requests.get(url, headers=headers)
+    resp.raise_for_status()
+    try:
+        return resp.json()
+    except ValueError:
+        return {"status_code": resp.status_code, "text": resp.text}
+
+
+@mcp.tool(name="glossary", description="Read reviewed business definitions and reviewer-verified example questions with SQL for tables this caller may read.")
+def glossary(workspace: Any = None) -> dict:
+    url = f"{os.environ["ENDPOINT_BASE_URL"]}/v1/workspaces/{workspace}/glossary"
+    headers = {}
+    resp = requests.get(url, headers=headers)
     resp.raise_for_status()
     try:
         return resp.json()

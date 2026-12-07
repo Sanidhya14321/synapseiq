@@ -13,6 +13,10 @@ COLUMN_TYPES = frozenset({"integer", "number", "boolean", "date", "datetime", "s
 SENSITIVE_NAME = re.compile(r"(e_?mail|phone|ssn|password|secret|token|birth|address|mobile|passport|aadhaar)", re.I)
 
 
+# Adapters whose reviewed views are governed definitions served by this backend (fixture, PostgreSQL).
+LOCAL_MODES = ("fixture", "database")
+
+
 def sql_name(value):
     return isinstance(value, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,127}", value)
 
@@ -52,7 +56,7 @@ class Catalog:
                     stored = {key: value for key, value in saved["data"]["event"].items() if key != "occurred_at"}
                     require(stored == normalized, 409, "event_conflict", "Event ID has already been used.")
                     return {"workspace_id": workspace, "revision": old["revision"], "duplicate": True}
-            if event and self.adapter.mode == "fixture" and (event["event_type"].startswith("fixture.")
+            if event and self.adapter.mode in LOCAL_MODES and (event["event_type"].startswith("fixture.")
                                 or event["event_type"].startswith(("dataset.", "dataset_"))):
                 if event["event_type"] in ("fixture.view_published", "fixture.view_removed"):
                     check_release(self.store, conn, workspace, config, event)
@@ -94,7 +98,7 @@ class Catalog:
                     "row_scope_column": candidate.get("row_scope_column") or config.get("row_scope_columns", {}).get(key)
                                         or ("region" if schema == "copilot_outputs" else None),
                 }
-                if self.adapter.mode == "fixture" and candidate.get("definition"):
+                if self.adapter.mode in LOCAL_MODES and candidate.get("definition"):
                     definition = candidate["definition"]
                     current["datasets"][key]["reviewed_view"] = {
                         "source": definition["source"], "group_by": definition["group_by"],
@@ -126,7 +130,7 @@ class Catalog:
                                        "upstream": event.get("lineage", [])}
                             if "reviewed_view" in event:
                                 entry["reviewed_view"] = event["reviewed_view"]
-                    if self.adapter.mode != "fixture" and before.get("reviewed_view") and "reviewed_view" not in entry:
+                    if self.adapter.mode not in LOCAL_MODES and before.get("reviewed_view") and "reviewed_view" not in entry:
                         entry["reviewed_view"] = before["reviewed_view"]
                     entry["lineage"] = lineage
 
