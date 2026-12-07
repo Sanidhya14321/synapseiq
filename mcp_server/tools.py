@@ -227,7 +227,8 @@ class Tools:
                     "dataset_ids": audit["dataset_ids"], "dataset_id": audit["dataset_ids"][0],
                     "source": [item["id"] for item in plan.datasets], "source_run_id": plan.datasets[0]["lineage"].get("source_run_id"), "sources": sources, "lineage": sources,
                     "freshness": sources[0]["freshness"], "catalog_checked_at": checked,
-                    "estimate": {"cost_usd": cost, **scan}, **self._release(workspace, config, plan.datasets)}
+                    "estimate": {"cost_usd": cost, **scan}, "policy": self._applied_policy(plan, grant, len(rows)),
+                    **self._release(workspace, config, plan.datasets)}
         if action == "status":
             result = self.job_status(workspace, principal, args["job_id"], correlation)
             audit["job_id"] = args["job_id"]
@@ -377,6 +378,17 @@ class Tools:
                               rows_scanned=rows, max_scan_rows=ceiling, full_scans=scan.get("full_scans", []),
                               hint="Add a filter (for example a date range or region), aggregate, or join on a key column.")
         return {"rows_scanned": rows, "full_scans": scan.get("full_scans", [])}
+
+    @staticmethod
+    def _applied_policy(plan, grant, returned: int) -> dict:
+        """What access policy shaped this answer, so the caller can see it: row filter, withheld columns, row cap."""
+        scope = {column: value for item in plan.datasets
+                 if (column := item.get("row_scope_column")) and column in grant.row_scopes
+                 for value in [grant.row_scopes[column]]}
+        withheld = sorted({f"{item['id']}.{column['name']}" for item in plan.datasets
+                           for column in item.get("columns", []) if column.get("pii")})
+        return {"row_scope": scope, "withheld_columns": withheld, "row_limit": plan.limit,
+                "limit_reached": returned >= plan.limit}
 
     def _query_cost(self, config, datasets, visible):
         costs = config.get("scan_estimates_usd", {})

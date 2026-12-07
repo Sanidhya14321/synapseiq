@@ -804,3 +804,14 @@ def test_scheduled_reports_run_as_owner_with_alerts(client):
     assert client.delete(f"{subs}/{south['id']}", headers=headers("analyst")).status_code == 404
     assert client.delete(f"{subs}/{south['id']}", headers=headers("south")).status_code == 200
     assert client.get(subs, headers=headers("south")).json()["subscriptions"] == []
+
+
+def test_query_results_disclose_applied_policy(client):
+    arguments = {"group_by": ["region"], "metrics": [{"op": "sum", "column": "order_amount", "alias": "total"}]}
+    south = call(client, "query_orders", arguments, "south").json()
+    assert south["policy"]["row_scope"] == {"region": "South"}
+    assert south["policy"]["row_limit"] >= len(south["rows"]) and south["policy"]["limit_reached"] is False
+    analyst = call(client, "query_order_facts", {"limit": 2}, "analyst").json()
+    assert analyst["policy"]["row_scope"] == {} and analyst["policy"]["limit_reached"] is True
+    customers = call(client, "run_readonly_sql", {"sql": "SELECT region, COUNT(customer_id) AS n FROM curated.customers GROUP BY region"}).json()
+    assert any(column.endswith(".email") for column in customers["policy"]["withheld_columns"]), customers

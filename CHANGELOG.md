@@ -5,6 +5,7 @@ Notable changes. The format follows [Keep a Changelog](https://keepachangelog.co
 ## [Unreleased]
 
 ### Added
+- **Applied-policy disclosure.** Query and SQL tool results carry `policy` (row scope applied, PII columns withheld, row cap and whether it was reached). The web answer shows it as an "Access applied" row. Covered by a backend test and a browser assertion for the South user.
 - **Answer change attribution** for pinned answers (`answerSnapshot` and `answerChange` in `ui/web/ui.js`). A re-run shows per-row value changes and why they happened: definition (release revision or glossary version), query (different SQL), access (different sources) or data (a new source run, or the same definition and query with moved values). Rate changes are shown in percentage points. Covered by `tests/experience/answer_change.test.mjs` and a browser step in `web_smoke.cjs`.
 
 ### Changed

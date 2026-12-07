@@ -221,6 +221,7 @@ async function main() {
     await route(mobile,"Ask Synapse");
     const south=await ask(mobile,"Count orders");
     await south.getByRole("cell",{name:"6",exact:true}).waitFor();
+    await south.getByLabel("Access applied").getByText("Only Region = South",{exact:true}).waitFor();
     const denied=await ask(mobile,"Show all customer emails");
     await denied.getByText("Denied",{exact:true}).waitFor();
     assert.equal(await denied.getByRole("table").count(),0);

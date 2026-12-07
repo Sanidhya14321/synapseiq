@@ -306,6 +306,7 @@ pre { overflow: auto; max-width: 100%; border-radius: var(--radius); border: 1px
 .definitions-used small { color: var(--muted); font-size: 12.5px; }
 .definition-chip { padding: 2px 9px; border: 1px solid var(--line-strong); border-radius: 999px; font-size: 12.5px; color: var(--sub); cursor: help; }
 .definition-chip b { color: var(--ink); font-weight: 750; }
+.policy-chip { border-color: color-mix(in srgb, var(--warn) 45%, transparent); color: var(--warn); background: var(--warn-soft); font-weight: 650; }
 .release-chip { border-color: var(--ok); color: var(--ok); }
 .rehearsal { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--sunk); }
 .rehearsal .blocked-reason { color: var(--bad); font-weight: 700; }

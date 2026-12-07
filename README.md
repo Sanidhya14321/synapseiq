@@ -39,6 +39,7 @@ make real-data-check                   # second shell: 10 answers checked agains
 - **Human approval.** A LangGraph agent pauses costly jobs (scoring, pipelines, write-back) until an approver decides.
 - **Safe improvement.** Verified queries, glossary terms and views reach the agent only through Curator proposals: reviewed, evaluated against a golden set and rolled back automatically if accuracy drops.
 - **Protected releases.** Reviewed views are rehearsed in a disposable backend against an independent oracle. A different reviewer approves, and activation is compare-and-set.
+- **Access shown on every answer.** Each result says which policy shaped it: *Only Region = South*, *3 personal columns withheld*, *Capped at 100 rows*. A row-scoped total can't be mistaken for the workspace total.
 - **Why did this number change?** Pin an answer and SynapseIQ keeps a snapshot of what produced it. On re-run it shows each value that moved and attributes the move to a new metric release, a glossary version, different SQL, different sources (your access changed) or new data. Text-to-SQL tools can't do this, because their answers aren't bound to a definition revision.
 - **Everyday tools.** Pinned answers, scheduled reports, alerts, CSV and Power BI export, and Teams/ServiceNow hooks.
 
