@@ -32,7 +32,8 @@ INSERT INTO invoices SELECT g, 1+g%40, round((20+(g*37)%480)::numeric,2), (ARRAY
 
 
 @pytest.fixture
-def connected(tmp_path):
+def connected(tmp_path, request):
+    signup = getattr(request, "param", None)
     name = "synapseiq_connect_" + uuid.uuid4().hex[:10]
     with psycopg.connect(SERVER, autocommit=True) as admin:
         admin.execute(f"CREATE DATABASE {name}")
@@ -41,7 +42,7 @@ def connected(tmp_path):
         conn.execute(SCHEMA)
     out = tmp_path / "connect"
     made = subprocess.run([str(ROOT / ".venv/backend/bin/python"), "-m", "automation.connect", url, "--workspace", "shop",
-                           "--out", str(out), "--no-start"], cwd=ROOT, capture_output=True, text=True, timeout=60)
+                           "--out", str(out), "--no-start", *(["--signup", signup] if signup else [])], cwd=ROOT, capture_output=True, text=True, timeout=60)
     assert made.returncode == 0, made.stderr
     assert "PII withheld  public.customers: full_name, email" in made.stdout
     env = {**os.environ, **{k: json.loads(v) for k, v in (line.split("=", 1) for line in (out / "connect.env").read_text().splitlines())}}
@@ -96,3 +97,32 @@ def test_connected_database_answers_plain_english_with_policy(connected):
     pii = httpx.post(f"http://127.0.0.1:{PORT}/v1/workspaces/shop/tools/run_readonly_sql", headers={"Authorization": "Bearer dev-analyst"},
                      json={"arguments": {"sql": "SELECT email FROM public.customers"}})
     assert pii.status_code == 403 and pii.json()["error"]["code"] == "pii_policy"
+
+
+@pytest.mark.parametrize("connected", ["acme.com"], indirect=True)
+def test_self_serve_signup_from_the_web_workspace(connected):
+    """A stranger opens the page, creates an account, signs in and asks: no grants file edited, no demo users."""
+    web, ui = f"http://127.0.0.1:{PORT + 2}", {"X-SynapseIQ-UI": "1"}
+    config = httpx.get(f"{web}/workspace/api/config").json()
+    assert config["accounts"] and config["signup"] == {"signup": True, "domains": ["acme.com"]}
+    rejected = httpx.post(f"{web}/workspace/api/signup", headers=ui,
+                          json={"email": "eve@gmail.com", "password": "correct horse battery"})
+    assert rejected.status_code == 403 and rejected.json()["error"]["code"] == "domain_not_allowed"
+    with httpx.Client(base_url=web, timeout=90) as owner:
+        made = owner.post("/workspace/api/signup", headers=ui,
+                          json={"email": "ana@acme.com", "password": "correct horse battery", "name": "Ana"})
+        assert made.status_code == 200, made.text
+        assert "reviewer" in made.json()["workspaces"]["shop"]  # first account owns the workspace
+        assert owner.post("/chat/login", data={"username": "ana@acme.com", "password": "wrong password"}).status_code == 401
+        assert owner.post("/chat/login", data={"username": "ana@acme.com", "password": "correct horse battery"}).is_success
+        session = owner.get("/workspace/api/session").json()
+        assert session["workspaces"][0]["id"] == "shop"
+        rid = str(uuid.uuid4())
+        turn = owner.post("/workspace/api/shop/ask", headers=ui, json={
+            "question": "Count invoices by status", "thread_id": rid, "request_id": rid}).json()
+        assert turn["status"] == "success", turn
+        token = owner.post("/workspace/api/tokens", headers=ui, json={"name": "Cursor", "days": 7})
+        assert token.status_code == 200 and token.json()["token"].startswith("siq_pat_")
+    member = httpx.post(f"{web}/workspace/api/signup", headers=ui,
+                        json={"email": "ben@acme.com", "password": "another long password"}).json()
+    assert member["workspaces"]["shop"] == ["reader", "sql", "analyst"]

@@ -27,6 +27,7 @@ from starlette.routing import Route
 
 from backend import records
 from backend.adapters import FIXTURES, Fixture
+from backend.accounts import Accounts
 from backend.auth import TOKEN_PREFIX, TOKEN_ROLES, Auth, PolicyError, identifier, require, token_digest
 from mcp_server.catalog import Catalog, sql_name
 from mcp_server.relationships import RETAIL_VIEWS, sources_allowed
@@ -142,6 +143,19 @@ def event_payload(body, workspace):
 TOKEN_SPACE = "_access_tokens"
 
 
+class SignupRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: str = Field(min_length=6, max_length=254)
+    password: str = Field(min_length=1, max_length=200)
+    name: str = Field(default="", max_length=80)
+
+
+class LoginRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=1, max_length=200)
+
+
 class TokenRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=60, pattern=r"^[\w .:/()-]+$")
@@ -255,6 +269,10 @@ def create_app(settings=None, adapter=None):
             found = store.record(conn, TOKEN_SPACE, "access_tokens", digest_value)
         return found["data"] if found else None
     auth.token_lookup = lookup_token
+    accounts = Accounts(store)
+    if accounts.enabled:
+        auth.session_lookup = accounts.session
+        auth.account_grants = accounts.grants
     if adapter is None and os.environ.get("SYNAPSEIQ_WAREHOUSE_URL"):
         from backend.warehouse import Warehouse
         adapter = Warehouse(os.environ["SYNAPSEIQ_WAREHOUSE_URL"])
@@ -388,6 +406,30 @@ def create_app(settings=None, adapter=None):
                         for workspace in settings)
         response.status_code = 200 if available else 503
         return {"status": "ready" if available else "waiting"}
+
+    @app.get("/v1/accounts/config")
+    def accounts_config():
+        """Whether self-serve sign-up is open, and which email domains may use it."""
+        return {"signup": accounts.enabled, "domains": sorted(accounts.domains)}
+
+    @app.post("/v1/accounts/signup")
+    def signup(body: SignupRequest, request: Request):
+        """Create a self-serve account in the workspaces this deployment opens for sign-up."""
+        return accounts.signup(body.email, body.password, body.name, correlation(request))
+
+    @app.post("/v1/accounts/login")
+    def login(body: LoginRequest, request: Request):
+        """Exchange email and password for a session bearer (shown once, stored as a hash, expires in 12 hours)."""
+        require(accounts.enabled, 404, "signup_disabled", "Self-serve accounts are not enabled on this deployment.")
+        return accounts.login(body.email, body.password, correlation(request))
+
+    @app.post("/v1/accounts/logout")
+    def logout(request: Request):
+        """End the caller's session bearer."""
+        scheme, _, token = (request.headers.get("Authorization") or "").partition(" ")
+        if scheme.lower() == "bearer" and token.startswith("siq_ses_"):
+            accounts.logout(token, correlation(request))
+        return {"signed_out": True}
 
     @app.post("/v1/tokens")
     def create_token(body: TokenRequest, request: Request):

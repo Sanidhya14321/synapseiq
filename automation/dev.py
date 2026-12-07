@@ -28,7 +28,7 @@ def environment(port_base: int = 8000, isolated: bool = False) -> dict:
         "BACKEND_URL": backend,
         "CHAT_URL": chat,
         "SYNAPSEIQ_CHAT_URL": chat,
-        "SYNAPSEIQ_UI_AUTH": "fixture",
+        "SYNAPSEIQ_UI_AUTH": "fixture" if isolated else os.environ.get("SYNAPSEIQ_UI_AUTH", "fixture"),
         "SYNAPSEIQ_UI_HOST": "127.0.0.1",
         "SYNAPSEIQ_UI_PORT": str(port_base + 2),
         "CHAINLIT_NO_TELEMETRY": "true",

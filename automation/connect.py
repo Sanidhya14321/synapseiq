@@ -14,6 +14,7 @@ import argparse
 import json
 import os
 import re
+import secrets
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -72,7 +73,7 @@ def configure(url: str, found: dict, workspace: str) -> dict:
     return {"manifest": manifest, "meta": meta, "grants": grants, "schemas": schemas, "pii": manifest[workspace]["pii"]}
 
 
-def write(out: Path, url: str, config: dict) -> dict:
+def write(out: Path, url: str, config: dict, signup: str | None = None) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     (out / "workspaces.json").write_text(json.dumps(config["manifest"], indent=2))
     (out / "catalog-meta.json").write_text(json.dumps(config["meta"], indent=2))
@@ -81,6 +82,11 @@ def write(out: Path, url: str, config: dict) -> dict:
            "SYNAPSEIQ_WORKSPACES_FILE": str((out / "workspaces.json").resolve()),
            "SYNAPSEIQ_FIXTURE_CATALOG": str((out / "catalog-meta.json").resolve()),
            "SYNAPSEIQ_GRANTS_JSON": json.dumps(config["grants"], separators=(",", ":"))}
+    if signup is not None:  # self-serve accounts: email sign-up instead of the fixture sign-ins
+        workspace = next(iter(config["manifest"]))
+        env |= {"SYNAPSEIQ_UI_AUTH": "local", "CHAINLIT_AUTH_SECRET": secrets.token_urlsafe(48),
+                "SYNAPSEIQ_SIGNUP_WORKSPACES": json.dumps({workspace: {"roles": ["reader", "sql", "analyst"]}}),
+                "SYNAPSEIQ_SIGNUP_DOMAINS": signup}
     (out / "connect.env").write_text("".join(f"{key}={json.dumps(value)}\n" for key, value in env.items()))
     os.chmod(out / "connect.env", 0o600)  # holds the database URL
     return env
@@ -93,6 +99,9 @@ def main(argv=None) -> int:
     parser.add_argument("--schemas", help="comma-separated schemas (default: every non-system schema)")
     parser.add_argument("--out", type=Path, help="output folder (default .synapseiq/connect/<workspace>)")
     parser.add_argument("--port-base", type=int, default=8260)
+    parser.add_argument("--signup", nargs="?", const="", metavar="DOMAINS",
+                        help="open email sign-up (optionally only for these comma-separated domains); "
+                             "the first account becomes the owner")
     parser.add_argument("--no-start", action="store_true", help="only write the configuration")
     args = parser.parse_args(argv)
     if not args.url.startswith(("postgresql://", "postgres://")):
@@ -104,7 +113,7 @@ def main(argv=None) -> int:
         return 2
     config = configure(args.url, found, workspace)
     out = args.out or ROOT / ".synapseiq/connect" / workspace
-    env = write(out, args.url, config)
+    env = write(out, args.url, config, args.signup)
     print(f"Workspace '{workspace}': {len(found['tables'])} tables in {', '.join(config['schemas'])} (role {found['user']}).")
     for name, columns in config["pii"].items():
         print(f"  PII withheld  {name}: {', '.join(columns)}")
@@ -117,7 +126,9 @@ def main(argv=None) -> int:
     if args.no_start:
         return 0
     chat = args.port_base + 2
-    print(f"Starting SynapseIQ: http://127.0.0.1:{chat}/  (sign in as analyst or reviewer, password local-demo)")
+    how = ("create an account; the first one becomes the owner" if args.signup is not None
+           else "sign in as analyst or reviewer, password local-demo")
+    print(f"Starting SynapseIQ: http://127.0.0.1:{chat}/  ({how})")
     launcher = str(ROOT / ".venv/curator/bin/python")
     os.execvpe(launcher, [launcher, "-m", "automation.dev", "--state", str(out / "state"),
                                 "--port-base", str(args.port_base)], {**os.environ, **env})

@@ -33,7 +33,7 @@ def experience():
 async def lifespan(app):
     global _runtime
     secret = os.getenv("CHAINLIT_AUTH_SECRET", "")
-    if not secret or (os.getenv("SYNAPSEIQ_UI_AUTH", "entra") == "entra" and len(secret.encode()) < 32):
+    if not secret or (os.getenv("SYNAPSEIQ_UI_AUTH", "entra") != "fixture" and len(secret.encode()) < 32):
         raise RuntimeError("Set CHAINLIT_AUTH_SECRET to a strong random value.")
     async with open_experience() as _runtime:
         app.state.experience = _runtime

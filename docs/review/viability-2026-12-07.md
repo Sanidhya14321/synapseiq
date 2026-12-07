@@ -91,13 +91,11 @@ Definitions improve through the Curator (reviewed, rehearsed, rolled back if wor
 
 ## 6. What is still missing for a real public launch (honest list)
 
-1. **Self-serve sign-up and hosting.** Sign-in today is either the local demo users or a company Microsoft Entra ID tenant. A public product needs:
-   - email or Google sign-up
-   - a workspace created per sign-up, with `make connect`'s logic behind a web form
+1. **Hosting and multi-tenant onboarding.** Self-serve sign-up now exists (section 8). A public SaaS still needs:
+   - connecting a database from a web form instead of `make connect`
    - an encrypted store for connection secrets
-   - per-tenant isolation
-
-   This is the largest remaining piece (estimate: 1–2 weeks). The pieces it needs exist: grants, tokens, manifest generation and the warehouse adapter.
+   - per-tenant isolation of the application store
+   - Google sign-in, email verification and password reset (these need an email-sending provider)
 2. **Remote MCP over HTTPS with OAuth**, so Claude.ai or ChatGPT can connect without a local process. The backend already serves native streamable-HTTP MCP. What's missing is an OAuth authorization server and the Synapse CLI's hosted mode.
 3. **An LLM planner evaluated on a broad question set** (BIRD-style), for joins and phrasing the schema planner can't handle. The OpenAI-compatible planner is wired in but has not been evaluated on a broad question set.
 4. **Cross-table questions on new databases** ("top customers by invoice amount" needs a join). The schema planner answers single-table questions; joins need relationships or the LLM planner.
@@ -108,10 +106,29 @@ Definitions improve through the Curator (reviewed, rehearsed, rolled back if wor
 | | Morning of 7 Dec | After the redesign and features (now) |
 | --- | --- | --- |
 | Product, for a company with PostgreSQL, run by a technical person | 7/10 | **8/10** |
-| Product, for a non-technical person signing up alone | 3/10 | **4/10** (no self-serve sign-up or hosting yet) |
+| Product, for a non-technical person signing up alone | 3/10 | **6/10** (they can sign up and ask once someone has connected the database; no hosting yet) |
 | Governance and change safety vs market | 9/10 | **9.5/10** |
 | Usability and UX | 5/10 | **8/10** |
 | 2nd Brain Labs Synapse usage | 6 generated tools inside the agent | **The agent, external MCP clients with self-issued tokens, and release rehearsals all go through it** |
 | Hackathon or portfolio entry | 9.5/10 | **9.5/10** |
 
-**Verdict: viable now** for its real first market: a team with a PostgreSQL database and someone who can run one command, who wants trustworthy plain-English answers inside the web UI *and* inside the AI assistants they already use. **Not yet viable** as a sign-up-and-go public SaaS. Item 1 above is the gap, and item 2 is close behind it.
+**Verdict: viable now** for its real first market: a team with a PostgreSQL database and someone who can run one command, who wants trustworthy plain-English answers inside the web UI *and* inside the AI assistants they already use. Colleagues can now sign up themselves once the database is connected. **Not yet viable** as a public SaaS: item 1 above (hosting and web-form onboarding) is the gap, and item 2 is close behind it.
+
+## 8. Added after the review: self-serve sign-up
+
+`make connect URL=… SIGNUP=all` (or `SIGNUP=yourcompany.com`) opens email sign-up on the sign-in page. The flow, run in Chrome and in `tests/e2e/test_connect_database.py`:
+1. Someone opens the page and creates an account.
+2. The first account becomes the workspace owner; colleagues who sign up later join as analysts.
+3. They land on their workspace and ask: "Total amount by status" returned the same totals as direct SQL.
+4. From Integrations, they can mint a token for Claude or Cursor.
+
+Sign-out ends the session, and a wrong password is refused without revealing whether the account exists.
+
+Security choices:
+- Passwords are hashed with scrypt.
+- Sessions are opaque bearers, stored only as hashes, that expire after 12 hours.
+- Sign-up and login are rate-limited.
+- The owner is elected inside one transaction, so two simultaneous first sign-ups can't both become owner.
+- Account grants pass through the same policy engine as configured users, so row scope, PII rules and tokens all apply unchanged.
+
+![Create your account](../demo/media/signup.png)

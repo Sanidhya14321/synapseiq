@@ -72,7 +72,8 @@ class Gateway:
 
     async def request(self, method: str, url: str, token: str, *, correlation_id: str | None = None, **kwargs) -> dict:
         try:
-            response = await self.client.request(method, url, headers=headers(token, correlation_id), **kwargs)
+            sent = headers(token, correlation_id) if token else {}  # public routes (sign-up) carry no bearer
+            response = await self.client.request(method, url, headers=sent, **kwargs)
             body = response.json() if response.content else {}
         except (httpx.HTTPError, ValueError) as exc:
             raise ServiceError(503, "service_unavailable", "The requested service is unavailable.") from exc

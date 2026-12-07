@@ -17,7 +17,7 @@ from agent.api import Approval, Ask, Body, Feedback, Id, ProposalDecision, Run, 
 from agent.contracts import Actor, ServiceError as IdentityError
 from agent.gateway import ServiceError
 from integrations.routes import ServiceNowDecision
-from ui.auth import actor_from_user, fixture_mode
+from ui.auth import actor_from_user, fixture_mode, local_mode
 
 WEB = Path(__file__).with_suffix("")
 router = APIRouter(prefix="/workspace/api")
@@ -58,15 +58,44 @@ class Schedule(Run):
     workflow: Literal["digest", "anomaly"]
 
 
+class Signup(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: Annotated[str, Field(min_length=6, max_length=254)]
+    password: Annotated[str, Field(min_length=1, max_length=200)]
+    name: Annotated[str, Field(max_length=80)] = ""
+
+
 @router.get("/config")
-async def config():
-    return {"fixture": fixture_mode()}
+async def config(request: Request):
+    data = {"fixture": fixture_mode(), "accounts": local_mode()}
+    if local_mode():
+        gateway = request.app.state.experience.gateway
+        data["signup"] = await gateway.request("GET", f"{gateway.backend_url}/v1/accounts/config", "")
+    return data
+
+
+@router.post("/signup")
+async def signup(body: Signup, request: Request):
+    """Public: create a self-serve account (the browser then signs in through the normal login)."""
+    if request.headers.get("X-SynapseIQ-UI") != "1":
+        raise ServiceError(403, "invalid_origin", "Use the SynapseIQ workspace to sign up.")
+    if not local_mode():
+        raise ServiceError(404, "signup_disabled", "Sign-up is not enabled on this deployment.")
+    gateway = request.app.state.experience.gateway
+    made = await gateway.request("POST", f"{gateway.backend_url}/v1/accounts/signup", "", json=body.model_dump())
+    return {"email": made["email"], "workspaces": made["workspaces"]}
 
 
 @router.get("/session")
 async def session(request: Request, user: User):
     data = await request.app.state.experience.gateway.workspaces(user.token)
-    return {**data, "fixture": fixture_mode(), "integrations": {
+    name = None
+    if local_mode():
+        try:
+            name = decode_jwt(get_token_from_cookies(request.cookies)).display_name
+        except (InvalidTokenError, TypeError):
+            pass
+    return {**data, "fixture": fixture_mode(), "name": name, "integrations": {
         "teams": request.app.state.teams is not None,
         "servicenow": hasattr(request.app.state, "servicenow_decision"),
         "powerbi": any(getattr(route, "path", None) == "/api/channels/powerbi/{publication_id}"
@@ -334,7 +363,7 @@ def install_web(app):
 
     @app.get("/workspace/sign-in")
     async def sign_in():
-        if fixture_mode():
+        if fixture_mode() or local_mode():
             return RedirectResponse("/")
         response = RedirectResponse("/chat/auth/oauth/azure-ad")
         response.set_cookie("synapseiq_web_login", "1", max_age=180, httponly=True, samesite="lax")

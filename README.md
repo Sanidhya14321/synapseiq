@@ -32,6 +32,8 @@ make real-data-check                   # second shell: 10 answers checked agains
 make connect URL=postgresql://reader@localhost:5432/yourdb   # finds tables, withholds PII columns, starts on :8262
 ```
 
+Add `SIGNUP=all` (or `SIGNUP=yourcompany.com`) to open email sign-up instead of the demo users: the first account becomes the workspace owner, and later ones join as analysts.
+
 Then ask "Total amount by status" or "Monthly revenue". Answers come from your own schema, with no model or API key needed. To keep asking from Claude, Cursor or Windsurf, open **Integrations → Use SynapseIQ in your AI tools**, create a read-only token and paste the generated configuration.
 
 ## What you get

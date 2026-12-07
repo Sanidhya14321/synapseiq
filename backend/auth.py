@@ -105,6 +105,8 @@ class Auth:
     def __init__(self, mode: str):
         self.mode = mode
         self.token_lookup = None  # set by the app: digest -> stored token record data, or None
+        self.session_lookup = None  # set by the app when self-serve accounts are enabled: token -> session data
+        self.account_grants = None  # actor -> configured-grant shape for a self-serve account
         self.grants = json.loads(os.environ["SYNAPSEIQ_GRANTS_JSON"]) if "SYNAPSEIQ_GRANTS_JSON" in os.environ else (FIXTURE_GRANTS if mode == "fixture" else {})
         self.tokens = json.loads(os.environ.get("SYNAPSEIQ_FIXTURE_TOKENS_JSON", json.dumps({key: key for key in FIXTURE_GRANTS}))) if mode == "fixture" else {}
         self.hmac_secrets = json.loads(os.environ.get("SYNAPSEIQ_EVENT_HMAC_JSON", "{}"))
@@ -127,6 +129,13 @@ class Auth:
         expires_at = None
         if token.startswith(TOKEN_PREFIX):
             return self._personal(token)
+        if token.startswith("siq_ses_"):
+            session = self.session_lookup(token) if self.session_lookup else None
+            require(session and not session.get("revoked") and session["expires_at"] > time.time(),
+                    401, "unauthorized", "Your session has ended. Sign in again.")
+            config = self.config_for(session["actor"])
+            require(config and config.get("user"), 403, "forbidden", "Identity has no configured access.")
+            return self._principal(session["actor"], config, True, None, "", int(session["expires_at"]))
         if self.mode == "fixture":
             actor = next((name for secret, name in self.tokens.items() if hmac.compare_digest(secret, token)), None)
             require(actor, 401, "unauthorized", "Invalid bearer credentials.")
@@ -146,17 +155,21 @@ class Auth:
                 app_roles = set(claims.get("roles", ()))
             require(claims["tid"] == self.tenant and (user or (not scoped and claims.get("roles"))),
                     401, "unauthorized", "The API permission is missing.")
-        config = self.grants.get(actor)
+        config = self.config_for(actor)
         require(config and bool(config.get("user", False)) == bool(user),
                 403, "forbidden", "Identity has no configured access.")
         return self._principal(actor, config, user, app_roles, token, expires_at)
+
+    def config_for(self, actor: str) -> dict | None:
+        """Static configured grants first, then self-serve account grants."""
+        return self.grants.get(actor) or (self.account_grants(actor) if self.account_grants else None)
 
     def _personal(self, token: str) -> Principal:
         """A personal access token: the owner's current grants, cut down to read roles, until expiry or revocation."""
         record = self.token_lookup(token_digest(token)) if self.token_lookup else None
         require(record and not record.get("revoked") and record["expires_at"] > time.time(),
                 401, "unauthorized", "Invalid, expired or revoked access token.")
-        config = self.grants.get(record["actor"])
+        config = self.config_for(record["actor"])
         require(config and config.get("user"), 403, "forbidden", "The token owner no longer has configured access.")
         principal = self._principal(record["actor"], config, True, None, "", int(record["expires_at"]))
         grants = {workspace: Grant(grant.roles & TOKEN_ROLES, grant.datasets, grant.models, grant.row_scopes, grant.actor)
@@ -170,7 +183,7 @@ class Auth:
         access stops their scheduled reports. No delegated assertion exists, so Azure user reads
         fail closed with delegation_unavailable rather than falling back to a service identity.
         """
-        config = self.grants.get(actor)
+        config = self.config_for(actor)
         require(config, 403, "forbidden", "The report owner no longer has configured access.")
         return self._principal(actor, config, bool(config.get("user", False)), None, "", None)
 

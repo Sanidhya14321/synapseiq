@@ -23,7 +23,7 @@ test: test-curator
 
 connect:  # make connect URL=postgresql://reader@host:5432/db [WORKSPACE=name] [SCHEMAS=public] [PORT_BASE=8260]
 	@test -n "$(URL)" || (echo "usage: make connect URL=postgresql://user@host:5432/database" && exit 2)
-	.venv/backend/bin/python -m automation.connect "$(URL)" $(if $(WORKSPACE),--workspace $(WORKSPACE)) $(if $(SCHEMAS),--schemas $(SCHEMAS)) --port-base $(or $(PORT_BASE),8260)
+	.venv/backend/bin/python -m automation.connect "$(URL)" $(if $(WORKSPACE),--workspace $(WORKSPACE)) $(if $(SCHEMAS),--schemas $(SCHEMAS)) $(if $(SIGNUP),--signup $(filter-out all,$(SIGNUP))) --port-base $(or $(PORT_BASE),8260)
 
 test-mcp-client:  # with `make dev` running: a real MCP client drives the Synapse-generated server with a personal token
 	SYNAPSEIQ_RUN_MCP_CLIENT=1 .venv/chat/bin/python -m pytest -q -o asyncio_default_fixture_loop_scope=function tests/e2e/test_mcp_client.py

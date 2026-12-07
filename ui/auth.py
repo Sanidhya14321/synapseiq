@@ -20,7 +20,52 @@ def fixture_mode():
     return os.getenv("SYNAPSEIQ_UI_AUTH", "entra") == "fixture"
 
 
+def local_mode():
+    return os.getenv("SYNAPSEIQ_UI_AUTH", "entra") == "local"
+
+
+def backend_url():
+    return os.environ.get("SYNAPSEIQ_BACKEND_URL", "http://127.0.0.1:8000").rstrip("/")
+
+
+def _expire_tokens():
+    now = time.time()
+    for ref, (_, expires) in list(tokens.items()):
+        if expires <= now:
+            del tokens[ref]
+
+
 def register():
+    if local_mode():
+        import httpx
+
+        @cl.password_auth_callback
+        async def account_auth(username, entered):
+            """Self-serve accounts: the backend checks the password and issues a session bearer kept server-side."""
+            async with httpx.AsyncClient(timeout=15) as client:
+                response = await client.post(f"{backend_url()}/v1/accounts/login",
+                                             json={"email": username, "password": entered})
+            if not response.is_success:
+                return None
+            session = response.json()
+            _expire_tokens()
+            ref = token_urlsafe(32)
+            tokens[ref] = (Actor(session["actor"], session["token"]), session["expires_at"])
+            return cl.User(identifier=session["actor"], display_name=session["name"], metadata={"connection_ref": ref})
+
+        @cl.on_logout
+        async def end_account(request, response):
+            if token := get_token_from_cookies(request.cookies):
+                try:
+                    entry = tokens.pop(decode_jwt(token).metadata.get("connection_ref"), None)
+                    if entry:
+                        async with httpx.AsyncClient(timeout=10) as client:
+                            await client.post(f"{backend_url()}/v1/accounts/logout",
+                                              headers={"Authorization": f"Bearer {entry[0].token}"})
+                except (InvalidTokenError, httpx.HTTPError):
+                    pass
+            return {"success": True}
+        return
     if fixture_mode():
         password = os.environ.get("SYNAPSEIQ_FIXTURE_UI_PASSWORD")
         if not password:

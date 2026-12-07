@@ -6,7 +6,7 @@ const root=document.querySelector("#app"), modal=document.querySelector("#dialog
 const uid=()=>crypto.randomUUID();
 const encode=encodeURIComponent;
 const state={session:null,workspace:null,view:"overview",mobile:false,subscriptions:[],tools:[],jobs:[],approvals:[],proposals:[],evaluations:[],activity:null,audit:[],glossary:[],recommendations:[],curatorTab:"proposals",turns:[],thread:null,mode:"auto",draft:"",optIn:false,askBusy:false,request:null,error:"",loading:true};
-let epoch=0, dialogVersion=0, fixture=false, toolControl=null, drawerFocus=null;
+let epoch=0, dialogVersion=0, fixture=false, accounts=null, signupMode=false, toolControl=null, drawerFocus=null;
 const storageKey=key=>`synapseiq:${state.session?.actor}:${state.workspace?.route_id}:${key}`;
 function memoryGet(key) { try {return sessionStorage.getItem(storageKey(key));} catch {return null;} }
 function memoryPut(key,value) {try {sessionStorage.setItem(storageKey(key),value);} catch {}}
@@ -51,17 +51,19 @@ modal.addEventListener("close",()=>{++dialogVersion;if(drawerFocus?.isConnected)
 modal.addEventListener("click",event=>{if(event.target===modal) closeDialog();});
 
 function showLogin(error="") {
-  const fields=fixture?`<form id="login-form"><label>Fixture role<select name="username" aria-label="Fixture role"><option value="reviewer">Reviewer</option><option value="analyst">Analyst</option><option value="south">South analyst</option><option value="operator">Operator</option><option value="steward">Data steward</option><option value="federated">Federated analyst</option></select></label><label>Password<input name="password" type="password" autocomplete="current-password" placeholder="Enter fixture password" required></label><button class="btn primary"><span>Sign in</span>${icon("arrow",17)}</button><p id="auth-error" class="form-error" role="alert">${esc(error)}</p></form>`:
+  const signupOpen=accounts?.signup?.signup, domains=accounts?.signup?.domains||[];
+  const accountFields=`<form id="${signupMode?"signup-form":"login-form"}">${signupMode?`<label>Name<input name="name" autocomplete="name" maxlength="80"></label>`:""}<label>Work email<input name="username" type="email" autocomplete="email" required aria-label="Work email"></label><label>Password<input name="password" type="password" autocomplete="${signupMode?"new-password":"current-password"}" minlength="${signupMode?10:1}" required aria-label="Password"></label>${signupMode?`<p class="muted">At least 10 characters.${domains.length?` Use an address at ${esc(domains.join(", "))}.`:""} The first account becomes the workspace owner.</p>`:""}<button class="btn primary"><span>${signupMode?"Create account":"Sign in"}</span>${icon("arrow",17)}</button><p id="auth-error" class="form-error" role="alert">${esc(error)}</p>${signupOpen?`<p class="muted">${signupMode?"Already have an account?":"New to SynapseIQ?"} <button type="button" class="text-link" data-action="toggle-signup">${signupMode?"Sign in":"Create an account"}</button></p>`:""}</form>`;
+  const fields=accounts?accountFields:fixture?`<form id="login-form"><label>Fixture role<select name="username" aria-label="Fixture role"><option value="reviewer">Reviewer</option><option value="analyst">Analyst</option><option value="south">South analyst</option><option value="operator">Operator</option><option value="steward">Data steward</option><option value="federated">Federated analyst</option></select></label><label>Password<input name="password" type="password" autocomplete="current-password" placeholder="Enter fixture password" required></label><button class="btn primary"><span>Sign in</span>${icon("arrow",17)}</button><p id="auth-error" class="form-error" role="alert">${esc(error)}</p></form>`:
     `<a class="btn primary" href="/workspace/sign-in"><span>Continue with Microsoft Entra</span>${icon("arrow",17)}</a>${error?`<p class="form-error" role="alert">${esc(error)}</p>`:""}`;
-  root.innerHTML=`<main id="main" class="login"><div class="login-panel"><a href="/" class="brand"><img src="/workspace/assets/mark.svg" alt=""><span>SynapseIQ</span></a><div class="login-body"><h1>Sign in to<br>your workspace.</h1><p>Ask questions of your governed data. Every answer comes with its SQL, its sources and the policy checks it passed.</p>${fields}</div><footer>${icon("approvals",17)} ${fixture?"Synthetic fixture environment":"Workspace identity is verified by Microsoft Entra"}</footer></div><aside class="login-art" aria-label="Example of a governed answer"><article class="receipt" aria-hidden="true"><header><strong>SynapseIQ answer</strong><span>retail · 112 ms</span></header><p class="q">Net sales by region, after refunds</p><div class="rows"><div><span>North</span><i style="width:100%"></i><b>2,884,237.51</b></div><div><span>South</span><i style="width:5.2%"></i><b>148,789.88</b></div><div><span>International</span><i style="width:1.7%"></i><b>49,897.57</b></div></div><code>SELECT region, SUM(net_amount) AS net_revenue FROM curated.order_facts GROUP BY region</code><ul><li>Role and row scope</li><li>PII columns withheld</li><li>Scan estimate within budget</li><li>Served via 2nd Brain Labs Synapse</li></ul><footer><span>Source: curated.order_facts</span><span>Example answer</span></footer></article></aside></main>`;
+  root.innerHTML=`<main id="main" class="login"><div class="login-panel"><a href="/" class="brand"><img src="/workspace/assets/mark.svg" alt=""><span>SynapseIQ</span></a><div class="login-body"><h1>${signupMode?"Create your<br>account.":"Sign in to<br>your workspace."}</h1><p>Ask questions of your governed data. Every answer comes with its SQL, its sources and the policy checks it passed.</p>${fields}</div><footer>${icon("approvals",17)} ${accounts?"Passwords are hashed; sessions expire after 12 hours":fixture?"Synthetic fixture environment":"Workspace identity is verified by Microsoft Entra"}</footer></div><aside class="login-art" aria-label="Example of a governed answer"><article class="receipt" aria-hidden="true"><header><strong>SynapseIQ answer</strong><span>retail · 112 ms</span></header><p class="q">Net sales by region, after refunds</p><div class="rows"><div><span>North</span><i style="width:100%"></i><b>2,884,237.51</b></div><div><span>South</span><i style="width:5.2%"></i><b>148,789.88</b></div><div><span>International</span><i style="width:1.7%"></i><b>49,897.57</b></div></div><code>SELECT region, SUM(net_amount) AS net_revenue FROM curated.order_facts GROUP BY region</code><ul><li>Role and row scope</li><li>PII columns withheld</li><li>Scan estimate within budget</li><li>Served via 2nd Brain Labs Synapse</li></ul><footer><span>Source: curated.order_facts</span><span>Example answer</span></footer></article></aside></main>`;
 }
 function layout() {
-  const display=state.session.fixture?word(state.session.actor.replace(/^dev-/,"")):short(state.session.actor);
+  const display=state.session.name||(state.session.fixture?word(state.session.actor.replace(/^dev-/,"")):short(state.session.actor));
   root.innerHTML=`<div class="layout ${state.mobile?"nav-open":""}"><aside class="sidebar" id="sidebar">
   <a href="/" class="brand"><img src="/workspace/assets/mark.svg" alt=""><span>SynapseIQ</span></a>
   <div class="workspace-label">Workspace</div><label class="workspace-select">${icon("catalog",17)}<select id="workspace" aria-label="Workspace">${state.session.workspaces.map(w=>`<option value="${esc(w.route_id)}" ${state.workspace?.route_id===w.route_id?"selected":""}>${esc(labelWorkspace(w.id))}</option>`).join("")}</select>${icon("chevrons",13)}</label>
   <nav aria-label="Main navigation">${nav(state)}</nav>
-  <div class="profile"><div class="avatar">${esc(display.slice(0,1).toUpperCase())}</div><div><strong>${esc(display)}</strong><small>${state.session.fixture?"Fixture session":"Microsoft Entra"}</small></div><button type="button" class="icon-btn subtle" aria-label="Sign out" title="Sign out" data-action="logout">${icon("signout",17)}</button></div></aside>
+  <div class="profile"><div class="avatar">${esc(display.slice(0,1).toUpperCase())}</div><div><strong>${esc(display)}</strong><small>${state.session.fixture?"Fixture session":accounts?"SynapseIQ account":"Microsoft Entra"}</small></div><button type="button" class="icon-btn subtle" aria-label="Sign out" title="Sign out" data-action="logout">${icon("signout",17)}</button></div></aside>
   <div class="mobile-scrim" data-action="mobile"></div>
   <div class="main-shell"><header class="topbar"><div class="breadcrumbs"><button type="button" class="icon-btn mobile-toggle" data-action="mobile" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="${state.mobile}">${icon("menu",20)}</button><button class="text-link" data-action="nav" data-view="overview">Workspace</button>${icon("right",14)}<span>${views[state.view][0]}</span></div><div class="header-actions">${state.session.fixture?'<span class="fixture-tag"><i></i> Fixture workspace</span>':""}<button class="icon-btn subtle" title="Search catalog" aria-label="Search catalog" data-action="global-search">${icon("search",19)}</button><button class="icon-btn subtle" title="Recent activity" aria-label="Recent activity" data-action="nav" data-view="activity">${icon("activity",19)}</button></div></header><main id="main" tabindex="-1" class="page"></main></div></div>`;
 }
@@ -292,6 +294,7 @@ const actions={
   "make-token"(el){el.closest("form")?.requestSubmit();},
   async "revoke-token"(el){await api(`/tokens/${encode(el.dataset.id)}`,undefined,"DELETE");state.newToken=null;await refresh(false);notify("Access token revoked.");},
   "dismiss-token"(){state.newToken=null;render();},
+  "toggle-signup"(){signupMode=!signupMode;showLogin();document.querySelector('.login input')?.focus();},
   async "copy-config"(){const text=document.querySelector('[aria-label="MCP client configuration"]')?.textContent||"";try{await navigator.clipboard.writeText(text);notify("Configuration copied.");}catch{notify("Select the configuration and copy it.","error");}},
   choose(el){return submit(el.dataset.question,"auto");},
   suggest(el){state.draft=el.dataset.question;render();document.querySelector("#question")?.focus();},
@@ -401,15 +404,23 @@ document.addEventListener("keydown",event=>{
 });
 document.addEventListener("submit",async event=>{
   const form=event.target;
-  if(!["ask-form","login-form","tool-form","recover-form","compare-form","feedback-form","servicenow-form","schedule-form","token-form"].includes(form.id))return;
+  if(!["ask-form","login-form","signup-form","tool-form","recover-form","compare-form","feedback-form","servicenow-form","schedule-form","token-form"].includes(form.id))return;
   event.preventDefault();
   const data=new FormData(form), submitter=event.submitter;
   if(submitter) submitter.disabled=true;
   try{
     if(form.id==="login-form"){
       const response=await fetch("/chat/login",{method:"POST",body:new URLSearchParams(data)});
-      if(!response.ok)throw new Error("Check the fixture role and password.");
+      if(!response.ok)throw new Error(accounts?"Email or password is incorrect.":"Check the fixture role and password.");
       await boot();return;
+    }
+    if(form.id==="signup-form"){
+      try{await api("/signup",{email:String(data.get("username")||""),password:String(data.get("password")||""),name:String(data.get("name")||"")});}
+      catch(error){showLogin(error.message);return;}
+      const response=await fetch("/chat/login",{method:"POST",body:new URLSearchParams({username:data.get("username"),password:data.get("password")})});
+      signupMode=false;
+      if(!response.ok){showLogin("Account created. Sign in to continue.");return;}
+      await boot();notify("Welcome to SynapseIQ.");return;
     }
     if(form.id==="token-form"){
       const made=await api("/tokens",{name:String(data.get("name")||"").trim(),days:Number(data.get("days")||30)});
@@ -468,7 +479,7 @@ document.addEventListener("submit",async event=>{
 async function boot(){
   const requestedView=location.hash.slice(1);
   state.view=Object.hasOwn(views,requestedView)?requestedView:"overview";
-  try {fixture=(await api("/config")).fixture;}
+  try {const config=await api("/config");fixture=config.fixture;accounts=config.accounts?config:null;}
   catch(error){root.innerHTML=`<main id="main" class="page">${empty("Workspace unavailable",error.message,"info")}<a href="/" class="btn secondary">Try again</a></main>`;return;}
   try{state.session=await api("/session");}
   catch(error){showLogin(error.status===401?"":error.message);return;}

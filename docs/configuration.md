@@ -35,6 +35,9 @@ Keep secrets in your platform's secret store or a secure file mount, never in th
 
 | Variable | Meaning |
 | --- | --- |
+| `SYNAPSEIQ_UI_AUTH=local` | Email and password accounts on the sign-in page (needs `SYNAPSEIQ_SIGNUP_WORKSPACES`; `make connect … SIGNUP=` sets both) |
+| `SYNAPSEIQ_SIGNUP_WORKSPACES` | JSON `{"<workspace>": {"roles": [...], "row_scopes": {...}}}`: the workspaces sign-up opens and the roles new accounts get |
+| `SYNAPSEIQ_SIGNUP_DOMAINS` | Comma-separated email domains allowed to sign up (empty: any) |
 | `SYNAPSEIQ_PROFILE=azure` | Entra ID identity instead of fixture tokens (default `fixture`); requires `SYNAPSEIQ_WAREHOUSE_URL` |
 | `SYNAPSEIQ_WAREHOUSE_URL` | PostgreSQL warehouse, read-only role (`SYNAPSEIQ_WAREHOUSE_SCHEMAS`, `SYNAPSEIQ_WAREHOUSE_TIMEOUT_MS`) |
 | `SYNAPSEIQ_DATABASE_URL` | Postgres URI for records, audit and checkpoints |
