@@ -7,6 +7,7 @@ from datetime import date
 from pathlib import Path
 
 from azure.identity.aio import DefaultAzureCredential, get_bearer_token_provider
+from agent.schema_planner import schema_plan
 from jsonschema import Draft202012Validator
 from openai import AsyncAzureOpenAI, AsyncOpenAI, OpenAIError
 
@@ -247,9 +248,34 @@ def make_planner(demo: bool):
     raise RuntimeError("SYNAPSEIQ_PLANNER must be demo, azure or openai.")
 
 
+PHRASE_TOOLS = {"query_orders", "query_order_facts", "query_return_facts", "query_returns"}
+
+
 class DemoPlanner:
     """Deterministic fixture intent routing for a local workspace."""
     async def plan(self, question: str, tools: list[dict], glossary: dict, history: list[dict], failure: str | None) -> Plan:
+        plan = await self._phrase_plan(question, tools, glossary, history, failure)
+        # Phrase rules own the retail demo (including its deliberate clarifications); other databases fall back.
+        phrase_domain = any(tool["name"] in PHRASE_TOOLS for tool in tools)
+        if not self._grounded(plan, tools, phrase_domain) if plan.tool else not phrase_domain:
+            # The phrase rules know the retail demo; any other connected database is planned from its own schema.
+            if found := schema_plan(question, tools):
+                return Plan(*found)
+        return plan
+
+    @staticmethod
+    def _grounded(plan: Plan, tools: list[dict], phrase_domain: bool) -> bool:
+        """False when the plan names a tool, or (outside the retail demo) a table, this workspace does not have."""
+        names = {tool["name"] for tool in tools}
+        if plan.tool not in names:
+            return False
+        if plan.tool != "run_readonly_sql" or phrase_domain:  # retail SQL may read tables without a typed tool
+            return True
+        tables = {name.removeprefix("query_") for name in names if name.startswith("query_")}
+        referenced = re.findall(r"\b[a-z_][a-z0-9_]*\.([a-z_][a-z0-9_]*)\b", plan.arguments.get("sql", "").lower())
+        return not tables or all(table in tables for table in referenced)
+
+    async def _phrase_plan(self, question: str, tools: list[dict], glossary: dict, history: list[dict], failure: str | None) -> Plan:
         specs = {tool["name"]: tool["inputSchema"] for tool in tools}
         names = set(specs)
         text = question.lower()

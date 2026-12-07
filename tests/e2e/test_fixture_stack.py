@@ -484,3 +484,15 @@ def test_scheduled_report_runs_as_owner_and_alerts(stack):
             clients.backend_request("POST", WORKSPACE, "subscriptions/run-due", trace, ANALYST)
     finally:
         clients.backend_request("DELETE", WORKSPACE, f"subscriptions/{created['id']}", trace, "dev-south")
+
+
+def test_unclear_questions_offer_verified_choices(stack):
+    clients, _ = stack
+    for token in (ANALYST, "dev-south"):
+        _, unclear = ask(clients, "How are we doing?", token)
+        assert unclear["status"] == "clarification", unclear
+        choices = unclear.get("choices") or []
+        assert 1 <= len(choices) <= 4, unclear
+        for choice in choices[:2]:  # every offered option is answerable under this caller's access
+            _, answered = ask(clients, choice, token)
+            assert answered["status"] == "success", (token, choice, answered.get("answer"))

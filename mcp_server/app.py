@@ -8,6 +8,7 @@ import json
 import logging
 import math
 import os
+import secrets
 from pathlib import Path
 import time
 from typing import Literal
@@ -26,7 +27,7 @@ from starlette.routing import Route
 
 from backend import records
 from backend.adapters import FIXTURES, Fixture
-from backend.auth import Auth, PolicyError, identifier, require
+from backend.auth import TOKEN_PREFIX, TOKEN_ROLES, Auth, PolicyError, identifier, require, token_digest
 from mcp_server.catalog import Catalog, sql_name
 from mcp_server.relationships import RETAIL_VIEWS, sources_allowed
 from mcp_server.subscriptions import Subscriptions
@@ -138,6 +139,15 @@ def event_payload(body, workspace):
     return values
 
 
+TOKEN_SPACE = "_access_tokens"
+
+
+class TokenRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=60, pattern=r"^[\w .:/()-]+$")
+    days: int = Field(default=30, ge=1, le=90)
+
+
 class Envelope(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
@@ -239,6 +249,12 @@ def create_app(settings=None, adapter=None):
         raise ValueError("Azure mode requires a Postgres database")
     auth = Auth(profile)
     store = Store(database)
+
+    def lookup_token(digest_value):
+        with store.engine.connect() as conn:
+            found = store.record(conn, TOKEN_SPACE, "access_tokens", digest_value)
+        return found["data"] if found else None
+    auth.token_lookup = lookup_token
     if adapter is None and os.environ.get("SYNAPSEIQ_WAREHOUSE_URL"):
         from backend.warehouse import Warehouse
         adapter = Warehouse(os.environ["SYNAPSEIQ_WAREHOUSE_URL"])
@@ -372,6 +388,48 @@ def create_app(settings=None, adapter=None):
                         for workspace in settings)
         response.status_code = 200 if available else 503
         return {"status": "ready" if available else "waiting"}
+
+    @app.post("/v1/tokens")
+    def create_token(body: TokenRequest, request: Request):
+        """Issue a read-only personal access token for an AI tool or script (shown once, stored as a hash)."""
+        who = auth.authenticate(request.headers.get("Authorization"))
+        trace = correlation(request)
+        require(who.user and not who.via_token, 403, "forbidden", "Sign in as a person to create access tokens.")
+        active = [item for item in store.records(TOKEN_SPACE, "access_tokens", actor=who.actor, latest=True, limit=500)
+                  if not item["data"].get("revoked") and item["data"]["expires_at"] > time.time()]
+        require(len(active) < 10, 409, "token_limit", "Revoke an access token before creating another (10 active).")
+        token = TOKEN_PREFIX + secrets.token_urlsafe(32)
+        record = {"actor": who.actor, "name": body.name, "created_at": time.time(),
+                  "expires_at": time.time() + body.days * 86400, "hint": token[-4:], "revoked": False}
+        with store.transaction() as conn:
+            store.put(conn, TOKEN_SPACE, "access_tokens", token_digest(token), who.actor, trace, record)
+        return {"token": token, "id": token_digest(token)[:16], **{k: record[k] for k in ("name", "created_at", "expires_at")},
+                "roles": sorted(TOKEN_ROLES)}
+
+    @app.get("/v1/tokens")
+    def list_tokens(request: Request):
+        """The caller's personal access tokens (never the secret)."""
+        who = auth.authenticate(request.headers.get("Authorization"))
+        correlation(request)
+        require(who.user and not who.via_token, 403, "forbidden", "Sign in as a person to manage access tokens.")
+        items = store.records(TOKEN_SPACE, "access_tokens", actor=who.actor, latest=True, limit=500)
+        return {"tokens": [{"id": item["id"][:16], **{k: item["data"][k] for k in ("name", "created_at", "expires_at", "hint", "revoked")}}
+                           for item in reversed(items)]}
+
+    @app.delete("/v1/tokens/{token_id}")
+    def revoke_token(token_id: str, request: Request):
+        """Revoke one of the caller's personal access tokens immediately."""
+        who = auth.authenticate(request.headers.get("Authorization"))
+        trace = correlation(request)
+        require(who.user and not who.via_token, 403, "forbidden", "Sign in as a person to manage access tokens.")
+        require(len(token_id) == 16 and all(c in "0123456789abcdef" for c in token_id), 422, "invalid_id", "Unknown token.")
+        items = [item for item in store.records(TOKEN_SPACE, "access_tokens", actor=who.actor, latest=True, limit=500)
+                 if item["id"].startswith(token_id)]
+        require(items, 404, "not_found", "Unknown token.")
+        with store.transaction() as conn:
+            store.put(conn, TOKEN_SPACE, "access_tokens", items[0]["id"], who.actor, trace,
+                      {**items[0]["data"], "revoked": True}, expected_version=items[0]["version"])
+        return {"id": token_id, "revoked": True}
 
     @app.get("/v1/workspaces")
     def workspaces(request: Request):

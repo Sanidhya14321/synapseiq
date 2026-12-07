@@ -301,6 +301,8 @@ pre { overflow: auto; max-width: 100%; border-radius: var(--radius); border: 1px
 .follow-ups small { color: var(--muted); font-size: 12.5px; margin-right: 4px; }
 .follow-ups button { padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--paper); color: var(--ink); font-size: 13px; font-weight: 600; }
 .follow-ups button:hover { border-color: var(--ink); }
+.clarify-choices { margin: 12px 0 4px; }
+.clarify-choices button { border-color: var(--ink); font-weight: 650; }
 .sql-explanation { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 4px; color: var(--sub); font-size: 13.5px; line-height: 1.5; }
 .definitions-used { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 0; }
 .definitions-used small { color: var(--muted); font-size: 12.5px; }
@@ -328,6 +330,14 @@ pre { overflow: auto; max-width: 100%; border-radius: var(--radius); border: 1px
 /* Direction is not judged: a rising return rate is bad, rising sales good. */
 .answer-change td.up, .answer-change td.down { color: var(--ink); font-weight: 750; }
 .answer-change.same { display: flex; gap: 8px; align-items: center; background: transparent; border-color: var(--line); color: var(--sub); font-size: 13px; }
+
+.ai-tools .panel-head p { max-width: 72ch; }
+.token-form { display: grid; grid-template-columns: minmax(0,2fr) minmax(0,1fr) auto; gap: 12px; align-items: end; margin-bottom: 14px; }
+.token-form label { display: grid; gap: 6px; font-size: 13.5px; font-weight: 650; }
+.token-reveal { display: grid; gap: 8px; margin-bottom: 14px; }
+.token-reveal h3 { font-size: 14px; margin-top: 6px; }
+.token-reveal > p:first-child { padding: 10px 12px; border-radius: var(--radius); background: var(--mark-soft); }
+@media (max-width: 600px) { .token-form { grid-template-columns: 1fr; } }
 
 /* Dialogs, toasts, banners */
 dialog { width: min(640px,calc(100% - 24px)); max-height: calc(100dvh - 32px); border: 1px solid var(--line-strong); border-radius: 10px; padding: 0; color: var(--ink); background: var(--paper); box-shadow: 0 24px 60px -24px rgb(16 20 24 / .45); }

@@ -188,6 +188,22 @@ export function activityView(s) {
     + (audit?panel("Audit trail","Actors, outcomes, and correlation identifiers.",
       auditRows.length?dataTable(auditRows,"Audit trail"):empty("No audit records","Actions and decisions will be recorded here.","activity")):"");
 }
+function mcpConfig(client, token) {
+  return JSON.stringify({mcpServers:{synapseiq:{command:client.command,args:client.args,
+    env:{PYTHONPATH:client.pythonpath,SYNAPSEIQ_BACKEND_URL:client.backend_url,SYNAPSEIQ_TOKEN:token}}}},null,2);
+}
+// Personal access tokens + ready-to-paste MCP client config for the 2nd Brain Labs Synapse-generated server.
+function aiTools(s) {
+  const t=s.tokens||{tokens:[]},fresh=s.newToken;
+  const live=t.tokens.filter(x=>!x.revoked&&x.expires_at*1000>Date.now());
+  const setup=fresh?`<div class="token-reveal" role="region" aria-label="New access token"><p><b>Copy this token now.</b> It is shown once and stored only as a hash.</p><pre>${esc(fresh.token)}</pre>
+    <h3>Claude Desktop, Cursor, Windsurf</h3><p class="muted">Add to the client's MCP settings file (<code>claude_desktop_config.json</code>, <code>.cursor/mcp.json</code>), then restart it.</p><pre aria-label="MCP client configuration">${esc(mcpConfig(fresh.client,fresh.token))}</pre>
+    <h3>Claude Code</h3><pre>${esc(`claude mcp add synapseiq -e PYTHONPATH=${fresh.client.pythonpath} -e SYNAPSEIQ_BACKEND_URL=${fresh.client.backend_url} -e SYNAPSEIQ_TOKEN=${fresh.token} -- ${fresh.client.command} -m agent.synapse_stdio`)}</pre>
+    <div class="button-row">${button("Copy configuration","copy-config","copy","primary")}${button("Done","dismiss-token","check","secondary")}</div></div>`:"";
+  const rows=live.length?`<div class="table-wrap"><table aria-label="Access tokens"><thead><tr><th scope="col">Name</th><th scope="col">Ends with</th><th scope="col">Expires</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>${live.map(x=>`<tr><td>${esc(x.name)}</td><td><code>…${esc(x.hint)}</code></td><td>${esc(prettyDate(x.expires_at*1000))}</td><td>${button("Revoke","revoke-token","x","text-btn",`data-id="${esc(x.id)}" aria-label="Revoke ${esc(x.name)}"`)}</td></tr>`).join("")}</tbody></table></div>`:"";
+  return `<section class="panel ai-tools"><div class="panel-head"><div><h2>Use SynapseIQ in your AI tools</h2><p>Claude, Cursor and any MCP client get your governed tools through the 2nd Brain Labs Synapse-generated server, with your row scope and PII rules. Tokens are read-only: they can't approve or run jobs.</p></div></div>
+    <div class="dialog-body">${setup||`<form id="token-form" class="token-form"><label>Token name<input name="name" required maxlength="60" placeholder="Claude Desktop on my laptop" value="Claude Desktop"></label><label>Expires in<select name="days"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></label>${button("Create token","make-token","plus","primary",'type="submit"')}</form>`}${rows}</div></section>`;
+}
 export function integrations(s) {
   const {teams,servicenow,powerbi}=s.session.integrations;
   const list=[
@@ -195,7 +211,8 @@ export function integrations(s) {
     ["powerbi","Power BI",powerbi,"Export a verified query result as a Power BI project directly from any tabular answer.",powerbi?"Hosted publishing is configured for the delivery service.":"Power BI project export is available. Hosted publishing requires configuration."],
     ["servicenow","ServiceNow",servicenow,"Reconcile a decision from the authoritative ServiceNow approval record.",servicenow?"Reviewers can submit a record ID.":"ServiceNow requires a configured approval table."],
   ];
-  return heading("Integrations","See which external channels are configured and use the actions available to your role.")
+  return heading("Integrations","Use SynapseIQ from your AI tools, and see which other channels are configured.")
+    + aiTools(s)
     + `<div class="integration-stack">${list.map(([id,name,connected,description,detail])=>`<section class="panel link-card"><div class="integration-icon ${id}">${icon(id==="powerbi"?"chart":id==="teams"?"ask":"approvals",24)}</div><div><h2>${name}</h2><p>${description}</p><small>${detail}</small></div><div class="integration-actions">${badge(connected?"connected":"not configured")}${id==="powerbi"?go("Ask a question","ask","arrow","text-btn"):id==="servicenow"&&connected&&roles(s,"approver")?button("Reconcile decision","servicenow","refresh"):""}</div></section>`).join("")}</div>`;
 }
 
@@ -259,7 +276,7 @@ function chatTurn(entry, s) {
   return `<div class="turn"><div class="user-line"><p>${esc(question||"Recovered request")}</p></div><article class="answer">
     <div class="answer-head"><img src="/workspace/assets/mark.svg" alt=""><div><strong>SynapseIQ</strong><small>${esc(labelWorkspace(turn.workspace_id))}${turn.latency_ms!==undefined?` · ${num(turn.latency_ms)} ms`:""}</small></div>${badge(turn.status)}</div>
     ${a?`<div class="approval-card"><h3>Approval required</h3><p>${esc(word(a.operation||a.action||turn.tool))}</p><p>${a.estimate?.cost_usd!==undefined?`$${esc(fmt(a.estimate.cost_usd))} estimated`:""}${a.estimate?.seconds!==undefined?` · ${esc(a.estimate.seconds)} s`:""}</p><div class="button-row">${roles(s,"approver")?button("Approve","chat-decision","check","primary",`data-id="${esc(a.approval_id)}" data-decision="approved"`)+button("Decline","chat-decision","x","secondary",`data-id="${esc(a.approval_id)}" data-decision="declined"`):""}${button("Check decision & resume","chat-decision","refresh","secondary",`data-id="${esc(a.approval_id)}" data-decision="resume"`)}</div></div>`:resultBody(turn)}
-    ${changePanel(turn.change)}${trace(turn,r)}
+    ${turn.status==="clarification"&&turn.choices?.length?`<div class="follow-ups clarify-choices" role="group" aria-label="Did you mean"><small>Did you mean</small>${turn.choices.map(c=>`<button data-action="choose" data-question="${esc(c)}">${esc(c)}</button>`).join("")}</div>`:""}${changePanel(turn.change)}${trace(turn,r)}
     ${turn.tool&&!a?`<div class="answer-actions">${button("Helpful","feedback","check","text-btn",`data-id="${esc(turn.question_id)}" data-rating="1"`)}${button("Correct answer","feedback","ask","text-btn",`data-id="${esc(turn.question_id)}" data-rating="-1"`)}${data&&r.rows?.length&&turn.status==="success"?button("Power BI project","report","download","text-btn",`data-id="${esc(turn.question_id)}"`):""}${turn.status==="success"&&entry.question&&!entry.question.startsWith("/")&&!(s.pins||[]).some(p=>p.question===entry.question)?button("Pin","pin","plus","text-btn",`data-id="${esc(turn.question_id)}"`):""}${turn.plan&&turn.status==="success"?button("Schedule","schedule-report","clock","text-btn",`data-id="${esc(turn.question_id)}"`):""}${data&&(r.rows||r.predictions).length?button("Export CSV","export-csv","download","text-btn",`data-id="${esc(turn.question_id)}"`):""}${turn.status==="success"&&singleSql(r)&&!entry.question?.startsWith("/")?button("Save as verified query","save-example","check","text-btn",`data-id="${esc(turn.question_id)}"`):""}</div>`:""}
   </article>${followUps(entry,s)}</div>`;
 }

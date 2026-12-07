@@ -20,6 +20,7 @@ export SYNAPSEIQ_BENCHMARK_PATH="$state/evaluation.json"
   LOCAL_EVAL_TOKEN=dev-evaluator-compare .venv/curator/bin/python -m eval.run_eval \
     --policy --approval-fixtures --fixture-rows --output "$SYNAPSEIQ_BENCHMARK_PATH"
   make test-e2e
+  make test-mcp-client
 '
 
 # Each independent oracle run gets its own fixture quota window.

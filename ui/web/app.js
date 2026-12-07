@@ -138,6 +138,7 @@ async function refresh(full=true) {
   if(full||["approvals","overview","ask"].includes(view))requests.approvals=get("approvals",workspace);
   if(roles(state,"operator","auditor")&&(full||["jobs","overview"].includes(view)))requests.jobs=get("jobs",workspace);
   if(roles(state,"auditor")&&view==="activity")requests.audit=get("audit",workspace);
+  if(view==="integrations")requests.tokens=api("/tokens");
   if(roles(state,"reviewer","approver","curator")&&view==="curator"){
     requests.proposals=get("curator/proposals",workspace);requests.evaluations=get("curator/evaluations",workspace);
   }
@@ -151,7 +152,7 @@ async function refresh(full=true) {
       if(item.reason.status!==403)state.error=item.reason.message;
     } else {
       const value=item.value;
-      state[key]=key==="activity"?value:key==="glossary"?value.entries||[]:value[key]||value.records||[];
+      state[key]=key==="activity"||key==="tokens"?value:key==="glossary"?value.entries||[]:value[key]||value.records||[];
       if(key==="proposals")state.proposals=latestVersions(state.proposals);
     }
   }
@@ -288,6 +289,11 @@ const actions={
   },
   "pack-stage"(el){return adminRun(`packs/${el.dataset.name}`,runId(),"Pack staging");},
   schedule(el){return adminRun("curator/schedule",{...runId(),workflow:el.dataset.workflow},word(el.dataset.workflow));},
+  "make-token"(el){el.closest("form")?.requestSubmit();},
+  async "revoke-token"(el){await api(`/tokens/${encode(el.dataset.id)}`,undefined,"DELETE");state.newToken=null;await refresh(false);notify("Access token revoked.");},
+  "dismiss-token"(){state.newToken=null;render();},
+  async "copy-config"(){const text=document.querySelector('[aria-label="MCP client configuration"]')?.textContent||"";try{await navigator.clipboard.writeText(text);notify("Configuration copied.");}catch{notify("Select the configuration and copy it.","error");}},
+  choose(el){return submit(el.dataset.question,"auto");},
   suggest(el){state.draft=el.dataset.question;render();document.querySelector("#question")?.focus();},
   new(){
     if(state.askBusy){notify("Wait for the current query to finish.","error");return;}
@@ -395,7 +401,7 @@ document.addEventListener("keydown",event=>{
 });
 document.addEventListener("submit",async event=>{
   const form=event.target;
-  if(!["ask-form","login-form","tool-form","recover-form","compare-form","feedback-form","servicenow-form","schedule-form"].includes(form.id))return;
+  if(!["ask-form","login-form","tool-form","recover-form","compare-form","feedback-form","servicenow-form","schedule-form","token-form"].includes(form.id))return;
   event.preventDefault();
   const data=new FormData(form), submitter=event.submitter;
   if(submitter) submitter.disabled=true;
@@ -404,6 +410,10 @@ document.addEventListener("submit",async event=>{
       const response=await fetch("/chat/login",{method:"POST",body:new URLSearchParams(data)});
       if(!response.ok)throw new Error("Check the fixture role and password.");
       await boot();return;
+    }
+    if(form.id==="token-form"){
+      const made=await api("/tokens",{name:String(data.get("name")||"").trim(),days:Number(data.get("days")||30)});
+      state.newToken=made;await refresh(false);notify("Access token created. Copy it now.");return;
     }
     if(form.id==="ask-form"){await submit(String(data.get("question")||""),String(data.get("mode")||"auto"));return;}
     if(form.id==="tool-form"&&toolControl){

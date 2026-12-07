@@ -3,8 +3,10 @@
 `agent/synapse_auto_server.py` is generated, unedited, by the Synapse CLI and sends no credentials of its
 own. This launcher reuses the agent's connector shim so every call carries one caller's bearer token,
 which keeps role, row-scope, PII, budget and approval policy enforced by the backend. External clients
-(Claude Desktop, Claude Code, Cursor, MCP Inspector) then get the same two governed tools the agent uses:
-`discover` and `call` (pass `approval_id` once a reviewer has approved a paused job in the web UI).
+(Claude Desktop, Claude Code, Cursor, MCP Inspector) then get the same six governed tools the agent uses:
+`workspaces`, `discover`, `call`, `glossary`, `list_approvals` and `get_approval` (pass `approval_id` to
+`call` once a reviewer has approved a paused job in the web UI). Create a read-only personal access token
+for a client under Integrations → "Use SynapseIQ in your AI tools".
 
   SYNAPSEIQ_BACKEND_URL=http://127.0.0.1:8000 SYNAPSEIQ_TOKEN_FILE=~/.synapseiq/token \
     .venv/chat/bin/python -m agent.synapse_stdio

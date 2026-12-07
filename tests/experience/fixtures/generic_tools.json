@@ -1,0 +1,1074 @@
+[
+ {
+  "name": "query_invoices",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "columns": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "amount",
+       "customer_id",
+       "id",
+       "issued_on",
+       "status"
+      ]
+     },
+     "maxItems": 30,
+     "minItems": 1,
+     "uniqueItems": true
+    },
+    "group_by": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "amount",
+       "customer_id",
+       "id",
+       "issued_on",
+       "status"
+      ]
+     },
+     "maxItems": 8,
+     "minItems": 0,
+     "uniqueItems": true
+    },
+    "time_grain": {
+     "type": "object",
+     "properties": {
+      "column": {
+       "type": "string",
+       "enum": [
+        "issued_on"
+       ]
+      },
+      "grain": {
+       "type": "string",
+       "enum": [
+        "day",
+        "month",
+        "quarter",
+        "week",
+        "year"
+       ]
+      }
+     },
+     "required": [
+      "column",
+      "grain"
+     ],
+     "additionalProperties": false,
+     "description": "Bucket a date column (output column <column>_<grain>, ISO date of the bucket start; weeks start Monday) and group by it first. Needs metrics."
+    },
+    "filters": {
+     "type": "array",
+     "items": {
+      "oneOf": [
+       {
+        "type": "object",
+        "properties": {
+         "column": {
+          "const": "id"
+         },
+         "op": {
+          "type": "string",
+          "enum": [
+           "eq",
+           "gt",
+           "gte",
+           "lt",
+           "lte",
+           "ne"
+          ]
+         },
+         "value": {
+          "type": "integer",
+          "minimum": -1000000000000.0,
+          "maximum": 1000000000000.0
+         }
+        },
+        "required": [
+         "column",
+         "op",
+         "value"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "column": {
+          "const": "id"
+         },
+         "op": {
+          "const": "in"
+         },
+         "value": {
+          "type": "array",
+          "items": {
+           "type": "integer",
+           "minimum": -1000000000000.0,
+           "maximum": 1000000000000.0
+          },
+          "maxItems": 50,
+          "minItems": 1
+         }
+        },
+        "required": [
+         "column",
+         "op",
+         "value"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "column": {
+          "const": "id"
+         },
+         "op": {
+          "type": "string",
+          "enum": [
+           "is_not_null",
+           "is_null"
+          ]
+         }
+        },
+        "required": [
+         "column",
+         "op"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "column": {
+          "const": "customer_id"
+         },
+         "op": {
+          "type": "string",
+          "enum": [
+           "eq",
+           "gt",
+           "gte",
+           "lt",
+           "lte",
+           "ne"
+          ]
+         },
+         "value": {
+          "type": "integer",
+          "minimum": -1000000000000.0,
+          "maximum": 1000000000000.0
+         }
+        },
+        "required": [
+         "column",
+         "op",
+         "value"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "column": {
+          "const": "customer_id"
+         },
+         "op": {
+          "const": "in"
+         },
+         "value": {
+          "type": "array",
+          "items": {
+           "type": "integer",
+           "minimum": -1000000000000.0,
+           "maximum": 1000000000000.0
+          },
+          "maxItems": 50,
+          "minItems": 1
+         }
+        },
+        "required": [
+         "column",
+         "op",
+         "value"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "column": {
+          "const": "customer_id"
+         },
+         "op": {
+          "type": "string",
+          "enum": [
+           "is_not_null",
+           "is_null"
+          ]
+         }
+        },
+        "required": [
+         "column",
+         "op"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "column": {
+          "const": "amount"
+         },
+         "op": {
+          "type": "string",
+          "enum": [
+           "eq",
+           "gt",
+           "gte",
+           "lt",
+           "lte",
+           "ne"
+          ]
+         },
+         "value": {
+          "type": "number",
+          "minimum": -1000000000000.0,
+          "maximum": 1000000000000.0
+         }
+        },
+        "required": [
+         "column",
+         "op",
+         "value"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "column": {
+          "const": "amount"
+         },
+         "op": {
+          "const": "in"
+         },
+         "value": {
+          "type": "array",
+          "items": {
+           "type": "number",
+           "minimum": -1000000000000.0,
+           "maximum": 1000000000000.0
+          },
+          "maxItems": 50,
+          "minItems": 1
+         }
+        },
+        "required": [
+         "column",
+         "op",
+         "value"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "column": {
+          "const": "amount"
+         },
+         "op": {
+          "type": "string",
+          "enum": [
+           "is_not_null",
+           "is_null"
+          ]
+         }
+        },
+        "required": [
+         "column",
+         "op"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "column": {
+          "const": "status"
+         },
+         "op": {
+          "type": "string",
+          "enum": [
+           "eq",
+           "gt",
+           "gte",
+           "lt",
+           "lte",
+           "ne"
+          ]
+         },
+         "value": {
+          "type": "string",
+          "maxLength": 512
+         }
+        },
+        "required": [
+         "column",
+         "op",
+         "value"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "column": {
+          "const": "status"
+         },
+         "op": {
+          "const": "in"
+         },
+         "value": {
+          "type": "array",
+          "items": {
+           "type": "string",
+           "maxLength": 512
+          },
+          "maxItems": 50,
+          "minItems": 1
+         }
+        },
+        "required": [
+         "column",
+         "op",
+         "value"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "column": {
+          "const": "status"
+         },
+         "op": {
+          "type": "string",
+          "enum": [
+           "is_not_null",
+           "is_null"
+          ]
+         }
+        },
+        "required": [
+         "column",
+         "op"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "column": {
+          "const": "issued_on"
+         },
+         "op": {
+          "type": "string",
+          "enum": [
+           "eq",
+           "gt",
+           "gte",
+           "lt",
+           "lte",
+           "ne"
+          ]
+         },
+         "value": {
+          "type": "string",
+          "format": "date",
+          "maxLength": 10
+         }
+        },
+        "required": [
+         "column",
+         "op",
+         "value"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "column": {
+          "const": "issued_on"
+         },
+         "op": {
+          "const": "in"
+         },
+         "value": {
+          "type": "array",
+          "items": {
+           "type": "string",
+           "format": "date",
+           "maxLength": 10
+          },
+          "maxItems": 50,
+          "minItems": 1
+         }
+        },
+        "required": [
+         "column",
+         "op",
+         "value"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "column": {
+          "const": "issued_on"
+         },
+         "op": {
+          "type": "string",
+          "enum": [
+           "is_not_null",
+           "is_null"
+          ]
+         }
+        },
+        "required": [
+         "column",
+         "op"
+        ],
+        "additionalProperties": false
+       }
+      ]
+     },
+     "maxItems": 16,
+     "minItems": 0
+    },
+    "metrics": {
+     "type": "array",
+     "items": {
+      "oneOf": [
+       {
+        "type": "object",
+        "properties": {
+         "op": {
+          "const": "count"
+         },
+         "alias": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+         }
+        },
+        "required": [
+         "op"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "op": {
+          "type": "string",
+          "enum": [
+           "avg",
+           "count",
+           "count_distinct",
+           "max",
+           "min",
+           "sum"
+          ]
+         },
+         "column": {
+          "const": "id"
+         },
+         "alias": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+         }
+        },
+        "required": [
+         "op",
+         "column"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "op": {
+          "type": "string",
+          "enum": [
+           "avg",
+           "count",
+           "count_distinct",
+           "max",
+           "min",
+           "sum"
+          ]
+         },
+         "column": {
+          "const": "customer_id"
+         },
+         "alias": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+         }
+        },
+        "required": [
+         "op",
+         "column"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "op": {
+          "type": "string",
+          "enum": [
+           "avg",
+           "count",
+           "count_distinct",
+           "max",
+           "min",
+           "sum"
+          ]
+         },
+         "column": {
+          "const": "amount"
+         },
+         "alias": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+         }
+        },
+        "required": [
+         "op",
+         "column"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "op": {
+          "type": "string",
+          "enum": [
+           "count",
+           "count_distinct",
+           "max",
+           "min"
+          ]
+         },
+         "column": {
+          "const": "status"
+         },
+         "alias": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+         }
+        },
+        "required": [
+         "op",
+         "column"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "op": {
+          "type": "string",
+          "enum": [
+           "count",
+           "count_distinct",
+           "max",
+           "min"
+          ]
+         },
+         "column": {
+          "const": "issued_on"
+         },
+         "alias": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+         }
+        },
+        "required": [
+         "op",
+         "column"
+        ],
+        "additionalProperties": false
+       }
+      ]
+     },
+     "maxItems": 8,
+     "minItems": 0
+    },
+    "order_by": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "column": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"
+       },
+       "direction": {
+        "type": "string",
+        "enum": [
+         "asc",
+         "desc"
+        ]
+       }
+      },
+      "required": [
+       "column"
+      ],
+      "additionalProperties": false
+     },
+     "maxItems": 8,
+     "minItems": 0
+    },
+    "limit": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1000,
+     "default": 100
+    }
+   },
+   "required": [],
+   "additionalProperties": false
+  },
+  "_meta": {
+   "column_values": {
+    "status": [
+     "open",
+     "paid",
+     "void"
+    ]
+   }
+  }
+ },
+ {
+  "name": "query_customers",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "columns": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "country",
+       "id",
+       "plan"
+      ]
+     },
+     "maxItems": 30,
+     "minItems": 1,
+     "uniqueItems": true
+    },
+    "group_by": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "country",
+       "id",
+       "plan"
+      ]
+     },
+     "maxItems": 8,
+     "minItems": 0,
+     "uniqueItems": true
+    },
+    "filters": {
+     "type": "array",
+     "items": {
+      "oneOf": [
+       {
+        "type": "object",
+        "properties": {
+         "column": {
+          "const": "id"
+         },
+         "op": {
+          "type": "string",
+          "enum": [
+           "eq",
+           "gt",
+           "gte",
+           "lt",
+           "lte",
+           "ne"
+          ]
+         },
+         "value": {
+          "type": "integer",
+          "minimum": -1000000000000.0,
+          "maximum": 1000000000000.0
+         }
+        },
+        "required": [
+         "column",
+         "op",
+         "value"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "column": {
+          "const": "id"
+         },
+         "op": {
+          "const": "in"
+         },
+         "value": {
+          "type": "array",
+          "items": {
+           "type": "integer",
+           "minimum": -1000000000000.0,
+           "maximum": 1000000000000.0
+          },
+          "maxItems": 50,
+          "minItems": 1
+         }
+        },
+        "required": [
+         "column",
+         "op",
+         "value"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "column": {
+          "const": "id"
+         },
+         "op": {
+          "type": "string",
+          "enum": [
+           "is_not_null",
+           "is_null"
+          ]
+         }
+        },
+        "required": [
+         "column",
+         "op"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "column": {
+          "const": "country"
+         },
+         "op": {
+          "type": "string",
+          "enum": [
+           "eq",
+           "gt",
+           "gte",
+           "lt",
+           "lte",
+           "ne"
+          ]
+         },
+         "value": {
+          "type": "string",
+          "maxLength": 512
+         }
+        },
+        "required": [
+         "column",
+         "op",
+         "value"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "column": {
+          "const": "country"
+         },
+         "op": {
+          "const": "in"
+         },
+         "value": {
+          "type": "array",
+          "items": {
+           "type": "string",
+           "maxLength": 512
+          },
+          "maxItems": 50,
+          "minItems": 1
+         }
+        },
+        "required": [
+         "column",
+         "op",
+         "value"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "column": {
+          "const": "country"
+         },
+         "op": {
+          "type": "string",
+          "enum": [
+           "is_not_null",
+           "is_null"
+          ]
+         }
+        },
+        "required": [
+         "column",
+         "op"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "column": {
+          "const": "plan"
+         },
+         "op": {
+          "type": "string",
+          "enum": [
+           "eq",
+           "gt",
+           "gte",
+           "lt",
+           "lte",
+           "ne"
+          ]
+         },
+         "value": {
+          "type": "string",
+          "maxLength": 512
+         }
+        },
+        "required": [
+         "column",
+         "op",
+         "value"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "column": {
+          "const": "plan"
+         },
+         "op": {
+          "const": "in"
+         },
+         "value": {
+          "type": "array",
+          "items": {
+           "type": "string",
+           "maxLength": 512
+          },
+          "maxItems": 50,
+          "minItems": 1
+         }
+        },
+        "required": [
+         "column",
+         "op",
+         "value"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "column": {
+          "const": "plan"
+         },
+         "op": {
+          "type": "string",
+          "enum": [
+           "is_not_null",
+           "is_null"
+          ]
+         }
+        },
+        "required": [
+         "column",
+         "op"
+        ],
+        "additionalProperties": false
+       }
+      ]
+     },
+     "maxItems": 16,
+     "minItems": 0
+    },
+    "metrics": {
+     "type": "array",
+     "items": {
+      "oneOf": [
+       {
+        "type": "object",
+        "properties": {
+         "op": {
+          "const": "count"
+         },
+         "alias": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+         }
+        },
+        "required": [
+         "op"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "op": {
+          "type": "string",
+          "enum": [
+           "avg",
+           "count",
+           "count_distinct",
+           "max",
+           "min",
+           "sum"
+          ]
+         },
+         "column": {
+          "const": "id"
+         },
+         "alias": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+         }
+        },
+        "required": [
+         "op",
+         "column"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "op": {
+          "type": "string",
+          "enum": [
+           "count",
+           "count_distinct",
+           "max",
+           "min"
+          ]
+         },
+         "column": {
+          "const": "country"
+         },
+         "alias": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+         }
+        },
+        "required": [
+         "op",
+         "column"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "op": {
+          "type": "string",
+          "enum": [
+           "count",
+           "count_distinct",
+           "max",
+           "min"
+          ]
+         },
+         "column": {
+          "const": "plan"
+         },
+         "alias": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+         }
+        },
+        "required": [
+         "op",
+         "column"
+        ],
+        "additionalProperties": false
+       }
+      ]
+     },
+     "maxItems": 8,
+     "minItems": 0
+    },
+    "order_by": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "column": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$"
+       },
+       "direction": {
+        "type": "string",
+        "enum": [
+         "asc",
+         "desc"
+        ]
+       }
+      },
+      "required": [
+       "column"
+      ],
+      "additionalProperties": false
+     },
+     "maxItems": 8,
+     "minItems": 0
+    },
+    "limit": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1000,
+     "default": 100
+    }
+   },
+   "required": [],
+   "additionalProperties": false
+  }
+ }
+]

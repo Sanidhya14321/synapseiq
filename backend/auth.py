@@ -2,7 +2,9 @@
 from dataclasses import dataclass, field
 import base64
 import binascii
+import hashlib
 import hmac
+import time
 import json
 import os
 import re
@@ -50,6 +52,7 @@ class Principal:
     user: bool = False
     assertion: str = field(default="", repr=False, compare=False)
     expires_at: int | None = None
+    via_token: bool = False
 
     def access(self, workspace: str, *roles: str) -> Grant:
         grant = self.grants.get(workspace)
@@ -89,9 +92,19 @@ FIXTURE_GRANTS = {
 }
 
 
+TOKEN_PREFIX = "siq_pat_"
+# Personal access tokens are for AI tools and scripts: read-only, whatever the owner's other roles.
+TOKEN_ROLES = frozenset({"analyst", "reader", "sql"})
+
+
+def token_digest(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
 class Auth:
     def __init__(self, mode: str):
         self.mode = mode
+        self.token_lookup = None  # set by the app: digest -> stored token record data, or None
         self.grants = json.loads(os.environ["SYNAPSEIQ_GRANTS_JSON"]) if "SYNAPSEIQ_GRANTS_JSON" in os.environ else (FIXTURE_GRANTS if mode == "fixture" else {})
         self.tokens = json.loads(os.environ.get("SYNAPSEIQ_FIXTURE_TOKENS_JSON", json.dumps({key: key for key in FIXTURE_GRANTS}))) if mode == "fixture" else {}
         self.hmac_secrets = json.loads(os.environ.get("SYNAPSEIQ_EVENT_HMAC_JSON", "{}"))
@@ -112,6 +125,8 @@ class Auth:
                 401, "unauthorized", "A bearer token is required.")
         app_roles = None
         expires_at = None
+        if token.startswith(TOKEN_PREFIX):
+            return self._personal(token)
         if self.mode == "fixture":
             actor = next((name for secret, name in self.tokens.items() if hmac.compare_digest(secret, token)), None)
             require(actor, 401, "unauthorized", "Invalid bearer credentials.")
@@ -135,6 +150,18 @@ class Auth:
         require(config and bool(config.get("user", False)) == bool(user),
                 403, "forbidden", "Identity has no configured access.")
         return self._principal(actor, config, user, app_roles, token, expires_at)
+
+    def _personal(self, token: str) -> Principal:
+        """A personal access token: the owner's current grants, cut down to read roles, until expiry or revocation."""
+        record = self.token_lookup(token_digest(token)) if self.token_lookup else None
+        require(record and not record.get("revoked") and record["expires_at"] > time.time(),
+                401, "unauthorized", "Invalid, expired or revoked access token.")
+        config = self.grants.get(record["actor"])
+        require(config and config.get("user"), 403, "forbidden", "The token owner no longer has configured access.")
+        principal = self._principal(record["actor"], config, True, None, "", int(record["expires_at"]))
+        grants = {workspace: Grant(grant.roles & TOKEN_ROLES, grant.datasets, grant.models, grant.row_scopes, grant.actor)
+                  for workspace, grant in principal.grants.items() if grant.roles & TOKEN_ROLES}
+        return Principal(principal.actor, grants, True, "", principal.expires_at, via_token=True)
 
     def principal_for(self, actor: str) -> Principal:
         """The configured grants of a stored owner, without a credential (scheduled report runs).

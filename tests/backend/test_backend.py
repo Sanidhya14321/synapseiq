@@ -815,3 +815,31 @@ def test_query_results_disclose_applied_policy(client):
     assert analyst["policy"]["row_scope"] == {} and analyst["policy"]["limit_reached"] is True
     customers = call(client, "run_readonly_sql", {"sql": "SELECT region, COUNT(customer_id) AS n FROM curated.customers GROUP BY region"}).json()
     assert any(column.endswith(".email") for column in customers["policy"]["withheld_columns"]), customers
+
+
+def test_personal_access_tokens_are_read_only_scoped_and_revocable(client):
+    made = client.post("/v1/tokens", json={"name": "Claude Desktop", "days": 7}, headers=headers("operator"))
+    assert made.status_code == 200, made.text
+    token = made.json()["token"]
+    assert token.startswith("siq_pat_") and made.json()["roles"] == ["analyst", "reader", "sql"]
+    bearer = {"Authorization": f"Bearer {token}"}
+    spaces = client.get("/v1/workspaces", headers=bearer).json()["workspaces"]
+    assert [w["roles"] for w in spaces] == [["reader"]]  # operator dropped: tokens never run jobs or approve
+    assert client.post(f"{BASE}/tools/query_orders", headers=bearer,
+                       json={"arguments": {"metrics": [{"op": "count", "alias": "n"}]}}).status_code == 200
+    names = lambda h: {tool["name"] for tool in client.get(f"{BASE}/tools", headers=h).json()["tools"]}
+    via_token, as_operator = names(bearer), names(headers("operator"))
+    assert via_token < as_operator, (via_token, as_operator)  # operator-only job tools are not offered to a token
+    assert client.post("/v1/tokens", json={"name": "chain"}, headers=bearer).status_code == 403
+    listed = client.get("/v1/tokens", headers=headers("operator")).json()["tokens"]
+    assert listed[0]["name"] == "Claude Desktop" and "token" not in listed[0] and listed[0]["hint"] == token[-4:]
+    assert client.get("/v1/tokens", headers=headers("analyst")).json()["tokens"] == []  # never another user's
+    assert client.delete(f"/v1/tokens/{listed[0]['id']}", headers=headers("analyst")).status_code == 404
+    assert client.delete(f"/v1/tokens/{listed[0]['id']}", headers=headers("operator")).json()["revoked"] is True
+    assert client.get("/v1/workspaces", headers=bearer).status_code == 401
+    south = client.post("/v1/tokens", json={"name": "south"}, headers=headers("south")).json()["token"]
+    rows = client.post(f"{BASE}/tools/query_orders", headers={"Authorization": f"Bearer {south}"},
+                       json={"arguments": {"group_by": ["region"], "metrics": [{"op": "count", "alias": "n"}]}}).json()["rows"]
+    assert {row["region"] for row in rows} == {"South"}  # row scope follows the owner
+    assert client.post("/v1/tokens", json={"name": "service"}, headers=headers("curator")).status_code == 403
+    assert client.get("/v1/workspaces", headers={"Authorization": "Bearer siq_pat_forged"}).status_code == 401

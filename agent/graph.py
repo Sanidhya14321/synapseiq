@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 from typing import TypedDict
 from uuid import NAMESPACE_URL, uuid5
@@ -37,6 +38,7 @@ class State(TypedDict, total=False):
     failure_code: str
     contracts: list[dict]
     definitions: list[dict]
+    choices: list[str]
 
 
 def definitions_used(question: str, glossary: dict) -> list[dict]:
@@ -59,6 +61,54 @@ class Context:
     planner: object
 
 
+def _schema_columns(tool: dict) -> tuple[list[str], list[str]]:
+    """Groupable columns and summable measures a typed query tool offers this caller (from its input schema)."""
+    props = (tool.get("inputSchema") or tool.get("input_schema") or {}).get("properties", {})
+    dims = props.get("group_by", {}).get("items", {}).get("enum", [])
+    measures = []
+    for option in props.get("metrics", {}).get("items", {}).get("oneOf", []):
+        fields = option.get("properties", {})
+        if "sum" in fields.get("op", {}).get("enum", []) and fields.get("column", {}).get("const"):
+            measures.append(fields["column"]["const"])
+    return dims, measures
+
+
+CHOICE_SKIP = re.compile(r"(^|_)(id|key|date|at|time|ts|email|name|phone|flag|count)$")
+
+
+async def clarify_choices(planner, question: str, tools: list[dict], glossary: dict, history: list[dict]) -> list[str]:
+    """Up to four rephrasings of an unclear question, each dry-planned so it is answerable under the caller's access.
+
+    Interactive clarification with concrete options outperforms an open question (AmbiSQL 2025; CLARITY, ACL 2026)."""
+    measured, rephrased = [], []
+    for tool in tools:
+        if not tool.get("name", "").startswith("query_"):
+            continue
+        dims, measures = _schema_columns(tool)
+        dims = [d for d in dims if d not in measures and not CHOICE_SKIP.search(d)][:3]
+        measures = [m for m in measures if not CHOICE_SKIP.search(m)][:2]
+        measured += [f"Total {m.replace('_', ' ')} by {d.replace('_', ' ')}" for d in dims for m in measures]
+        table = tool["name"].removeprefix("query_").replace("_", " ")
+        rephrased += [f"Count {table} by {d.replace('_', ' ')}" for d in dims[:1]]
+    # Interleave so the options span different measures and dimensions rather than one measure four ways.
+    candidates = [c for pair in zip(measured, rephrased + [None] * len(measured)) for c in pair if c]
+    seen, choices = set(), []
+    budget = 8 if type(planner).__name__ == "DemoPlanner" else 3  # bound model calls for LLM planners
+    for candidate in candidates:
+        key = candidate.lower()
+        if key in seen or len(choices) >= 4 or budget <= 0:
+            continue
+        seen.add(key)
+        budget -= 1
+        try:
+            plan = await planner.plan(candidate, tools, glossary, history, None)
+        except Exception:  # an option is a convenience; never fail the turn over it
+            continue
+        if plan.tool:
+            choices.append(candidate)
+    return choices
+
+
 async def planner(state: State, runtime: Runtime[Context]) -> dict:
     ctx = runtime.context
     try:
@@ -74,7 +124,8 @@ async def planner(state: State, runtime: Runtime[Context]) -> dict:
     base = {"attempts": attempts, "result": None, "approval": None, "approval_id": None,
             "definitions": definitions_used(state["question"], glossary)}
     if plan.tool is None:
-        return {**base, "tool": None, "status": "clarification", "answer": plan.clarify}
+        choices = await clarify_choices(ctx.planner, state["question"], askable, glossary, state["history"])
+        return {**base, "tool": None, "status": "clarification", "answer": plan.clarify, "choices": choices}
     tool = next((candidate for candidate in askable if candidate["name"] == plan.tool), None)
     variant_args = [arguments for _, arguments in plan.variants]
     inputs = variant_args or [plan.arguments]

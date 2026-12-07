@@ -62,3 +62,7 @@ alternative advertised for that column, with governed SQL available where
 authorized. Order-cohort counts use the order date and returned flag, while
 return-event measures use the return date unless an order-date basis is
 explicitly requested.
+
+## Clarification choices
+
+A `clarification` turn may carry `choices`: up to four rephrased questions built from the caller's typed tool schemas. Each choice is dry-planned with the same planner before it is returned, so it can be answered under the caller's current access. Clients offer them as one-click follow-ups.

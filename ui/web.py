@@ -1,5 +1,6 @@
 """Same-origin web workspace using the existing governed service interfaces."""
 import asyncio
+import re
 from pathlib import Path
 from typing import Annotated, Literal
 from uuid import uuid4
@@ -166,6 +167,43 @@ class Subscribe(Body):
     question_id: Id
     frequency: Literal["hourly", "daily", "weekly"]
     alert: SubscriptionAlert | None = None
+
+
+class TokenCreate(Body):
+    name: Annotated[str, Field(min_length=1, max_length=60, pattern=r"^[\w .:/()-]+$")]
+    days: Annotated[int, Field(ge=1, le=90)] = 30
+
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+def _client_setup(request: Request) -> dict:
+    """What an MCP client needs to launch the 2nd Brain Labs Synapse-generated server for this user."""
+    import sys
+    return {"command": sys.executable, "args": ["-m", "agent.synapse_stdio"], "pythonpath": str(REPO),
+            "backend_url": request.app.state.experience.gateway.backend_url}
+
+
+@router.get("/tokens")
+async def list_tokens(request: Request, user: User):
+    gateway = request.app.state.experience.gateway
+    listed = await gateway.request("GET", f"{gateway.backend_url}/v1/tokens", user.token)
+    return {**listed, "client": _client_setup(request)}
+
+
+@router.post("/tokens")
+async def create_token(body: TokenCreate, request: Request, user: User):
+    gateway = request.app.state.experience.gateway
+    made = await gateway.request("POST", f"{gateway.backend_url}/v1/tokens", user.token, json=body.model_dump())
+    return {**made, "client": _client_setup(request)}
+
+
+@router.delete("/tokens/{token_id}")
+async def revoke_token(token_id: str, request: Request, user: User):
+    if not re.fullmatch(r"[0-9a-f]{16}", token_id):
+        raise ServiceError(422, "invalid_id", "Unknown token.")
+    gateway = request.app.state.experience.gateway
+    return await gateway.request("DELETE", f"{gateway.backend_url}/v1/tokens/{token_id}", user.token)
 
 
 @router.get("/{workspace}/subscriptions")

@@ -6,7 +6,7 @@ Ask a question in plain English. SynapseIQ answers it from approved tables and r
 
 ![SynapseIQ walkthrough: governed Ask, a gross-as-net release blocked by private rehearsal, the corrected release approved by a second reviewer, and row-scoped answers](docs/demo/media/synapseiq-demo.gif)
 
-[Watch the 2-minute walkthrough (MP4)](docs/demo/media/synapseiq-demo.mp4) · [Slides](docs/demo/SynapseIQ.pptx) · [Architecture](docs/architecture.md) · [Latest review](docs/review/2026-12-07.md)
+[Watch the 2-minute walkthrough (MP4)](docs/demo/media/synapseiq-demo.mp4) · [Slides](docs/demo/SynapseIQ.pptx) · [Architecture](docs/architecture.md) · [Technical review](docs/review/2026-12-07.md) · [Viability review](docs/review/viability-2026-12-07.md)
 
 ## Quick start
 
@@ -26,6 +26,14 @@ make real-data && make real-data-dev   # web UI on http://127.0.0.1:8232/
 make real-data-check                   # second shell: 10 answers checked against independent ground truth
 ```
 
+**On your own PostgreSQL database** (use a read-only role):
+
+```sh
+make connect URL=postgresql://reader@localhost:5432/yourdb   # finds tables, withholds PII columns, starts on :8262
+```
+
+Then ask "Total amount by status" or "Monthly revenue". Answers come from your own schema, with no model or API key needed. To keep asking from Claude, Cursor or Windsurf, open **Integrations → Use SynapseIQ in your AI tools**, create a read-only token and paste the generated configuration.
+
 ## What you get
 
 | | |
@@ -34,11 +42,16 @@ make real-data-check                   # second shell: 10 answers checked agains
 | **Overview.** What this caller may see, and nothing else. | **Ask.** Chart, ledger table, SQL, explanation, sources and actions on every answer. |
 | ![Rehearsal blocked](docs/demo/media/rehearsal-blocked.png) | ![South user](docs/demo/media/ask-south.png) |
 | **Protected release.** A gross-as-net metric is caught by private rehearsal before it goes live. | **Row scope.** The South analyst gets the same tool and sees only South. |
+| ![Did you mean](docs/demo/media/did-you-mean.png) | ![Use in your AI tools](docs/demo/media/ai-tools.png) |
+| **Did you mean.** Verified options instead of an open question. | **AI tools.** A read-only token and a ready-to-paste MCP configuration. |
 
 - **Governed MCP tools.** Each authorized dataset and model is a typed tool, with `time_grain` buckets (day, week, month, quarter). A sqlglot-guarded read-only SQL fallback returns correction hints.
 - **Human approval.** A LangGraph agent pauses costly jobs (scoring, pipelines, write-back) until an approver decides.
 - **Safe improvement.** Verified queries, glossary terms and views reach the agent only through Curator proposals: reviewed, evaluated against a golden set and rolled back automatically if accuracy drops.
 - **Protected releases.** Reviewed views are rehearsed in a disposable backend against an independent oracle. A different reviewer approves, and activation is compare-and-set.
+- **Did you mean…?** An unclear question gets up to four one-click rephrasings. Each one is dry-planned under your access before it is offered, so every option answers.
+- **Your AI tools, governed.** Personal access tokens (read-only, expiring, revocable) plug Claude, Cursor or any MCP client into the 2nd Brain Labs Synapse-generated server, with your row scope and PII rules.
+- **Any PostgreSQL database.** `make connect` discovers it. The planner reads its schema for totals, counts, averages, filters, top-N and daily to yearly trends.
 - **Access shown on every answer.** Each result says which policy shaped it: *Only Region = South*, *3 personal columns withheld*, *Capped at 100 rows*. A row-scoped total can't be mistaken for the workspace total.
 - **Why did this number change?** Pin an answer and SynapseIQ keeps a snapshot of what produced it. On re-run it shows each value that moved and attributes the move to a new metric release, a glossary version, different SQL, different sources (your access changed) or new data. Text-to-SQL tools can't do this, because their answers aren't bound to a definition revision.
 - **Everyday tools.** Pinned answers, scheduled reports, alerts, CSV and Power BI export, and Teams/ServiceNow hooks.

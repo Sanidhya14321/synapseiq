@@ -202,6 +202,17 @@ async function main() {
     await page.getByRole("table",{name:"Audit trail"}).waitFor();
     await route(page,"Integrations");
     await page.getByRole("heading",{name:"Power BI"}).waitFor();
+    // Personal access token + MCP client config for the Synapse-generated server.
+    await page.getByLabel("Token name").fill("Smoke test client");
+    await page.getByRole("button",{name:"Create token"}).click();
+    const config=page.getByLabel("MCP client configuration");
+    await config.waitFor();
+    const configured=JSON.parse(await config.textContent()).mcpServers.synapseiq;
+    assert.deepEqual(configured.args,["-m","agent.synapse_stdio"]);
+    assert.match(configured.env.SYNAPSEIQ_TOKEN,/^siq_pat_/);
+    await page.getByRole("button",{name:"Done"}).click();
+    await page.getByRole("button",{name:"Revoke Smoke test client"}).click();
+    await page.getByText("Access token revoked.",{exact:true}).waitFor();
 
     const federation=await browser.newPage();
     await signIn(federation,"federated");
@@ -219,6 +230,10 @@ async function main() {
     assert.deepEqual((await (await mobile.request.get(base+"/workspace/api/retail/approvals")).json()).approvals,[]);
     await mobile.getByRole("button",{name:"Toggle navigation"}).click();
     await route(mobile,"Ask Synapse");
+    const unclear=await ask(mobile,"How are we doing?");
+    const choice=unclear.getByRole("group",{name:"Did you mean"}).getByRole("button").first();
+    await choice.waitFor(); await choice.click();
+    await mobile.locator(".turn").last().locator(".answer:not(.waiting)").getByLabel("Access applied").waitFor();
     const south=await ask(mobile,"Count orders");
     await south.getByRole("cell",{name:"6",exact:true}).waitFor();
     await south.getByLabel("Access applied").getByText("Only Region = South",{exact:true}).waitFor();

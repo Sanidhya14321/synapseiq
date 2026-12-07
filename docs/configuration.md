@@ -18,7 +18,7 @@ Optional local overrides: `PORT_BASE` (default 8000; launcher and containers), `
 
 | Account or service | Used for | Required? |
 | --- | --- | --- |
-| PostgreSQL 15+ (any host or managed service) with a read-only role | the warehouse (`SYNAPSEIQ_WAREHOUSE_URL`) and the application store | yes |
+| PostgreSQL 15+ (any host or managed service) with a read-only role | the warehouse (`SYNAPSEIQ_WAREHOUSE_URL`) and the application store | yes; `make connect URL=…` generates the warehouse configuration |
 | An OCI registry and a container platform | running the three service images (`automation/release.sh`) | yes |
 | Identity provider: Microsoft Entra ID (`SYNAPSEIQ_PROFILE=azure`) | user sign-in and service audiences | yes, outside fixture mode |
 | LLM endpoint: Ollama/vLLM/LM Studio, OpenAI-compatible API, or Azure OpenAI | the planner (the deterministic planner needs none) | recommended |

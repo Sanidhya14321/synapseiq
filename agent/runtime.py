@@ -156,6 +156,8 @@ class Experience:
         release = (values.get("result") or {}).get("release") if status == "success" else None
         if release:
             response["release"] = release
+        if status == "clarification" and values.get("choices"):
+            response["choices"] = values["choices"][:4]
         if status == "success" and values.get("definitions"):
             response["definitions_used"] = values["definitions"]
         approval_id = values.get("approval", {}).get("approval_id") if values.get("approval") else None
