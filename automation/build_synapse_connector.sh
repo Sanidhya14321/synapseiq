@@ -17,7 +17,7 @@ cd "$stage/synapseiq_governed"
 SYNAPSE_TELEMETRY=0 SYNAPSE_LLM_PROVIDER=ollama SYNAPSE_LLM_MODEL=llama3.2 \
   SYNAPSE_LLM_BASE_URL=http://127.0.0.1:1 \
   npm exec --yes --package=@2ndbrainlabs-ai/synapse-cli@0.1.9 -- synapse build --local --auto \
-  --endpoints 'GET /v1/workspaces,GET /v1/workspaces/{workspace}/tools,POST /v1/workspaces/{workspace}/tools/{name},GET /v1/workspaces/{workspace}/glossary,GET /v1/workspaces/{workspace}/approvals,GET /v1/workspaces/{workspace}/approvals/{approval_id}' >&2
+  --endpoints 'GET /v1/workspaces,GET /v1/workspaces/{workspace}/tools,POST /v1/workspaces/{workspace}/tools/{name},GET /v1/workspaces/{workspace}/glossary,GET /v1/workspaces/{workspace}/approvals,GET /v1/workspaces/{workspace}/approvals/{approval_id},GET /v1/workspaces/{workspace}/access' >&2
 if [[ "${1:-}" == "--check" ]]; then
   diff -u "$root/agent/synapse_auto_server.py" synapse_auto_server.py
   echo "agent/synapse_auto_server.py matches Synapse CLI output" >&2

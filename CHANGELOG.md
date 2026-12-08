@@ -5,9 +5,19 @@ Notable changes. The format follows [Keep a Changelog](https://keepachangelog.co
 ## [Unreleased]
 
 ### Added
+- **A Synapse-built MCP server for every connected database** (`backend/workspace_servers.py`). Connecting a database writes a governed API description (one documented route per table) and runs `synapse build --local --auto` on it, giving one named tool per table (`query_invoices`, …) plus SQL and glossary. **Rebuild** (`POST /v1/workspaces/{ws}/synapse-server`) reruns it with `--discover` and records tools added and removed. Data & team shows the tools, build time and a ready-to-paste MCP config; `python -m agent.synapse_stdio --server <file>` serves it. Needs Node.js 20+; `SYNAPSEIQ_SYNAPSE_BUILD=0` turns it off.
+- **`my_access`, added live with `synapse build --discover`** (`GET /v1/workspaces/{ws}/access`): the caller's roles, row scope, withheld columns, limits and approval-gated operations. The agent answers "What can I see?" and "Why are some columns hidden?" with it. `automation/discover_demo.sh` records the before and after (`docs/demo/discover-live-update.md`); the connector now has 7 tools.
+- **Column access requests** (`/v1/workspaces/{ws}/access-requests`): someone asks the owner to release a column flagged as personal by mistake, with a reason; a different person (an owner) approves or declines. Approval updates the source's PII rules, refreshes the catalog and rebuilds the Synapse server. Emails, phones, addresses, passwords and similar names can never be released. "What's protected" panel on Data & team.
+- **Number provenance**: hover or focus any number in an answer to see its measure and filter, row, tool, source tables, the Synapse call, row scope and correlation ID.
+- **Voice questions**: a microphone button in Ask uses the browser's speech recognition (no key).
+- **Composed tool for Synapse Custom mode** (`composed/answer_pipeline.py`): five small functions and `governed_answer`, read-only (action requests return `action_not_supported`). `automation/build_composed_tool.sh` builds it with Custom mode and `eval/one_vs_many.py` compares one tool with four (needs a model key). Also `automation/smart_names.sh` (`--smart-names` before/after) and `automation/hosted_build.sh` (hosted build; needs a Synapse key).
+- `docs/MCP_SETUP.md`: every Synapse server, which 7 of 39 routes the agent gets and why, and what leaves the machine.
+- **Judge walkthrough page** (`docs/judge/index.html`, no sign-in) with live runs recorded through the Synapse-generated server (`automation/record_walkthrough.py`).
+- **Narrated 2-minute walkthrough and 45-second trailer** (`automation/narrate.py`, macOS `say`; captions stay up as long as their spoken line).
 - README "Who it's for": a short clip, screenshot and MP4 for business users, analysts, developers and data owners, recorded by `automation/record_audiences.cjs` on a fresh `make app`.
 
 ### Fixed
+- Data & team and Integrations reload when opened, and background refreshes keep what someone is typing in a form.
 - SQL mode now runs an analyst's own SELECT as written. Before, the local planner replaced it with retail SQL, which was denied on connected databases. The backend guard still enforces PII, scope and read-only.
 - Verified queries, evaluations and reports work on databases connected from the browser: service identities (Curator, evaluator, notifier) get their configured roles there, as `make connect` grants them.
 - **`make app`: SynapseIQ as a product.** Email sign-up, a shared sample workspace for every account, and persistent state in `.synapseiq/app`.

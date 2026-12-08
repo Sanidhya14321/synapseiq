@@ -217,6 +217,12 @@ class Gateway:
             return await self._synapse_read("glossary", {"workspace": actor.route_id}, actor.token, correlation_id)
         return await self.request("GET", self.route(actor, "glossary"), actor.token, correlation_id=correlation_id)
 
+    async def access(self, actor: Actor, correlation_id: str) -> dict:
+        """The caller's own access policy (generated tool `my_access`, added by a live `synapse build --discover`)."""
+        if self.synapse:
+            return await self._synapse_read("my_access", {"workspace": actor.route_id}, actor.token, correlation_id)
+        return await self.request("GET", self.route(actor, "access"), actor.token, correlation_id=correlation_id)
+
     async def events(self, actor: Actor, after: int) -> dict:
         return await self.request("GET", self.route(actor, "events"), actor.token, params={"after": after, "limit": 50})
 

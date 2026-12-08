@@ -26,6 +26,8 @@ const paths = {
   links: '<path d="m10 13 4-4m-6 7-2 2a3.5 3.5 0 0 1-5-5l5-5a3.5 3.5 0 0 1 5 0m2 8a3.5 3.5 0 0 0 5 0l5-5a3.5 3.5 0 0 0-5-5l-2 2" transform="translate(1 0) scale(.92)"/>',
   download: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
   check: '<path d="m4 12 5 5L20 6"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9.2-9.2M17 6l3 3M14 9l2 2"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
   filter: '<path d="M4 7h16M7 12h10m-7 5h4"/><circle cx="8" cy="7" r="1.5" fill="currentColor"/><circle cx="15" cy="12" r="1.5" fill="currentColor"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
@@ -75,10 +77,10 @@ export function empty(title, detail, glyph="inbox") {
 export function button(label, action, glyph, style="secondary", attr="") {
   return `<button type="button" class="btn ${style}" data-action="${action}" ${attr}>${glyph ? icon(glyph,16) : ""}<span>${esc(label)}</span></button>`;
 }
-export function dataTable(rows, caption="Query results") {
+export function dataTable(rows, caption="Query results", origin=null, hint="") {
   if (!rows.length) return empty("No matching rows", "Try a wider filter or a different measure.", "table");
   const columns = [...new Set(rows.slice(0,100).flatMap(Object.keys))];
-  return `<div class="table-wrap"><table aria-label="${esc(caption)}"><thead><tr>${columns.map(c=>`<th scope="col"${rows.slice(0,100).every(r=>r[c]==null||typeof r[c]==="number")&&rows.some(r=>typeof r[c]==="number")?' class="numeric"':""}>${esc(word(c))}</th>`).join("")}</tr></thead><tbody>${rows.slice(0,100).map(row=>`<tr>${columns.map(c=>`<td class="${typeof row[c]==="number"?"numeric":""}">${esc(formatCell(c,row[c]))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${rows.length>100?`<p class="muted inset">Showing 100 of ${num(rows.length)} rows. Export for the complete result.</p>`:""}`;
+  return `<div class="table-wrap"><table aria-label="${esc(caption)}"><thead><tr>${columns.map(c=>`<th scope="col"${rows.slice(0,100).every(r=>r[c]==null||typeof r[c]==="number")&&rows.some(r=>typeof r[c]==="number")?' class="numeric"':""}>${esc(word(c))}</th>`).join("")}</tr></thead><tbody>${rows.slice(0,100).map((row,i)=>`<tr>${columns.map(c=>`<td class="${typeof row[c]==="number"?"numeric":""}"${origin&&typeof row[c]==="number"?` tabindex="0" data-origin="${esc(origin(c,row,i))}" ${hint?` aria-describedby="${hint}"`:""}`:""}>${esc(formatCell(c,row[c]))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${rows.length>100?`<p class="muted inset">Showing 100 of ${num(rows.length)} rows. Export for the complete result.</p>`:""}`;
 }
 export function chartFor(rows) {
   if (rows.length<2 || rows.length>30) return "";

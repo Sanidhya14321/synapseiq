@@ -457,3 +457,14 @@ fieldset legend { color: var(--muted); padding: 0 5px; font-size: 12.5px; }
 .checklist li.done .tick{background:#12805c;border-color:#12805c;color:#fff}
 .checklist li.done>span:nth-child(2){text-decoration:line-through}
 @media (max-width:720px){.source-form{grid-template-columns:1fr}}
+
+.composer .mic{border:1px solid var(--line,#d0d5dd);background:transparent;border-radius:999px;width:40px;height:40px;display:inline-grid;place-items:center;margin-right:8px;cursor:pointer;color:inherit}
+.composer .mic.listening{background:#c4320a;color:#fff;border-color:#c4320a;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(196,50,10,.2)}}
+@media (prefers-reduced-motion:reduce){.composer .mic.listening{animation:none}}
+
+td[data-origin]{cursor:help;position:relative;text-decoration:underline dotted rgba(0,0,0,.35);text-underline-offset:3px}
+td[data-origin]:focus{outline:2px solid #2563eb;outline-offset:-2px}
+.origin-box{white-space:pre-line;border-left:3px solid #2563eb;padding:8px 12px;background:rgba(37,99,235,.06);border-radius:6px}
+td[data-origin]:hover,td[data-origin]:focus{background:rgba(37,99,235,.08)}
+.composer-row .send-group{display:flex;gap:8px;align-items:center}

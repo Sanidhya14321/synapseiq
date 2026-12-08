@@ -1,0 +1,465 @@
+{
+ "recorded_at": "2026-12-08 13:10 UTC",
+ "server": "synapseiq_governed (Synapse CLI 0.1.9, local Auto)",
+ "runs": [
+  {
+   "title": "Net revenue by region, as an analyst who may see every region",
+   "caller": "analyst",
+   "status": "ok",
+   "ms": 9,
+   "response": {
+    "workspace_id": "retail",
+    "actor": "dev-analyst",
+    "correlation_id": "92f2e973-1db9-4365-90ab-66c0d32e993f",
+    "untrusted_content": true,
+    "rows": [
+     {
+      "region": "North",
+      "net_revenue": 430.0
+     },
+     {
+      "region": "South",
+      "net_revenue": 555.0
+     },
+     {
+      "region": "West",
+      "net_revenue": 460.0
+     }
+    ],
+    "row_count": 3,
+    "sql": "SELECT TOP (100) [region], SUM([net_amount]) AS [net_revenue] FROM [curated].[order_facts] GROUP BY [region]",
+    "dataset_ids": [
+     "curated.order_facts",
+     "curated.orders",
+     "curated.returns",
+     "curated.customers",
+     "curated.regions"
+    ],
+    "dataset_id": "curated.order_facts",
+    "source": [
+     "curated.order_facts"
+    ],
+    "source_run_id": null,
+    "sources": [
+     {
+      "dataset_id": "curated.order_facts",
+      "object_name": "curated.order_facts",
+      "source_run_id": null,
+      "freshness": null,
+      "catalog_checked_at": "2026-12-08T13:07:08+00:00",
+      "modified_at": null,
+      "lineage": {}
+     },
+     {
+      "dataset_id": "curated.orders",
+      "object_name": "curated.orders",
+      "source_run_id": "1b911c32-cae4-407c-9103-56ab44613d9b",
+      "freshness": "2026-11-28T08:01:54+00:00",
+      "catalog_checked_at": "2026-12-08T13:07:08+00:00",
+      "modified_at": null,
+      "lineage": {
+       "actor": "dev-notifier",
+       "correlation_id": "1b911c32-cae4-407c-9103-56ab44613d9b",
+       "event_id": "1b911c32-cae4-407c-9103-56ab44613d9b",
+       "notifier_actor": "dev-notifier",
+       "observed_at": 1795852914,
+       "source_run_id": "1b911c32-cae4-407c-9103-56ab44613d9b"
+      }
+     },
+     {
+      "dataset_id": "curated.returns",
+      "object_name": "curated.returns",
+      "source_run_id": null,
+      "freshness": null,
+      "catalog_checked_at": "2026-12-08T13:07:08+00:00",
+      "modified_at": null,
+      "lineage": {}
+     },
+     {
+      "dataset_id": "curated.customers",
+      "object_name": "curated.customers",
+      "source_run_id": null,
+      "freshness": null,
+      "catalog_checked_at": "2026-12-08T13:07:08+00:00",
+      "modified_at": null,
+      "lineage": {}
+     },
+     {
+      "dataset_id": "curated.regions",
+      "object_name": "curated.regions",
+      "source_run_id": null,
+      "freshness": null,
+      "catalog_checked_at": "2026-12-08T13:07:08+00:00",
+      "modified_at": null,
+      "lineage": {}
+     }
+    ],
+    "lineage": [
+     {
+      "dataset_id": "curated.order_facts",
+      "object_name": "curated.order_facts",
+      "source_run_id": null,
+      "freshness": null,
+      "catalog_checked_at": "2026-12-08T13:07:08+00:00",
+      "modified_at": null,
+      "lineage": {}
+     },
+     {
+      "dataset_id": "curated.orders",
+      "object_name": "curated.orders",
+      "source_run_id": "1b911c32-cae4-407c-9103-56ab44613d9b",
+      "freshness": "2026-11-28T08:01:54+00:00",
+      "catalog_checked_at": "2026-12-08T13:07:08+00:00",
+      "modified_at": null,
+      "lineage": {
+       "actor": "dev-notifier",
+       "correlation_id": "1b911c32-cae4-407c-9103-56ab44613d9b",
+       "event_id": "1b911c32-cae4-407c-9103-56ab44613d9b",
+       "notifier_actor": "dev-notifier",
+       "observed_at": 1795852914,
+       "source_run_id": "1b911c32-cae4-407c-9103-56ab44613d9b"
+      }
+     },
+     {
+      "dataset_id": "curated.returns",
+      "object_name": "curated.returns",
+      "source_run_id": null,
+      "freshness": null,
+      "catalog_checked_at": "2026-12-08T13:07:08+00:00",
+      "modified_at": null,
+      "lineage": {}
+     },
+     {
+      "dataset_id": "curated.customers",
+      "object_name": "curated.customers",
+      "source_run_id": null,
+      "freshness": null,
+      "catalog_checked_at": "2026-12-08T13:07:08+00:00",
+      "modified_at": null,
+      "lineage": {}
+     },
+     {
+      "dataset_id": "curated.regions",
+      "object_name": "curated.regions",
+      "source_run_id": null,
+      "freshness": null,
+      "catalog_checked_at": "2026-12-08T13:07:08+00:00",
+      "modified_at": null,
+      "lineage": {}
+     }
+    ],
+    "freshness": null,
+    "catalog_checked_at": "2026-12-08T13:07:08+00:00",
+    "estimate": {
+     "cost_usd": 0,
+     "rows_scanned": 12,
+     "full_scans": [
+      "curated.order_facts"
+     ]
+    },
+    "policy": {
+     "row_scope": {},
+     "withheld_columns": [],
+     "row_limit": 100,
+     "limit_reached": false
+    }
+   },
+   "synapse_calls": [
+    {
+     "generated_tool": "call",
+     "target_tool": "query_order_facts",
+     "status": "ok"
+    }
+   ]
+  },
+  {
+   "title": "The same question as an analyst limited to the South region",
+   "caller": "south",
+   "status": "ok",
+   "ms": 9,
+   "response": {
+    "workspace_id": "retail",
+    "actor": "dev-south",
+    "correlation_id": "258a7e1b-ebd0-469b-9659-e8678589cc73",
+    "untrusted_content": true,
+    "rows": [
+     {
+      "region": "South",
+      "net_revenue": 555.0
+     }
+    ],
+    "row_count": 1,
+    "sql": "SELECT TOP (100) [region], SUM([net_amount]) AS [net_revenue] FROM [curated].[order_facts] WHERE [region] = ? GROUP BY [region]",
+    "dataset_ids": [
+     "curated.order_facts",
+     "curated.orders",
+     "curated.returns",
+     "curated.customers",
+     "curated.regions"
+    ],
+    "dataset_id": "curated.order_facts",
+    "source": [
+     "curated.order_facts"
+    ],
+    "source_run_id": null,
+    "sources": [
+     {
+      "dataset_id": "curated.order_facts",
+      "object_name": "curated.order_facts",
+      "source_run_id": null,
+      "freshness": null,
+      "catalog_checked_at": "2026-12-08T13:07:08+00:00",
+      "modified_at": null,
+      "lineage": {}
+     },
+     {
+      "dataset_id": "curated.orders",
+      "object_name": "curated.orders",
+      "source_run_id": "1b911c32-cae4-407c-9103-56ab44613d9b",
+      "freshness": "2026-11-28T08:01:54+00:00",
+      "catalog_checked_at": "2026-12-08T13:07:08+00:00",
+      "modified_at": null,
+      "lineage": {
+       "actor": "dev-notifier",
+       "correlation_id": "1b911c32-cae4-407c-9103-56ab44613d9b",
+       "event_id": "1b911c32-cae4-407c-9103-56ab44613d9b",
+       "notifier_actor": "dev-notifier",
+       "observed_at": 1795852914,
+       "source_run_id": "1b911c32-cae4-407c-9103-56ab44613d9b"
+      }
+     },
+     {
+      "dataset_id": "curated.returns",
+      "object_name": "curated.returns",
+      "source_run_id": null,
+      "freshness": null,
+      "catalog_checked_at": "2026-12-08T13:07:08+00:00",
+      "modified_at": null,
+      "lineage": {}
+     },
+     {
+      "dataset_id": "curated.customers",
+      "object_name": "curated.customers",
+      "source_run_id": null,
+      "freshness": null,
+      "catalog_checked_at": "2026-12-08T13:07:08+00:00",
+      "modified_at": null,
+      "lineage": {}
+     },
+     {
+      "dataset_id": "curated.regions",
+      "object_name": "curated.regions",
+      "source_run_id": null,
+      "freshness": null,
+      "catalog_checked_at": "2026-12-08T13:07:08+00:00",
+      "modified_at": null,
+      "lineage": {}
+     }
+    ],
+    "lineage": [
+     {
+      "dataset_id": "curated.order_facts",
+      "object_name": "curated.order_facts",
+      "source_run_id": null,
+      "freshness": null,
+      "catalog_checked_at": "2026-12-08T13:07:08+00:00",
+      "modified_at": null,
+      "lineage": {}
+     },
+     {
+      "dataset_id": "curated.orders",
+      "object_name": "curated.orders",
+      "source_run_id": "1b911c32-cae4-407c-9103-56ab44613d9b",
+      "freshness": "2026-11-28T08:01:54+00:00",
+      "catalog_checked_at": "2026-12-08T13:07:08+00:00",
+      "modified_at": null,
+      "lineage": {
+       "actor": "dev-notifier",
+       "correlation_id": "1b911c32-cae4-407c-9103-56ab44613d9b",
+       "event_id": "1b911c32-cae4-407c-9103-56ab44613d9b",
+       "notifier_actor": "dev-notifier",
+       "observed_at": 1795852914,
+       "source_run_id": "1b911c32-cae4-407c-9103-56ab44613d9b"
+      }
+     },
+     {
+      "dataset_id": "curated.returns",
+      "object_name": "curated.returns",
+      "source_run_id": null,
+      "freshness": null,
+      "catalog_checked_at": "2026-12-08T13:07:08+00:00",
+      "modified_at": null,
+      "lineage": {}
+     },
+     {
+      "dataset_id": "curated.customers",
+      "object_name": "curated.customers",
+      "source_run_id": null,
+      "freshness": null,
+      "catalog_checked_at": "2026-12-08T13:07:08+00:00",
+      "modified_at": null,
+      "lineage": {}
+     },
+     {
+      "dataset_id": "curated.regions",
+      "object_name": "curated.regions",
+      "source_run_id": null,
+      "freshness": null,
+      "catalog_checked_at": "2026-12-08T13:07:08+00:00",
+      "modified_at": null,
+      "lineage": {}
+     }
+    ],
+    "freshness": null,
+    "catalog_checked_at": "2026-12-08T13:07:08+00:00",
+    "estimate": {
+     "cost_usd": 0,
+     "rows_scanned": 12,
+     "full_scans": [
+      "curated.order_facts"
+     ]
+    },
+    "policy": {
+     "row_scope": {
+      "region": "South"
+     },
+     "withheld_columns": [],
+     "row_limit": 100,
+     "limit_reached": false
+    }
+   },
+   "synapse_calls": [
+    {
+     "generated_tool": "call",
+     "target_tool": "query_order_facts",
+     "status": "ok"
+    }
+   ]
+  },
+  {
+   "title": "\"What can I see?\" answered by my_access (added with synapse build --discover)",
+   "caller": "south",
+   "status": "ok",
+   "ms": 2,
+   "response": {
+    "workspace": "retail",
+    "roles": [
+     "analyst",
+     "reader",
+     "sql"
+    ],
+    "row_scope": {
+     "region": "South"
+    },
+    "datasets": "all approved",
+    "withheld_personal_columns": {
+     "curated.customers": [
+      "email",
+      "phone"
+     ]
+    },
+    "limits": {
+     "max_rows": 1000,
+     "max_query_cost_usd": 1,
+     "max_scan_rows": 1000
+    },
+    "needs_approval": [
+     "author_pipeline",
+     "batch_score",
+     "drift",
+     "ingest_returns",
+     "refresh_report",
+     "remove_returns",
+     "rescore",
+     "retrain",
+     "train",
+     "write_back"
+    ],
+    "summary": "You are analyst, reader, sql in retail, limited to rows where region = South. Personal columns are never returned."
+   },
+   "synapse_calls": [
+    {
+     "generated_tool": "my_access",
+     "target_tool": null,
+     "status": "ok"
+    }
+   ]
+  },
+  {
+   "title": "A personal column is refused, never returned",
+   "caller": "analyst",
+   "status": "refused (422)",
+   "ms": 3,
+   "response": {
+    "error": {
+     "code": "invalid_arguments",
+     "message": "Arguments do not match the tool schema."
+    }
+   },
+   "synapse_calls": [
+    {
+     "generated_tool": "call",
+     "target_tool": "query_customers",
+     "status": "invalid_arguments"
+    }
+   ]
+  },
+  {
+   "title": "Raw SQL that writes is refused by the SQL guard",
+   "caller": "analyst",
+   "status": "refused (422)",
+   "ms": 3,
+   "response": {
+    "error": {
+     "code": "sql_policy",
+     "message": "Use one read-only SELECT."
+    }
+   },
+   "synapse_calls": [
+    {
+     "generated_tool": "call",
+     "target_tool": "run_readonly_sql",
+     "status": "sql_policy"
+    }
+   ]
+  },
+  {
+   "title": "An analyst may not run model jobs at all",
+   "caller": "analyst",
+   "status": "refused (403)",
+   "ms": 3,
+   "response": {
+    "error": {
+     "code": "forbidden",
+     "message": "Tool is outside this identity's access."
+    }
+   },
+   "synapse_calls": [
+    {
+     "generated_tool": "call",
+     "target_tool": "check_drift_return_risk",
+     "status": "forbidden"
+    }
+   ]
+  },
+  {
+   "title": "An operator may request one, and it pauses for a human approval",
+   "caller": "operator",
+   "status": "paused for approval",
+   "ms": 4,
+   "response": {
+    "error": {
+     "code": "approval_required",
+     "message": "This action requires approval."
+    }
+   },
+   "synapse_calls": [
+    {
+     "generated_tool": "call",
+     "target_tool": "check_drift_return_risk",
+     "status": "approval_required"
+    }
+   ]
+  }
+ ]
+}

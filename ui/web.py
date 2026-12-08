@@ -2,6 +2,7 @@
 import asyncio
 import re
 from pathlib import Path
+from urllib.parse import quote
 from typing import Annotated, Literal
 from uuid import uuid4
 
@@ -251,7 +252,8 @@ class Invite(BaseModel):
 @router.get("/sources")
 async def list_sources(request: Request, user: User):
     gateway = request.app.state.experience.gateway
-    return await gateway.request("GET", f"{gateway.backend_url}/v1/sources", user.token)
+    listed = await gateway.request("GET", f"{gateway.backend_url}/v1/sources", user.token)
+    return {**listed, "client": _client_setup(request)}
 
 
 @router.post("/sources")
@@ -265,6 +267,38 @@ async def disconnect_source(workspace: str, request: Request, user: User):
     _, actor = await scoped(workspace, request, user)
     gateway = request.app.state.experience.gateway
     return await gateway.request("DELETE", f"{gateway.backend_url}/v1/sources/{actor.route_id}", user.token)
+
+
+@router.post("/{workspace}/synapse-server")
+async def rebuild_synapse_server(workspace: str, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    gateway = experience.gateway
+    return await gateway.request("POST", f"{gateway.backend_url}/v1/workspaces/{actor.route_id}/synapse-server",
+                                 user.token, json={})
+
+
+@router.get("/{workspace}/access")
+async def my_access(workspace: str, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    access = await experience.gateway.request("GET", experience.gateway.route(actor, "access"), user.token)
+    requests = await experience.gateway.request("GET", experience.gateway.route(actor, "access-requests"), user.token)
+    return {**access, "requests": requests["requests"]}
+
+
+@router.post("/{workspace}/access-requests")
+async def request_access(workspace: str, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    body = await request.json()
+    return await experience.gateway.request("POST", experience.gateway.route(actor, "access-requests"), user.token,
+                                            json={k: str(body.get(k, ""))[:300] for k in ("table", "column", "reason")})
+
+
+@router.post("/{workspace}/access-requests/{request_id}")
+async def decide_access(workspace: str, request_id: str, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    body = await request.json()
+    route = experience.gateway.route(actor, f"access-requests/{quote(request_id, safe='')}")
+    return await experience.gateway.request("POST", route, user.token, json={"decision": str(body.get("decision", ""))})
 
 
 @router.get("/{workspace}/members")

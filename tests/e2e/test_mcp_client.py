@@ -43,9 +43,11 @@ async def test_external_client_reads_governed_data_with_a_personal_token():
     token, token_id = mint("dev-south")
     query = {"workspace": "retail", "name": "query_orders",
              "arguments": {"group_by": ["region"], "metrics": [{"op": "count", "alias": "orders"}]}}
-    names, (spaces, discovered, answered) = await session_calls(
-        token, ("workspaces", {}), ("discover", {"workspace": "retail"}), ("call", query))
-    assert names == ["call", "discover", "get_approval", "glossary", "list_approvals", "workspaces"]
+    names, (spaces, discovered, answered, access) = await session_calls(
+        token, ("workspaces", {}), ("discover", {"workspace": "retail"}), ("call", query),
+        ("my_access", {"workspace": "retail"}))
+    assert names == ["call", "discover", "get_approval", "glossary", "list_approvals", "my_access", "workspaces"]
+    assert access["row_scope"] == {"region": "South"}  # added with `synapse build --discover`
     assert all(set(w["roles"]) <= {"analyst", "reader", "sql"} for w in spaces["workspaces"]), spaces
     assert any(tool["name"] == "query_orders" for tool in discovered["tools"])
     assert {row["region"] for row in answered["rows"]} == {"South"}  # the owner's row scope travels with the token

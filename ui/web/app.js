@@ -107,7 +107,7 @@ function navigate(view,{focus=true}={}) {
   const hash=view==="overview"?"":`#${view}`;
   if(location.hash!==hash)history.pushState(null,"",`/${hash}`);
   render({focus,scroll:true});
-  if(["activity","approvals","jobs","curator","catalog","overview","models"].includes(view)) refresh(false);
+  if(["activity","approvals","jobs","curator","catalog","overview","models","data","integrations"].includes(view)) refresh(false);
 }
 async function chooseWorkspace(route) {
   const selected=state.session.workspaces.find(w=>w.route_id===route)||state.session.workspaces[0];
@@ -130,6 +130,15 @@ async function loadHistory(current=epoch) {
     if(state.view==="ask")render({scroll:true});
   } catch(error){if(current===epoch)reportError(error);}
 }
+// Background refreshes re-render the page: keep what someone is typing into a form, and their cursor.
+function keepTyping(draw) {
+  const fields=[...document.querySelectorAll("main form input:not([type=checkbox]), main form select, main form textarea")]
+    .filter(el=>el.form?.id&&el.name&&el.id!=="question").map(el=>[el.form.id,el.name,el.value]);
+  const active=document.activeElement, focus=active?.form?.id&&active.name?[active.form.id,active.name,active.selectionStart]:null;
+  draw();
+  for(const [form,name,value] of fields){const el=document.getElementById(form)?.elements?.namedItem(name);if(el&&"value" in el&&value)el.value=value;}
+  if(focus){const el=document.getElementById(focus[0])?.elements?.namedItem(focus[1]);if(el?.focus){el.focus();try{if(focus[2]!=null)el.setSelectionRange(focus[2],focus[2]);}catch{}}}
+}
 async function refresh(full=true) {
   if(!state.workspace)return;
   const current=epoch,workspace=state.workspace,view=state.view,requests={};
@@ -144,6 +153,7 @@ async function refresh(full=true) {
   if(view==="integrations"||(view==="overview"&&roles(state,"reviewer")))requests.tokens=api("/tokens");
   if(accounts&&(view==="data"||(view==="overview"&&roles(state,"reviewer"))))requests.sources=api("/sources");
   if(roles(state,"reviewer")&&["data","overview"].includes(view))requests.members=get("members",workspace);
+  if(view==="data")requests.access=get("access",workspace);
   if(roles(state,"reviewer","approver","curator")&&view==="curator"){
     requests.proposals=get("curator/proposals",workspace);requests.evaluations=get("curator/evaluations",workspace);
   }
@@ -157,11 +167,15 @@ async function refresh(full=true) {
       if(item.reason.status!==403)state.error=item.reason.message;
     } else {
       const value=item.value;
-      state[key]=["activity","tokens","sources","members"].includes(key)?value:key==="glossary"?value.entries||[]:value[key]||value.records||[];
+      state[key]=["activity","tokens","sources","members","access"].includes(key)?value:key==="glossary"?value.entries||[]:value[key]||value.records||[];
       if(key==="proposals")state.proposals=latestVersions(state.proposals);
     }
   }
-  state.loading=false;if(!modal.open&&!state.askBusy)render();
+  state.loading=false;if(!modal.open&&!state.askBusy)keepTyping(render);
+  // A Synapse build takes a few seconds: re-check while one is running on the Data & team page.
+  if(view==="data"&&(state.sources?.sources||[]).some(x=>x.synapse?.status==="building")){
+    clearTimeout(state.buildPoll);state.buildPoll=setTimeout(()=>{if(state.view==="data")refresh(false);},2000);
+  }
 }
 function rememberApproval(turn) {
   if(turn?.approval?.approval_id)memoryPut(`approval:${turn.approval.approval_id}`,state.thread);
@@ -301,6 +315,21 @@ const actions={
   async "revoke-token"(el){await api(`/tokens/${encode(el.dataset.id)}`,undefined,"DELETE");state.newToken=null;await refresh(false);notify("Access token revoked.");},
   "dismiss-token"(){state.newToken=null;render();},
   async "disconnect-source"(el){if(!confirm("Disconnect this database? Everyone you invited loses access to it."))return;await api(`/sources/${encode(el.dataset.id)}`,undefined,"DELETE");state.session=await api("/session");setWorkspaceLabels(state.session.workspaces);await chooseWorkspace(null);notify("Database disconnected.");},
+  async "rebuild-server"(el){await api(`/${encode(el.dataset.id)}/synapse-server`,{});notify("Synapse is rebuilding this server with --discover.");await refresh(false);},
+  async "copy-text"(el){try{await navigator.clipboard.writeText(el.dataset.text);notify("Copied. Paste it into your MCP client's config.");}catch{notify("Copy failed; select the text manually.","error");}},
+  async "request-column"(el){const reason=prompt(`Why do you need ${el.dataset.column}? The owner sees this.`);if(!reason)return;await api(`/${encode(state.workspace.route_id)}/access-requests`,{table:el.dataset.table,column:el.dataset.column,reason});await refresh(false);notify("Request sent to the workspace owner.");},
+  async "decide-request"(el){await api(`/${encode(state.workspace.route_id)}/access-requests/${encode(el.dataset.id)}`,{decision:el.dataset.decision});await refresh(false);notify(el.dataset.decision==="approved"?"Column released. Synapse is rebuilding the server.":"Request declined.");},
+  voice(){
+    // Browser speech recognition (no API key; Chrome and Safari). The transcript fills the box and is sent.
+    const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(state.recognition){state.recognition.stop();return;}
+    const r=new Recognition();r.lang=navigator.language||"en-US";r.interimResults=true;r.maxAlternatives=1;
+    let text="";state.recognition=r;state.listening=true;render();
+    r.onresult=e=>{text=Array.from(e.results).map(x=>x[0].transcript).join("");const box=document.querySelector("#question");if(box)box.value=text;};
+    r.onerror=e=>{if(e.error!=="aborted"&&e.error!=="no-speech")notify(e.error==="not-allowed"?"Allow microphone access to ask by voice.":"Voice input stopped.","error");};
+    r.onend=()=>{state.recognition=null;state.listening=false;state.draft=text;render();if(text.trim())submit(text.trim(),state.mode||"auto");};
+    r.start();
+  },
   async "remove-member"(el){await api(`/${encode(state.workspace.route_id)}/members/${encode(el.dataset.id)}`,undefined,"DELETE");await refresh(false);notify("Access removed.");},
   async "copy-link"(el){try{await navigator.clipboard.writeText(el.dataset.link);notify("Sign-up link copied.");}catch{notify("Select the link and copy it.","error");}},
   "hide-checklist"(){state.checklistHidden=true;try{localStorage.setItem(storageKey("checklist"),"hidden");}catch{}render();},
@@ -515,3 +544,13 @@ window.addEventListener("hashchange",()=>{
 });
 setInterval(()=>{if(state.session&&!document.hidden&&!modal.open&&!state.askBusy&&["overview","catalog","models","approvals","jobs","activity"].includes(state.view))refresh(false);},25000);
 boot().catch(reportError);
+
+// Number provenance: show where the hovered or focused number came from in the line under its table.
+for (const type of ["mouseover","focusin"]) document.addEventListener(type,e=>{
+  const cell=e.target.closest?.("td[data-origin]"), id=cell?.getAttribute("aria-describedby");
+  const box=id&&document.getElementById(id);
+  if(!box)return;
+  box.textContent=cell.dataset.origin;box.classList.add("origin-box");box.classList.remove("muted");
+  const turn=(state.turns||[]).map(e=>e.turn||e).find(x=>`origin-${x.question_id}`===id);
+  if(turn)turn._origin=cell.dataset.origin;  // survives background re-renders
+});

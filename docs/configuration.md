@@ -38,6 +38,10 @@ Keep secrets in your platform's secret store or a secure file mount, never in th
 | `SYNAPSEIQ_UI_AUTH=local` | Email and password accounts on the sign-in page (needs `SYNAPSEIQ_SIGNUP_WORKSPACES`; `make connect … SIGNUP=` sets both) |
 | `SYNAPSEIQ_ACCOUNTS=1` | Enable self-serve accounts even with no sign-up workspaces (`make app` sets it) |
 | `SYNAPSEIQ_DATA_KEY` | Fernet key that encrypts connected database URLs; default a 0600 `data.key` beside the SQLite store (set it explicitly with a Postgres store) |
+| `SYNAPSEIQ_SYNAPSE_BUILD` | `1` (default) builds a Synapse MCP server for each connected database when Node.js is available; `0` turns it off |
+| `SYNAPSEIQ_SYNAPSE_CLI` | npm package spec for those builds (default `@2ndbrainlabs-ai/synapse-cli@0.1.9`) |
+| `SYNAPSEIQ_SYNAPSE_SERVERS_DIR` | Where per-database servers are written (default `synapse_servers/` beside the SQLite store) |
+| `SYNAPSEIQ_VOICE`, `SYNAPSEIQ_VOICE_RATE` | macOS voice and rate for `automation/narrate.py` (default Samantha, 185) |
 | `SYNAPSEIQ_MAX_SOURCES_PER_USER` | Databases one person may connect (default 5) |
 | `SYNAPSEIQ_SIGNUP_WORKSPACES` | JSON `{"<workspace>": {"roles": [...], "row_scopes": {...}}}`: the workspaces sign-up opens and the roles new accounts get |
 | `SYNAPSEIQ_SIGNUP_DOMAINS` | Comma-separated email domains allowed to sign up (empty: any) |

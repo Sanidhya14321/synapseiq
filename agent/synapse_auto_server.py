@@ -39,6 +39,18 @@ def discover(workspace: Any = None) -> dict:
         return {"status_code": resp.status_code, "text": resp.text}
 
 
+@mcp.tool(name="my_access", description="Explain what this caller may see in a workspace: roles, row scope, withheld personal columns, row and cost limits, and which actions wait for approval.")
+def my_access(workspace: Any = None) -> dict:
+    url = f"{os.environ["ENDPOINT_BASE_URL"]}/v1/workspaces/{workspace}/access"
+    headers = {}
+    resp = requests.get(url, headers=headers)
+    resp.raise_for_status()
+    try:
+        return resp.json()
+    except ValueError:
+        return {"status_code": resp.status_code, "text": resp.text}
+
+
 @mcp.tool(name="call", description="Run one governed SynapseIQ tool under the caller's role, row-scope, PII and approval policy.")
 def call(workspace: Any = None, name: Any = None, arguments: Any = None, approval_id: Any = None) -> dict:
     url = f"{os.environ["ENDPOINT_BASE_URL"]}/v1/workspaces/{workspace}/tools/{name}"

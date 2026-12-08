@@ -225,6 +225,9 @@ async def test_synapse_generated_connector_enforces_backend_governance():
                                            str(uuid4()), str(uuid4()))
             rows[actor.id] = {row["region"] if isinstance(row, dict) else row[0] for row in result["rows"]}
         assert rows[south.id] == {"South"} and len(rows[analyst.id]) > 1
+        # `my_access` arrived with a live `synapse build --discover` (docs/demo/discover-live-update.md).
+        policy = await synapse.access(south, str(uuid4()))
+        assert policy["row_scope"] == {"region": "South"} and "region = South" in policy["summary"]
         # Policy refusals keep their governed status and code.
         with pytest.raises(ServiceError) as denied:
             await synapse.execute(analyst, "retrain_return_model", {}, str(uuid4()), str(uuid4()))

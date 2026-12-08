@@ -92,14 +92,23 @@ class _Requests:
 _SHIM: _Requests | None = None
 
 
-def _install():
-    """One process-wide shim; per-call target and caller come from context variables."""
+_WRAPPED: set[int] = set()
+
+
+def _install(module=None):
+    """One process-wide shim; per-call target and caller come from context variables.
+
+    `module` is any Synapse-generated server module (default: the built-in connector); per-workspace servers
+    built from connected databases are loaded from their file and wrapped the same way."""
     global _SHIM
+    module = module or generated
     if _SHIM is None:
         os.environ["ENDPOINT_BASE_URL"] = SENTINEL
         _SHIM = _Requests(httpx.Client(timeout=httpx.Timeout(75, connect=5), trust_env=False))
-        generated.requests = _SHIM
-        for tool in generated.mcp._tool_manager.list_tools():
+    if id(module) not in _WRAPPED:
+        _WRAPPED.add(id(module))
+        module.requests = _SHIM
+        for tool in module.mcp._tool_manager.list_tools():
             if tool.is_async:
                 continue
             # Generated tools are synchronous; run them off the event loop (context vars propagate).

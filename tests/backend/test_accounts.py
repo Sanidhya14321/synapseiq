@@ -119,9 +119,9 @@ def test_connect_a_database_from_the_api_and_keep_it_across_restarts(open_signup
     url = SERVER.rsplit("/", 1)[0] + "/" + name
     try:
         with psycopg.connect(url, autocommit=True) as conn:
-            conn.execute("CREATE TABLE tickets (id int, priority text, team text, email text, hours numeric);"
+            conn.execute("CREATE TABLE tickets (id int, priority text, team text, email text, hours numeric, card text);"
                          "INSERT INTO tickets SELECT g, (ARRAY['low','high'])[1+g%2], (ARRAY['web','billing','api'])[1+g%3],"
-                         " 'u'||g||'@x.io', g%7 FROM generate_series(1,60) g")
+                         " 'u'||g||'@x.io', g%7, (ARRAY['Backlog','Doing','Done'])[1+g%3] FROM generate_series(1,60) g")
         client = open_signup
         signup(client, "ana@acme.com")
         ana = bearer(client, "ana@acme.com")
@@ -130,7 +130,7 @@ def test_connect_a_database_from_the_api_and_keep_it_across_restarts(open_signup
         made = client.post("/v1/sources", headers=ana, json={"name": "Support desk", "url": url})
         assert made.status_code == 200, made.text
         body = made.json()
-        assert body["workspace"] == "support_desk" and body["pii"] == {"public.tickets": ["email"]}
+        assert body["workspace"] == "support_desk" and body["pii"] == {"public.tickets": ["email", "card"]}
         assert "postgresql://" not in str(client.get("/v1/sources", headers=ana).json())  # URL never returned
         assert "password" not in str(body) and "reviewer" in roles(client, ana, "support_desk")
         tool = client.post("/v1/workspaces/support_desk/tools/query_tickets", headers=ana, json={"arguments": {
@@ -144,12 +144,31 @@ def test_connect_a_database_from_the_api_and_keep_it_across_restarts(open_signup
         assert schema_plan("How many tickets per team", tools)[1]["group_by"] == ["team"]
         assert "support_desk" in [w["id"] for w in client.get(  # the Curator service can work here too
             "/v1/workspaces", headers={"Authorization": "Bearer fixture-curator"}).json()["workspaces"]]
+        if os.environ.get("SYNAPSEIQ_SYNAPSE_BUILD", "1") == "1":
+            assert_synapse_server(client, ana, url)
         ben_signed = signup(client, "ben@acme.com")
         assert ben_signed.status_code == 200
         ben = bearer(client, "ben@acme.com")
         assert roles(client, ben, "support_desk") is None  # not shared yet
         client.post("/v1/workspaces/support_desk/members", headers=ana, json={"email": "ben@acme.com"})
         assert roles(client, ben, "support_desk") == ["analyst", "reader", "sql"]
+        # Column access requests: an analyst asks, someone else (the owner) decides, the column is released.
+        base = "/v1/workspaces/support_desk/access-requests"
+        assert client.post(base, headers=ben, json={"table": "public.tickets", "column": "priority",
+                                                     "reason": "need it"}).status_code == 404  # not withheld
+        assert client.post(base, headers=ben, json={"table": "public.tickets", "column": "email", "reason": "please"
+                                                     }).json()["error"]["code"] == "always_withheld"
+        asked = client.post(base, headers=ben, json={"table": "public.tickets", "column": "card",  # a kanban card
+                                                      "reason": "It is the board column, not a payment card."})
+        assert asked.status_code == 200, asked.text
+        request_id = asked.json()["id"]
+        assert [r["id"] for r in client.get(base, headers=ana).json()["requests"]] == [request_id]
+        assert client.post(f"{base}/{request_id}", headers=ben, json={"decision": "approved"}).status_code == 403
+        assert client.post(f"{base}/{request_id}", headers=ana, json={"decision": "approved"}).json()["status"] == "approved"
+        assert client.post(f"{base}/{request_id}", headers=ana, json={"decision": "declined"}).status_code == 409
+        released = client.post("/v1/workspaces/support_desk/tools/query_tickets", headers=ben, json={"arguments": {
+            "metrics": [{"op": "count", "alias": "n"}], "group_by": ["card"]}})
+        assert released.status_code == 200 and sorted(r["n"] for r in released.json()["rows"]) == [20, 20, 20]
         with TestClient(create_app()) as restarted:  # same store: the source and membership come back
             for _ in range(40):
                 if restarted.get("/ready").is_success:
@@ -165,3 +184,59 @@ def test_connect_a_database_from_the_api_and_keep_it_across_restarts(open_signup
     finally:
         with psycopg.connect(SERVER, autocommit=True) as admin:
             admin.execute(f"DROP DATABASE {name} WITH (FORCE)")
+
+
+def wait_server(client, headers, previous=0):
+    for _ in range(240):
+        server = client.get("/v1/workspaces/support_desk/synapse-server", headers=headers).json()["server"]
+        if server and server["status"] in ("ready", "failed", "unavailable") and server.get("builds", 0) > previous \
+                or server and server["status"] in ("failed", "unavailable"):
+            return server
+        time.sleep(0.5)
+    raise AssertionError("Synapse build did not finish")
+
+
+def assert_synapse_server(client, headers, url):
+    """Connecting builds a Synapse server with one tool per table; a rebuild (--discover) picks up a new table and
+    the generated tool calls the governed backend."""
+    import asyncio
+    import importlib.util
+    import shutil
+
+    import psycopg
+    if not shutil.which("npm"):
+        pytest.skip("Synapse builds need Node.js")
+    first = wait_server(client, headers)
+    assert first["status"] == "ready", first
+    assert first["tools"] == ["query_tickets", "run_readonly_sql", "glossary"] and "--discover" not in first["command"]
+    with psycopg.connect(url, autocommit=True) as conn:
+        conn.execute("CREATE TABLE refunds (id int, team text, amount numeric); INSERT INTO refunds VALUES (1,'web',5)")
+    assert client.post("/v1/workspaces/support_desk/synapse-server", headers=headers).status_code == 200
+    second = wait_server(client, headers, first["builds"])
+    assert second["status"] == "ready" and "--discover" in second["command"], second
+    assert second["added"] == ["query_refunds"] and second["removed"] == [], (second["tools"], second.get("error"))
+    spec = importlib.util.spec_from_file_location("ws_server", second["path"])
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    calls = []
+
+    class Shim:  # the generated tool, run through the backend under the caller's token
+        def post(self, url, headers=None, json=None, **_):
+            calls.append(url)
+            response = client.post(url.removeprefix(os.environ["ENDPOINT_BASE_URL"]), headers=headers_, json=json)
+            response.json = response.json
+            return response
+    headers_ = headers
+    module.requests = Shim()
+    os.environ.setdefault("ENDPOINT_BASE_URL", "http://backend")
+    result = asyncio.run(module.mcp.call_tool("query_refunds", {"arguments": {"metrics": [
+        {"op": "sum", "column": "amount", "alias": "total"}]}}))
+    assert '"total"' in str(result) and calls[0].endswith("/tools/query_refunds")
+
+
+def test_access_explains_scope_and_withheld_columns(client):  # noqa: F811
+    south = client.get(f"{BASE}/access", headers={"Authorization": "Bearer fixture-south"})
+    assert south.status_code == 200, south.text
+    body = south.json()
+    assert body["row_scope"] == {"region": "South"} and "region = South" in body["summary"]
+    assert body["limits"]["max_rows"] > 0 and isinstance(body["withheld_personal_columns"], dict)

@@ -59,6 +59,11 @@ class Warehouse(Fixture):
         return conn
 
     # Discovery -------------------------------------------------------------------------------------------
+    def forget(self, workspace):
+        """Drop cached discovery so the next read rescans the database (owner-requested rebuilds)."""
+        with self._lock:
+            self._cache.clear()  # a connected database's adapter serves one workspace (cache keys may be route ids)
+
     def _metadata(self, workspace):
         path = Path(os.environ.get("SYNAPSEIQ_FIXTURE_CATALOG", FIXTURES / "catalog.json"))
         return json.loads(path.read_text()).get(workspace, {"datasets": [], "models": []})

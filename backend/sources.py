@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import os
 import re
+import secrets
 import time
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -23,6 +24,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from backend.accounts import EMAIL, OWNER_ROLES, actor_for
 from backend.auth import require
 from backend.introspect import inspect, workspace_settings
+from backend.workspace_servers import WorkspaceServers, servers_root
 
 SPACE = "_sources"
 ANALYST = ["reader", "sql", "analyst"]
@@ -97,6 +99,7 @@ class Sources:
         self.store, self.settings, self.aliases, self.router, self.catalog = store, settings, aliases, router, catalog
         self.auth = auth
         self.cipher, self.route_id = _cipher(database_url), route_id
+        self.servers = WorkspaceServers(store, servers_root(database_url))
 
     # Memberships -------------------------------------------------------------------------------------------
     def memberships(self, actor: str) -> dict:
@@ -145,6 +148,60 @@ class Sources:
             require(listed and actor in listed["data"], 404, "not_found", "Member not found.")
             self._set_member(conn, workspace, actor, listed["data"][actor]["email"], None, by, correlation)
 
+    # Access requests ---------------------------------------------------------------------------------------
+    def request_column(self, workspace, table, column, reason, actor, email, correlation) -> dict:
+        """Ask the owner to release a column withheld as personal data (name-based detection over-matches)."""
+        withheld = self.settings[workspace].get("pii", {}).get(table, [])
+        require(column in withheld, 404, "not_withheld", "That column is not withheld in this workspace.")
+        require(self._source(workspace), 409, "not_connected", "Only connected databases have editable column rules.")
+        from mcp_server.catalog import SENSITIVE_NAME
+        require(not SENSITIVE_NAME.search(column), 409, "always_withheld",
+                "Emails, phone numbers, addresses, passwords and similar columns are always withheld.")
+        reason = " ".join(str(reason or "").split())[:300]
+        require(len(reason) >= 5, 422, "reason_required", "Say why you need this column.")
+        request_id = "req_" + secrets.token_hex(6)
+        with self.store.transaction(SPACE) as conn:
+            self.store.put(conn, SPACE, "access_requests", request_id, actor, correlation, {
+                "workspace": workspace, "table": table, "column": column, "reason": reason, "status": "pending",
+                "requested_by": actor, "email": email, "at": time.time()})
+        return {"id": request_id, "status": "pending"}
+
+    def access_requests(self, workspace, actor, owner: bool) -> list[dict]:
+        rows = self.store.records(SPACE, "access_requests", latest=True, limit=200)
+        return [{"id": r["id"], **{k: v for k, v in r["data"].items() if k != "requested_by"},
+                 "mine": r["data"]["requested_by"] == actor} for r in rows
+                if r["data"]["workspace"] == workspace and (owner or r["data"]["requested_by"] == actor)]
+
+    def decide_request(self, workspace, request_id, decision, actor, correlation) -> dict:
+        require(decision in ("approved", "declined"), 422, "invalid_decision", "Decision must be approved or declined.")
+        with self.store.transaction(SPACE) as conn:
+            found = self.store.record(conn, SPACE, "access_requests", request_id)
+            require(found and found["data"]["workspace"] == workspace, 404, "not_found", "Request not found.")
+            require(found["data"]["status"] == "pending", 409, "already_decided", "This request was already decided.")
+            require(found["data"]["requested_by"] != actor, 403, "separation_of_duties",
+                    "Someone other than the requester must decide.")
+            data = {**found["data"], "status": decision, "decided_by": actor, "decided_at": time.time()}
+            self.store.put(conn, SPACE, "access_requests", request_id, actor, correlation, data,
+                           expected_version=found["version"])
+            if decision == "approved":
+                source = self.store.record(conn, SPACE, "sources", workspace)
+                settings = source["data"]["settings"]
+                pii = {t: [c for c in cols if not (t == data["table"] and c == data["column"])]
+                       for t, cols in settings.get("pii", {}).items()}
+                pii = {t: cols for t, cols in pii.items() if cols}
+                record = {**source["data"], "settings": {**settings, "pii": pii}}
+                self.store.put(conn, SPACE, "sources", workspace, actor, correlation, record,
+                               expected_version=source["version"])
+        if decision == "approved":
+            self.settings[workspace]["pii"] = pii
+            self.catalog.refresh(workspace, actor=actor)
+            self.build_server(workspace, actor, rebuild=True)  # Synapse --discover: the tool now shows the column
+        return {"id": request_id, "status": decision}
+
+    def _source(self, workspace):
+        with self.store.engine.connect() as conn:
+            return self.store.record(conn, SPACE, "sources", workspace)
+
     # Data sources ------------------------------------------------------------------------------------------
     def _activate(self, workspace, data):
         from backend.warehouse import Warehouse
@@ -182,7 +239,7 @@ class Sources:
     def mine(self, actor) -> list[dict]:
         return [{"workspace": r["id"], "name": r["data"]["name"], "database": r["data"]["display"],
                  "tables": r["data"]["tables"], "pii": r["data"]["settings"]["pii"], "writable": r["data"]["writable"],
-                 "created_at": int(r["data"]["created_at"])}
+                 "created_at": int(r["data"]["created_at"]), "synapse": self.servers.status(r["id"])}
                 for r in self.store.records(SPACE, "sources", latest=True, limit=1000)
                 if r["data"].get("owner") == actor and not r["data"].get("removed") and r["id"] in self.settings]
 
@@ -211,8 +268,20 @@ class Sources:
             self._set_member(conn, workspace, actor, email, OWNER, actor, correlation)
         self._activate(workspace, data)
         self.catalog.refresh(workspace, actor=actor)
+        self.build_server(workspace, actor)
         return {"workspace": workspace, "name": name, "database": data["display"], "tables": data["tables"],
                 "pii": settings["pii"], "writable": data["writable"]}
+
+    def build_server(self, workspace, actor, rebuild=False):
+        """Have Synapse build (or rebuild with --discover) this workspace's own MCP server, one tool per table."""
+        adapter = self.router.for_workspace(workspace)
+        if rebuild and hasattr(adapter, "forget"):
+            adapter.forget(workspace)
+        datasets = adapter.discover(workspace)["datasets"]
+        config = self.settings[workspace]
+        self.servers.start(workspace, self.route_id(workspace), config.get("label") or workspace, datasets,
+                           config.get("pii", {}), actor, rebuild=rebuild)
+        return self.servers.status(workspace)
 
     def disconnect(self, workspace, actor, correlation):
         with self.store.transaction(SPACE) as conn:

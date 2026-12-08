@@ -17,7 +17,13 @@ const run = Date.now().toString(36).slice(-4);
   const page = await ctx.newPage();
   page.on("dialog", d => d.accept());
   const pause = ms => page.waitForTimeout(ms);
+  // Narration (automation/narrate.py): each caption stays up at least as long as its spoken line, and its start
+  // time is logged so the voice-over lands on the right scene.
+  const spoken = fs.existsSync(resolve("docs/demo/narration/durations.json")) ? JSON.parse(fs.readFileSync(resolve("docs/demo/narration/durations.json"))) : {};
+  const t0 = Date.now(), timeline = [];
   const caption = async (text, ms = 2600) => { if (process.env.DEBUG) console.log("step:", text.slice(0, 50));
+    if (text) timeline.push({ text, at: (Date.now() - t0) / 1000 });
+    ms = Math.max(ms, spoken[text] ? spoken[text] * 1000 + 300 : 0);
     await page.evaluate(t => {
       let el = document.getElementById("demo-caption");
       if (!el) {
@@ -66,6 +72,19 @@ const run = Date.now().toString(36).slice(-4);
 
   await ask("Total amount by status");
   await caption("Answers come from your schema. No model training, no semantic layer to write first.", 3600);
+  const cell = page.locator(".turn").last().locator("td[data-origin]").first();
+  await pause(1200); await cell.hover(); await cell.focus();
+  await page.locator(".turn").last().locator(".origin-box").waitFor({ timeout: 5000 });
+  await caption("Hover any number to see exactly where it came from: the table, the call, the access applied.", 4200);
+  await go("Data & team");
+  const built = page.getByRole("table", { name: "Connected databases" }).getByText(/tools:/);
+  await built.waitFor({ timeout: 120000 }); await built.scrollIntoViewIfNeeded();
+  await caption("Behind the scenes, the 2nd Brain Labs Synapse CLI built this database its own MCP server: one tool per table.", 4000);
+  await page.getByRole("table", { name: "Withheld columns" }).scrollIntoViewIfNeeded();
+  await caption("Personal columns stay hidden. Anyone can ask the owner to release one that was flagged by mistake.", 3600);
+  await go("Ask Synapse");
+  await ask("What can I see?");
+  await caption("Ask what you can see, and the answer is your own access: roles, rows, hidden columns, limits.", 3600);
   const vague = await ask("How are we doing?");
   await caption("Vague question? It offers options that are checked to be answerable under your access.", 3400);
   await vague.getByRole("group", { name: "Did you mean" }).getByRole("button").first().click();
@@ -99,6 +118,7 @@ const run = Date.now().toString(36).slice(-4);
   await caption("Owners also get approvals, change review and rollback for metric definitions.", 3200);
   await caption("SynapseIQ: one governed place to ask your data, from the browser or your AI tools.", 3800);
   await caption("", 400);
+  fs.writeFileSync(resolve(out, "captions.json"), JSON.stringify(timeline, null, 1));
   const video = page.video();
   await ctx.close(); await browser.close();
   console.log(await video.path());

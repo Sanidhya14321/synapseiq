@@ -171,6 +171,18 @@ class InviteRequest(BaseModel):
     role: str = Field(default="analyst", pattern="^(analyst|owner)$")
 
 
+class ColumnRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    table: str = Field(max_length=200)
+    column: str = Field(max_length=200)
+    reason: str = Field(max_length=300)
+
+
+class Decision(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    decision: str = Field(max_length=20)
+
+
 class TokenRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=60, pattern=r"^[\w .:/()-]+$")
@@ -483,6 +495,45 @@ def create_app(settings=None, adapter=None):
         sources.disconnect(key, person(request).actor, correlation(request))
         return {"disconnected": key}
 
+    @app.get("/v1/workspaces/{workspace}/synapse-server")
+    def synapse_server(workspace: str, request: Request):
+        """This workspace's own Synapse-built MCP server: status, tools and the file an MCP client runs."""
+        key, _ = workspace_access(request, workspace, *WORKSPACE_ROLES)
+        return {"workspace": key, "server": sources.servers.status(key)}
+
+    @app.post("/v1/workspaces/{workspace}/synapse-server")
+    async def rebuild_synapse_server(workspace: str, request: Request):
+        """Owners: rebuild this workspace's MCP server with `synapse build --discover` after the schema changes."""
+        key, who = owner(request, workspace)
+        store.rate_limit(SPACE_SOURCES, who.actor, "synapse_build", 6, 6, "synapse_build")
+        status = sources.servers.status(key)
+        server = await run_in_threadpool(sources.build_server, key, who.actor, bool(status and status.get("tools")))
+        await run_in_threadpool(catalog.refresh, key)  # new tables become governed tools at the same time
+        return {"workspace": key, "server": server}
+
+    @app.get("/v1/workspaces/{workspace}/access-requests")
+    def list_access_requests(workspace: str, request: Request):
+        """Column access requests: owners see every request, others see their own."""
+        key, who = workspace_access(request, workspace, *WORKSPACE_ROLES)
+        return {"requests": sources.access_requests(key, who.actor, "reviewer" in who.grants[key].roles)}
+
+    @app.post("/v1/workspaces/{workspace}/access-requests")
+    async def request_access(body: ColumnRequest, request: Request, workspace: str):
+        """Ask the workspace owner to release one column that was withheld as personal data."""
+        key, _ = workspace_access(request, workspace, *WORKSPACE_ROLES)
+        who = person(request)
+        store.rate_limit(SPACE_SOURCES, who.actor, "access_request", 10, 10, "access_request")
+        email = await run_in_threadpool(accounts.email_for, who.actor)
+        return await run_in_threadpool(sources.request_column, key, body.table, body.column, body.reason, who.actor,
+                                       email or who.actor, correlation(request))
+
+    @app.post("/v1/workspaces/{workspace}/access-requests/{request_id}")
+    async def decide_access(workspace: str, request_id: str, body: Decision, request: Request):
+        """Owners: approve (release the column and rebuild the Synapse server) or decline a request."""
+        key, who = owner(request, workspace)
+        return await run_in_threadpool(sources.decide_request, key, identifier(request_id), body.decision, who.actor,
+                                       correlation(request))
+
     @app.get("/v1/workspaces/{workspace}/members")
     def list_members(workspace: str, request: Request):
         """People invited to this workspace (owners only)."""
@@ -561,6 +612,23 @@ def create_app(settings=None, adapter=None):
         workspace, who = workspace_access(request, workspace, *WORKSPACE_ROLES)
         correlation(request)
         return list_tools(request, workspace, who)
+
+    @app.get("/v1/workspaces/{workspace}/access")
+    def my_access(workspace: str, request: Request):
+        """Explain what this caller may see in a workspace: roles, row scope, withheld personal columns, row and cost limits, and which actions wait for approval."""
+        workspace, who = workspace_access(request, workspace, *WORKSPACE_ROLES)
+        grant, config = who.grants[workspace], tools.config[workspace]
+        return {"workspace": workspace, "roles": sorted(grant.roles),
+                "row_scope": dict(grant.row_scopes) or None,
+                "datasets": sorted(grant.datasets) if grant.datasets is not None else "all approved",
+                "withheld_personal_columns": config.get("pii", {}),
+                "limits": {"max_rows": config.get("max_rows", 1000),
+                           "max_query_cost_usd": config.get("max_query_cost_usd", 1),
+                           "max_scan_rows": config.get("max_scan_rows")},
+                "needs_approval": sorted(config.get("operations", {})),
+                "summary": (f"You are {', '.join(sorted(grant.roles))} in {workspace}"
+                            + (f", limited to rows where {', '.join(f'{k} = {v}' for k, v in grant.row_scopes.items())}"
+                               if grant.row_scopes else "") + ". Personal columns are never returned.")}
 
     @app.post("/v1/workspaces/{workspace}/tools/{name}")
     def call(workspace: str, name: str, call: Call, request: Request):

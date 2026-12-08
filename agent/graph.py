@@ -109,8 +109,35 @@ async def clarify_choices(planner, question: str, tools: list[dict], glossary: d
     return choices
 
 
+ACCESS_QUESTION = re.compile(
+    r"\b(what (data |tables |columns )?(can|may) i (see|access|query|read)|my (access|permissions|role)|"
+    r"why (are|is|were) (some )?(columns?|fields?|rows?|data) (hidden|missing|withheld|masked)|what am i allowed)\b", re.I)
+
+
+def access_rows(policy: dict) -> list[dict]:
+    pii = policy.get("withheld_personal_columns") or {}
+    limits = policy.get("limits") or {}
+    return [{"setting": "Roles", "value": ", ".join(policy.get("roles", []))},
+            {"setting": "Rows you see", "value": ", ".join(f"{k} = {v}" for k, v in (policy.get("row_scope") or {}).items())
+             or "All rows"},
+            {"setting": "Tables", "value": policy["datasets"] if isinstance(policy.get("datasets"), str)
+             else ", ".join(policy.get("datasets") or [])},
+            {"setting": "Personal columns withheld",
+             "value": "; ".join(f"{t.split('.')[-1]}: {', '.join(c)}" for t, c in pii.items()) or "None"},
+            {"setting": "Limits", "value": f"{limits.get('max_rows')} rows, ${limits.get('max_query_cost_usd')} per query"},
+            {"setting": "Needs approval", "value": ", ".join(policy.get("needs_approval") or []) or "Nothing"}]
+
+
 async def planner(state: State, runtime: Runtime[Context]) -> dict:
     ctx = runtime.context
+    if state.get("attempts", 0) == 0 and ACCESS_QUESTION.search(state["question"]):
+        try:
+            policy = await ctx.gateway.access(ctx.actor, state["correlation_id"])
+        except ServiceError as exc:
+            return {"status": "error", "answer": exc.message, "attempts": 0, "failure_code": exc.code}
+        return {"status": "access", "tool": "my_access", "arguments": {}, "attempts": 1, "approval": None,
+                "approval_id": None, "answer": policy.get("summary", ""),
+                "result": {"rows": access_rows(policy), "columns": ["setting", "value"], "policy": policy}}
     try:
         catalog = await ctx.gateway.discover(ctx.actor, state["correlation_id"])
         glossary = await ctx.gateway.glossary(ctx.actor, state["correlation_id"])
@@ -254,6 +281,8 @@ def respond(state: State) -> dict:
         else:
             summary = "The governed tool completed. See its result below."
         return {"answer": summary}
+    if status == "access":  # the caller's own policy, read through the generated `my_access` tool
+        return {"status": "success"}
     if status == "empty":
         return {"answer": "No rows matched within your current access. Check the dates or filters."}
     if status == "invalid_result":
@@ -289,7 +318,8 @@ def compile_graph(checkpointer):
     graph.add_edge(START, "planner")
     graph.add_conditional_edges(
         "planner", lambda state: state["status"],
-        {"execute": "execute", "clarification": "respond", "invalid_plan": "respond", "error": "respond"},
+        {"execute": "execute", "clarification": "respond", "invalid_plan": "respond", "error": "respond",
+         "access": "respond"},
     )
     graph.add_conditional_edges(
         "execute", lambda state: ("approval_gate" if state["status"] == "approval_required"

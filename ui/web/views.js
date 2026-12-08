@@ -217,10 +217,19 @@ export function welcome(s) {
   return heading(`Welcome${s.session.name?`, ${s.session.name.split(" ")[0]}`:""}.`,"Connect a database to start asking questions in plain English. Or ask a teammate to invite you to theirs.")
     + panel("Connect your data","Takes about a minute.",`<div class="dialog-body">${connectForm(true)}</div>`,"","connect-panel");
 }
+function synapseCell(x,client={}) {
+  const v=x.synapse;
+  if(!v) return `<small class="muted">Not built</small>`;
+  if(v.status==="building") return `<small>Synapse is building…</small>`;
+  if(v.status!=="ready") return `<small class="warn-text">${esc(v.error||"Build unavailable")}</small>${button("Retry","rebuild-server","refresh","text-btn",`data-id="${esc(x.workspace)}"`)}`;
+  const change=v.added?.length?` <span class="definition-chip">new: ${v.added.map(esc).join(", ")}</span>`:"";
+  const config=JSON.stringify({mcpServers:{[`synapseiq-${x.workspace}`]:{command:client.command||"python",args:["-m","agent.synapse_stdio","--server",v.path],env:{PYTHONPATH:client.pythonpath||"",SYNAPSEIQ_BACKEND_URL:client.backend_url||"",SYNAPSEIQ_TOKEN:"<personal access token from Integrations>"}}}},null,1);
+  return `<small title="${esc(v.command||"")}">${v.tools.length} tools: ${v.tools.map(t=>`<code>${esc(t)}</code>`).join(" ")}${change}<br>Built in ${v.seconds}s by Synapse CLI${v.rebuild?" (--discover)":""}</small><br>${button("Rebuild","rebuild-server","refresh","text-btn",`data-id="${esc(x.workspace)}" aria-label="Rebuild the Synapse server for ${esc(x.name)}"`)}${button("Copy MCP config","copy-text","copy","text-btn",`data-text="${esc(config)}"`)}`;
+}
 function sourceRows(s) {
   const list=s.sources?.sources||[];
   if(!list.length) return `<p class="muted pad">No databases connected yet.</p>`;
-  return `<div class="table-wrap"><table aria-label="Connected databases"><thead><tr><th scope="col">Name</th><th scope="col">Database</th><th scope="col">Tables</th><th scope="col">Personal data withheld</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>${list.map(x=>`<tr><td><strong>${esc(x.name)}</strong>${x.writable?`<small class="warn-text">This login can write. A read-only login is safer.</small>`:""}</td><td><code>${esc(x.database)}</code></td><td class="numeric">${x.tables}</td><td>${Object.entries(x.pii).map(([t,c])=>`<small>${esc(t.split(".").at(-1))}: ${esc(c.join(", "))}</small>`).join("<br>")||"None found"}</td><td>${button("Disconnect","disconnect-source","x","text-btn",`data-id="${esc(x.workspace)}" aria-label="Disconnect ${esc(x.name)}"`)}</td></tr>`).join("")}</tbody></table></div>`;
+  return `<div class="table-wrap"><table aria-label="Connected databases"><thead><tr><th scope="col">Name</th><th scope="col">Database</th><th scope="col">Tables</th><th scope="col">Synapse MCP server</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>${list.map(x=>`<tr><td><strong>${esc(x.name)}</strong>${x.writable?`<small class="warn-text">This login can write. A read-only login is safer.</small>`:""}</td><td><code>${esc(x.database)}</code></td><td class="numeric">${x.tables}</td><td>${synapseCell(x,s.sources?.client)}</td><td>${button("Disconnect","disconnect-source","x","text-btn",`data-id="${esc(x.workspace)}" aria-label="Disconnect ${esc(x.name)}"`)}</td></tr>`).join("")}</tbody></table></div>`;
 }
 function team(s) {
   if(!roles(s,"reviewer")) return panel("Team",`You're an analyst in ${labelWorkspace(s.workspace.id)}.`,`<p class="muted pad">Workspace owners invite people and choose who can approve changes.</p>`);
@@ -230,8 +239,21 @@ function team(s) {
     <p class="muted">Send them this link to sign up: <code>${esc(link)}</code> ${button("Copy link","copy-link","copy","text-btn",`data-link="${esc(link)}"`)}</p>
     ${list.length?`<div class="table-wrap"><table aria-label="Members"><thead><tr><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Added</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>${list.map(m=>`<tr><td>${esc(m.email)}</td><td>${badge(m.role)}</td><td>${esc(prettyDate(m.added_at*1000))}</td><td>${m.id===s.session.actor?"You":button("Remove","remove-member","x","text-btn",`data-id="${esc(m.id)}" aria-label="Remove ${esc(m.email)}"`)}</td></tr>`).join("")}</tbody></table></div>`:""}</div>`);
 }
+function protectedPanel(s) {
+  const a=s.access; if(!a||!a.roles) return "";
+  const owner=roles(s,"reviewer"), requests=a.requests||[];
+  const pending=new Set(requests.filter(r=>r.status==="pending").map(r=>`${r.table}.${r.column}`));
+  const withheld=Object.entries(a.withheld_personal_columns||{}).flatMap(([t,cols])=>cols.map(c=>[t,c]));
+  const rows=withheld.map(([t,c])=>`<tr><td><code>${esc(t)}</code></td><td><code>${esc(c)}</code></td><td>${pending.has(`${t}.${c}`)?`<span class="definition-chip">Requested</span>`:owner?`<small class="muted">Withheld</small>`:button("Request access","request-column","key","text-btn",`data-table="${esc(t)}" data-column="${esc(c)}"`)}</td></tr>`).join("");
+  const asks=requests.filter(r=>r.status==="pending"&&owner&&!r.mine).map(r=>`<tr><td>${esc(r.email)}</td><td><code>${esc(r.table)}.${esc(r.column)}</code></td><td>${esc(r.reason)}</td><td>${button("Release","decide-request","check","text-btn",`data-id="${esc(r.id)}" data-decision="approved"`)}${button("Decline","decide-request","x","text-btn",`data-id="${esc(r.id)}" data-decision="declined"`)}</td></tr>`).join("");
+  return panel("What's protected",esc(a.summary||""),
+    `<div class="table-wrap"><table aria-label="Withheld columns"><thead><tr><th scope="col">Table</th><th scope="col">Withheld column</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>${rows||`<tr><td colspan="3" class="muted">No personal columns in this workspace.</td></tr>`}</tbody></table></div>`
+    +(asks?`<h3 class="pad">Access requests</h3><div class="table-wrap"><table aria-label="Access requests"><thead><tr><th scope="col">From</th><th scope="col">Column</th><th scope="col">Reason</th><th scope="col"><span class="sr-only">Decision</span></th></tr></thead><tbody>${asks}</tbody></table></div>`:"")
+    +`<p class="muted pad"><small>Names like email, phone and address are always withheld. Other matches (for example a <code>card</code> column on a task board) can be released by an owner; Synapse then rebuilds this workspace's MCP server.</small></p>`);
+}
 export function dataTeam(s) {
   return heading("Data & team","Connect databases, see what's protected, and share access.")
+    + protectedPanel(s)
     + panel("Connect a database","Each database becomes its own workspace that you own.",`<div class="dialog-body">${connectForm(false)}</div>`)
     + panel("Your databases","Only you see this list.",sourceRows(s))
     + team(s);
@@ -298,11 +320,28 @@ function trace(turn, result) {
   const policyRow=policy?`<div class="definitions-used" aria-label="Access applied"><small>Access applied</small>${policyChips.length?policyChips.join(""):`<span class="definition-chip">Full workspace access</span>`}</div>`:"";
   return `<div class="trace">${policyRow}${releaseChip||transportChip?`<div class="definitions-used"><small>Served by</small>${releaseChip}${transportChip}</div>`:""}${turn.definitions_used?.length?`<div class="definitions-used"><small>Definitions used</small>${turn.definitions_used.map(d=>`<span class="definition-chip" title="${esc(d.definition)}">${esc(d.term)}${d.version?` <b>v${esc(d.version)}</b>`:""}</span>`).join("")}</div>`:""}${turn.sql_explanation?.length?`<p class="sql-explanation">${icon("ask",14)} ${turn.sql_explanation.map(esc).join(" ")}</p>`:""}${sql.length?`<details><summary>${icon("code",15)} SQL statements</summary><pre>${esc(sql.join("\n\n"))}</pre></details>`:""}${details.length||sources.length||result.lineage?`<details><summary>${icon("links",15)} Sources, lineage & audit</summary>${details.length?`<dl class="detail-list">${details.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`:""}${sources.length?dataTable(sourceRows,"Answer sources"):""}${result.lineage?`<pre>${esc(JSON.stringify(result.lineage,null,2))}</pre>`:""}</details>`:""}</div>`;
 }
+// Where one number came from: the measure, the tool and its source, the Synapse call, scope and policy.
+function provenance(turn) {
+  const r=turn.result||{}, args=turn.plan?.arguments||{};
+  const metric=c=>(args.metrics||[]).find(m=>m.alias===c);
+  const src=(r.sources||[]).map(x=>typeof x==="string"?x:x.object_name||x.dataset_id).filter(Boolean).join(", ");
+  const call=(turn.transport_trace||[]).find(t=>t.generated_tool==="call");
+  const scope=Object.entries(r.policy?.row_scope||{}).map(([k,v])=>`${k} = ${v}`).join(", ");
+  return (c,row,i)=>{
+    const m=metric(c), keys=Object.entries(row).filter(([k,v])=>k!==c&&typeof v!=="number").map(([k,v])=>`${k} = ${v}`).join(", ");
+    return [`${word(c)}${m?`: ${m.op}${m.column?` of ${m.column}`:""}`:""}${keys?` where ${keys}`:""}`,
+      `Row ${i+1} of ${(r.rows||[]).length} from ${turn.tool}${src?` over ${src}`:""}`,
+      call?`Via Synapse ${call.generated_tool} → ${call.target_tool} (${call.status})`:"",
+      scope?`Only rows where ${scope}`:"", r.source_run_id?`Source run ${r.source_run_id}`:"",
+      turn.correlation_id?`Correlation ${turn.correlation_id}`:""].filter(Boolean).join("\n");
+  };
+}
 export function resultBody(turn) {
   const r=turn.result||{};
   const rows=r.rows||r.predictions;
   if (Array.isArray(rows)) {
-    return (chartFor(rows)||"")+dataTable(rows);
+    return (chartFor(rows)||"")+dataTable(rows,"Query results",turn.tool?provenance(turn):null,`origin-${esc(turn.question_id||"x")}`)
+      +(turn.tool&&rows.some(r=>Object.values(r).some(v=>typeof v==="number"))?`<p id="origin-${esc(turn.question_id||"x")}" class="${turn._origin?"origin-box":"muted"} inset" aria-live="polite">${turn._origin?esc(turn._origin):"<small>Hover or focus a number to see where it came from.</small>"}</p>`:"");
   }
   const columns=r.columns||r.dataset?.columns;
   if (Array.isArray(columns)) return dataTable(columns.map(c=>typeof c==="string"?{column:c}:{column:c.name,type:c.type||c.data_type,description:c.description}),"Dataset schema");
@@ -348,7 +387,7 @@ export function askView(s) {
   return heading("Ask Synapse","Analyze data, request a model operation, or compare authorized workspaces.",
     (s.session.workspaces.length>1?button("Compare workspaces","compare","compare"):"")+button("Recover","recover","clock")+button("New conversation","new","plus"))
     + `<section class="panel chat-pane"><div id="messages" class="messages" aria-live="polite">${s.turns.length?s.turns.map(e=>chatTurn(e,s)).join(""):`<div class="chat-welcome"><img src="/workspace/assets/mark.svg" alt=""><h2>What would you like to explore?</h2><p>Ask a question about a dataset, metric, or model.</p><div class="suggestions">${starterQuestions(s).map(([glyph,label,q])=>`<button data-action="suggest" data-question="${esc(q)}">${icon(glyph,18)}<span>${esc(label)}</span>${icon("diagonal",14)}</button>`).join("")}</div></div>`}</div>
-    <form id="ask-form" class="composer"><label class="sr-only" for="question">Ask a question</label><textarea id="question" name="question" rows="2" maxlength="4000" placeholder="Ask about your data…" ${s.askBusy?"disabled":""}>${esc(s.draft||"")}</textarea><div class="composer-row"><div><select name="mode" aria-label="Query mode"><option value="auto" ${s.mode==="auto"?"selected":""}>Automatic</option><option value="typed" ${s.mode==="typed"?"selected":""}>Typed tools</option><option value="sql" ${s.mode==="sql"?"selected":""}>SQL fallback</option></select><label class="opt-in"><input name="contribute" type="checkbox" ${s.optIn?"checked":""}> Share with Curator</label></div><button class="send" aria-label="Send question" ${s.askBusy?"disabled":""}>${icon("send",20)}</button></div></form></section>`;
+    <form id="ask-form" class="composer"><label class="sr-only" for="question">Ask a question</label><textarea id="question" name="question" rows="2" maxlength="4000" placeholder="Ask about your data…" ${s.askBusy?"disabled":""}>${esc(s.draft||"")}</textarea><div class="composer-row"><div><select name="mode" aria-label="Query mode"><option value="auto" ${s.mode==="auto"?"selected":""}>Automatic</option><option value="typed" ${s.mode==="typed"?"selected":""}>Typed tools</option><option value="sql" ${s.mode==="sql"?"selected":""}>SQL fallback</option></select><label class="opt-in"><input name="contribute" type="checkbox" ${s.optIn?"checked":""}> Share with Curator</label></div><div class="send-group">${(window.SpeechRecognition||window.webkitSpeechRecognition)?`<button type="button" class="mic${s.listening?" listening":""}" data-action="voice" aria-label="${s.listening?"Stop listening":"Ask by voice"}" aria-pressed="${s.listening?"true":"false"}" ${s.askBusy?"disabled":""}>${icon("mic",20)}</button>`:""}<button class="send" aria-label="Send question" ${s.askBusy?"disabled":""}>${icon("send",20)}</button></div></div></form></section>`;
 }
 
 export const viewBuilders={overview,ask:askView,catalog,models:modelView,jobs,approvals,curator,activity:activityView,data:dataTeam,integrations};

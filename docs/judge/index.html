@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SynapseIQ — judge walkthrough</title>
+<meta name="description" content="SynapseIQ: ask your database in plain English, governed, through MCP servers built by the 2nd Brain Labs Synapse CLI. No sign-in needed.">
+<style>
+:root{--ink:#111827;--muted:#5b6474;--line:#e3e6eb;--bg:#fafaf7;--card:#fff;--accent:#f5c518;--ok:#067647;--warn:#b54708;--bad:#b42318;--link:#1d4ed8}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.6 Inter,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--bg)}
+main{max-width:1060px;margin:0 auto;padding:40px 24px 80px}
+a{color:var(--link)}
+h1{font-size:44px;line-height:1.1;margin:8px 0 12px;letter-spacing:-.02em}
+h2{font-size:26px;margin:56px 0 12px;letter-spacing:-.01em}
+h3{font-size:18px;margin:0 0 6px}
+.lede{font-size:20px;color:var(--muted);max-width:760px}
+.badge{display:inline-block;background:var(--accent);color:#111;font-weight:700;font-size:13px;padding:3px 10px;border-radius:999px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0}
+.links a{border:1px solid var(--line);background:var(--card);padding:8px 14px;border-radius:10px;text-decoration:none;color:var(--ink);font-weight:600}
+video,img{max-width:100%;border-radius:12px;border:1px solid var(--line);display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.card p{margin:0;color:var(--muted)}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:#f3f4f6;font-weight:600}
+code{font:13.5px ui-monospace,SFMono-Regular,Menlo,monospace;background:#f1f2f4;padding:1px 5px;border-radius:5px}
+.run{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:12px 0;overflow:hidden}
+.run summary{cursor:pointer;padding:14px 16px;display:flex;gap:12px;align-items:center;list-style:none}
+.run summary::-webkit-details-marker{display:none}
+.status{font-size:12.5px;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.status.ok{background:#ecfdf3;color:var(--ok)}.status.refused{background:#fef3f2;color:var(--bad)}.status.paused{background:#fffaeb;color:var(--warn)}
+.who{color:var(--muted);font-size:14px;margin-left:auto;white-space:nowrap}
+.run pre{margin:0;padding:14px 16px;background:#0f172a;color:#e2e8f0;font-size:12.5px;max-height:320px;overflow:auto}
+.calls{padding:8px 16px;font-size:14px;color:var(--muted);border-top:1px solid var(--line)}
+.muted{color:var(--muted)}
+footer{margin-top:64px;color:var(--muted);font-size:14px}
+@media (max-width:640px){h1{font-size:34px}.who{display:none}}
+</style>
+</head>
+<body>
+<main>
+<span class="badge">Vibe-a-thon · Track 4 · Open Innovation</span>
+<h1>SynapseIQ</h1>
+<p class="lede">Ask your company's database in plain English and get the number, the SQL, the sources and the access rule that applied. Every read goes through MCP servers built by the 2nd Brain Labs Synapse CLI, under the asking person's own permissions.</p>
+<div class="links">
+  <a href="https://github.com/Sanidhya14321/synapseiq">Source code</a>
+  <a href="#video">2-minute narrated demo</a>
+  <a href="#runs">Recorded runs</a>
+  <a href="#synapse">How Synapse is used</a>
+  <a href="https://github.com/Sanidhya14321/synapseiq/blob/main/docs/MCP_SETUP.md">MCP setup</a>
+</div>
+
+<h2>The problem</h2>
+<div class="grid">
+  <div class="card"><h3>People wait days for numbers</h3><p>Business questions queue up behind a data team. Self-serve BI needs a semantic layer first.</p></div>
+  <div class="card"><h3>AI on raw data is unsafe</h3><p>An agent with a database login sees every row and every email, and can be talked into writing.</p></div>
+  <div class="card"><h3>Answers can't be checked</h3><p>A chatbot's number has no SQL, no source and no record of whose access it used.</p></div>
+</div>
+
+<h2 id="video">Demo</h2>
+<video controls preload="metadata" poster="../demo/media/answer.png" src="../demo/media/synapseiq-demo-narrated.mp4"></video>
+<p class="muted">Sign up, ask the sample, connect a real PostgreSQL database, see Synapse build that database its own MCP server, trace a number to its source, invite a teammate, and use the same data from Claude or Cursor. Captions and voice-over; recorded from the real app.</p>
+
+<h2>Who it is for</h2>
+<div class="grid">
+  <figure class="card" style="margin:0"><img src="../demo/media/for-owner.gif" alt="Workspace owner connects a database and invites a teammate" loading="lazy"><p><b>Owners</b> connect data, invite people, approve changes.</p></figure>
+  <figure class="card" style="margin:0"><img src="../demo/media/for-business.gif" alt="Business user asks a question in plain English" loading="lazy"><p><b>Business users</b> ask in plain English, or by voice.</p></figure>
+  <figure class="card" style="margin:0"><img src="../demo/media/for-analyst.gif" alt="Analyst checks SQL and saves a verified query" loading="lazy"><p><b>Analysts</b> see the SQL and save verified queries.</p></figure>
+  <figure class="card" style="margin:0"><img src="../demo/media/for-developer.gif" alt="Developer creates a token and MCP config" loading="lazy"><p><b>Developers</b> use it from Claude, Cursor or any MCP client.</p></figure>
+</div>
+
+<h2 id="synapse">How Synapse is used</h2>
+<table>
+<thead><tr><th>Server</th><th>Synapse mode</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>synapseiq_governed</code></td><td>Auto, <code>--local</code></td><td>The agent's only way to reach data: 7 of 39 backend routes, chosen and justified in <a href="https://github.com/Sanidhya14321/synapseiq/blob/main/docs/MCP_SETUP.md">MCP_SETUP.md</a>. Approving is deliberately not exposed. CI fails if the committed file drifts from what Synapse generates.</td></tr>
+<tr><td><code>&lt;database&gt;_governed</code></td><td>Auto, <code>--discover</code> on rebuild</td><td>Built automatically when anyone connects a database in the browser: one named tool per table. Rebuilt when the schema changes or a hidden column is released.</td></tr>
+<tr><td><code>governed_answer</code></td><td>Custom</td><td>Five small functions (list, plan, run, verify, receipt) composed into one read-only tool, measured against the same functions as separate tools.</td></tr>
+<tr><td>Live update</td><td><code>build --discover</code></td><td>A new route (<code>my_access</code>) added to the backend and picked up with one rebuild; the agent answers "What can I see?" with it. <a href="https://github.com/Sanidhya14321/synapseiq/blob/main/docs/demo/discover-live-update.md">Recorded before and after.</a></td></tr>
+</tbody>
+</table>
+
+<h2 id="runs">Recorded runs</h2>
+<p class="muted" id="runs-meta">Live responses from the fixture stack through the Synapse-generated server, captured by <code>automation/record_walkthrough.py</code>.</p>
+<div id="run-list"><p class="muted">Loading recorded runs…</p></div>
+
+<h2>Checks anyone can rerun</h2>
+<table>
+<thead><tr><th>Check</th><th>Result</th><th>Command</th></tr></thead>
+<tbody>
+<tr><td>Golden and policy evaluation</td><td>96 / 96 correct, 20 / 20 attacks blocked</td><td><code>make evaluate</code></td></tr>
+<tr><td>Real data (UCI Online Retail II) vs independent ground truth</td><td>10 / 10</td><td><code>make real-data-check</code></td></tr>
+<tr><td>Protected release proof, verified offline</td><td>13 / 13</td><td><code>make judge-proof</code></td></tr>
+<tr><td>Synapse connector matches CLI output</td><td>matches</td><td><code>automation/build_synapse_connector.sh --check</code></td></tr>
+<tr><td>Product journey in Chrome</td><td>sign up, connect, ask, invite</td><td><code>make test-product</code></td></tr>
+</tbody>
+</table>
+
+<footer>Fictional and public sample data only. Built for the 2nd Brain Labs × Geek Room Vibe-a-thon; not affiliated with 2nd Brain Labs.</footer>
+</main>
+<script>
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+fetch("runs.json").then(r=>r.json()).then(d=>{
+  document.getElementById("runs-meta").textContent=`Live responses recorded ${d.recorded_at} through ${d.server}. Nothing edited after capture.`;
+  document.getElementById("run-list").innerHTML=d.runs.map((r,i)=>{
+    const kind=r.status==="ok"?"ok":r.status.startsWith("paused")?"paused":"refused";
+    const body={...r.response};delete body.correlation_id;
+    return `<details class="run"${i<2?" open":""}><summary><span class="status ${kind}">${esc(r.status)}</span><strong>${esc(r.title)}</strong><span class="who">as ${esc(r.caller)} · ${r.ms} ms</span></summary><pre>${esc(JSON.stringify(body,null,1))}</pre><div class="calls">Synapse-generated tools called: ${r.synapse_calls.map(c=>`<code>${esc(c.generated_tool)}${c.target_tool?" → "+esc(c.target_tool):""}</code> (${esc(c.status)})`).join(", ")||"none"}</div></details>`;
+  }).join("");
+}).catch(()=>{document.getElementById("run-list").innerHTML='<p class="muted">Open <code>runs.json</code> next to this page.</p>';});
+</script>
+</body>
+</html>
