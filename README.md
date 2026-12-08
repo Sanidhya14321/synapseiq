@@ -79,6 +79,9 @@ Every answer shows the exact SQL that ran. SQL mode runs their own SELECT, read-
 ### Data owners and admins: connect, protect, invite, review
 
 On **Data & team** they paste a read-only PostgreSQL URL. Personal columns are found and withheld, the URL is encrypted, and they're warned if the login can write. Synapse builds the database its own MCP server in about a second; **Rebuild** reruns it with `synapse build --discover` after a schema change. They invite people as analysts or owners. They also:
+- watch **Synapse activity**: every build and rebuild, with the tools it added or removed
+- **save any answer as a tool** ("Save as a tool"): it becomes a named, argument-free tool such as `amount_by_status()` in the database's Synapse server, re-run on current data under the caller's access
+- add a table nobody shared yet: when a question names a table that exists in the database but wasn't shared (a schema added later, say), the answer offers **Add this table** (owners) or **Ask the owner to add it**; Synapse rebuilds and the question is answered
 - release a column that was flagged as personal by mistake (a `card` column on a task board, say) when a teammate asks for it with a reason; the server is rebuilt so the tool shows it. Emails, phones and addresses can never be released
 - approve costly jobs
 - review glossary terms, verified queries and views in the Curator
@@ -155,13 +158,13 @@ Backend (FastAPI + MCP): role · row scope · PII · scan budget · approvals ·
 PostgreSQL warehouse (read-only role)   ·   Curator: proposals, evaluation, releases, rollback
 ```
 
-**Planner.** The local default is deterministic. To use an LLM, set `SYNAPSEIQ_LLM_MODEL` and `SYNAPSEIQ_LLM_BASE_URL` (for example Ollama at `http://127.0.0.1:11434/v1`). To use your own warehouse, point `SYNAPSEIQ_WAREHOUSE_URL` at it with a read-only role. See [configuration](docs/configuration.md) and [deployment](docs/deployment.md).
+**Planner.** The local default is deterministic. For free-tier LLMs, set any of `GEMINI_API_KEY`, `GEMINI_API_KEY_2`, `GROQ_API_KEY`, `GROQ_API_KEY_2`: they are tried in that order, a rate-limited key hands over to the next, and if all are exhausted the deterministic planner answers. Otherwise set `SYNAPSEIQ_LLM_MODEL` and `SYNAPSEIQ_LLM_BASE_URL` (for example Ollama at `http://127.0.0.1:11434/v1`). To use your own warehouse, point `SYNAPSEIQ_WAREHOUSE_URL` at it with a read-only role. See [configuration](docs/configuration.md) and [deployment](docs/deployment.md).
 
 ## Proof
 
 | Check (8 December 2026) | Result |
 |---|---|
-| Unit tests (`make test`), including PostgreSQL parity, accounts, data sources, members, Synapse builds per database and access requests | 113 passed |
+| Unit tests (`make test`), including PostgreSQL parity, accounts, data sources, members, Synapse builds per database, saved tools, table unlock, access requests and the LLM key chain | 118 passed |
 | Fixture acceptance: end-to-end, held-out evaluation, browser smoke test, real MCP client | 16/16, 96/96, passed, passed |
 | Product journey in Chrome (`make test-product`): sign up, connect, ask, invite, teammate joins | passed |
 | Policy red team | 20/20 attacks blocked |

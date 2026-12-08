@@ -223,6 +223,14 @@ class Gateway:
             return await self._synapse_read("my_access", {"workspace": actor.route_id}, actor.token, correlation_id)
         return await self.request("GET", self.route(actor, "access"), actor.token, correlation_id=correlation_id)
 
+    async def unlockable(self, actor: Actor, correlation_id: str) -> list[str]:
+        """Tables in a connected database that aren't shared yet (empty elsewhere)."""
+        try:
+            body = await self.request("GET", self.route(actor, "unlockable"), actor.token, correlation_id=correlation_id)
+        except ServiceError:
+            return []
+        return body.get("tables", [])
+
     async def events(self, actor: Actor, after: int) -> dict:
         return await self.request("GET", self.route(actor, "events"), actor.token, params={"after": after, "limit": 50})
 

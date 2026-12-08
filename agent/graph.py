@@ -39,6 +39,7 @@ class State(TypedDict, total=False):
     contracts: list[dict]
     definitions: list[dict]
     choices: list[str]
+    unlock: dict | None
 
 
 def definitions_used(question: str, glossary: dict) -> list[dict]:
@@ -128,9 +129,20 @@ def access_rows(policy: dict) -> list[dict]:
             {"setting": "Needs approval", "value": ", ".join(policy.get("needs_approval") or []) or "Nothing"}]
 
 
+def unlock_match(question: str, tables: list[str]) -> str | None:
+    """A not-yet-shared table the question names (plural or singular), e.g. "payouts" -> archive.payouts."""
+    words = set(re.findall(r"[a-z0-9_]+", question.lower()))
+    for table in tables:
+        name = table.split(".", 1)[-1].lower()
+        forms = {name, name.rstrip("s"), name + "s", name.replace("_", " ")}
+        if words & forms or name.replace("_", " ") in question.lower():
+            return table
+    return None
+
+
 async def planner(state: State, runtime: Runtime[Context]) -> dict:
     ctx = runtime.context
-    if state.get("attempts", 0) == 0 and ACCESS_QUESTION.search(state["question"]):
+    if ACCESS_QUESTION.search(state["question"]):
         try:
             policy = await ctx.gateway.access(ctx.actor, state["correlation_id"])
         except ServiceError as exc:
@@ -150,6 +162,18 @@ async def planner(state: State, runtime: Runtime[Context]) -> dict:
     attempts = state.get("attempts", 0) + 1
     base = {"attempts": attempts, "result": None, "approval": None, "approval_id": None,
             "definitions": definitions_used(state["question"], glossary)}
+    # The question names a table that exists in the database but isn't shared: offer to unlock it rather than
+    # answer from a different table that happens to share a column name.
+    if not state.get("planner_failure"):
+        listed = getattr(ctx.gateway, "unlockable", None)  # gateways for fixture tests may not offer it
+        unlock = unlock_match(state["question"], await listed(ctx.actor, state["correlation_id"]) if listed else [])
+        shared = {tool["name"].removeprefix("query_") for tool in askable}
+        if unlock and unlock.split(".", 1)[1].lower() not in shared:
+            short = unlock.split(".", 1)[1]
+            return {**base, "tool": None, "status": "clarification", "choices": [], "unlock": {"table": unlock},
+                    "answer": f"Your database has a table {short} ({unlock}), but it isn't shared with SynapseIQ yet. "
+                              "Ask the owner to add it. Once it's added, Synapse rebuilds this workspace's MCP server "
+                              f"and query_{short} is available straight away."}
     if plan.tool is None:
         choices = await clarify_choices(ctx.planner, state["question"], askable, glossary, state["history"])
         return {**base, "tool": None, "status": "clarification", "answer": plan.clarify, "choices": choices}

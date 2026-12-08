@@ -290,7 +290,24 @@ async def request_access(workspace: str, request: Request, user: User):
     experience, actor = await scoped(workspace, request, user)
     body = await request.json()
     return await experience.gateway.request("POST", experience.gateway.route(actor, "access-requests"), user.token,
-                                            json={k: str(body.get(k, ""))[:300] for k in ("table", "column", "reason")})
+                                            json={k: str(body[k])[:300] for k in ("table", "column", "reason") if body.get(k)})
+
+
+@router.post("/{workspace}/saved-tools")
+async def save_tool(workspace: str, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    body = await request.json()
+    payload = {"name": str(body.get("name", ""))[:80], "question": str(body.get("question", ""))[:300],
+               "tool": str(body.get("tool", ""))[:120],
+               "arguments": body.get("arguments") if isinstance(body.get("arguments"), dict) else {}}
+    return await experience.gateway.request("POST", experience.gateway.route(actor, "saved-tools"), user.token, json=payload)
+
+
+@router.delete("/{workspace}/saved-tools/{slug}")
+async def remove_saved_tool(workspace: str, slug: str, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    route = experience.gateway.route(actor, f"saved-tools/{quote(slug, safe='')}")
+    return await experience.gateway.request("DELETE", route, user.token)
 
 
 @router.post("/{workspace}/access-requests/{request_id}")

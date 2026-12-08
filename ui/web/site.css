@@ -468,3 +468,8 @@ td[data-origin]:focus{outline:2px solid #2563eb;outline-offset:-2px}
 .origin-box{white-space:pre-line;border-left:3px solid #2563eb;padding:8px 12px;background:rgba(37,99,235,.06);border-radius:6px}
 td[data-origin]:hover,td[data-origin]:focus{background:rgba(37,99,235,.08)}
 .composer-row .send-group{display:flex;gap:8px;align-items:center}
+.unlock-card{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;border:1px dashed #b54708;background:#fffaeb;border-radius:10px;padding:10px 14px;margin:10px 0}
+.unlock-card p{margin:0}
+.activity-log{list-style:none;margin:0 0 12px;padding:0}
+.activity-log li{padding:6px 0;border-bottom:1px solid var(--line,#e5e7eb)}
+.activity-log .up{color:#067647}.activity-log .down{color:#b42318}

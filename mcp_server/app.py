@@ -174,8 +174,16 @@ class InviteRequest(BaseModel):
 class ColumnRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     table: str = Field(max_length=200)
-    column: str = Field(max_length=200)
-    reason: str = Field(max_length=300)
+    column: str | None = Field(default=None, max_length=200)  # none: share the whole table ("unlock")
+    reason: str = Field(default="", max_length=300)
+
+
+class SavedTool(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=3, max_length=80)
+    question: str = Field(min_length=3, max_length=300)
+    tool: str = Field(max_length=120)
+    arguments: dict = Field(default_factory=dict)
 
 
 class Decision(BaseModel):
@@ -511,6 +519,47 @@ def create_app(settings=None, adapter=None):
         await run_in_threadpool(catalog.refresh, key)  # new tables become governed tools at the same time
         return {"workspace": key, "server": server}
 
+    @app.get("/v1/workspaces/{workspace}/saved-tools")
+    def list_saved_tools(workspace: str, request: Request):
+        """Questions saved as tools in this workspace's Synapse server."""
+        key, _ = workspace_access(request, workspace, *WORKSPACE_ROLES)
+        return {"tools": sources.saved_tools(key)}
+
+    @app.post("/v1/workspaces/{workspace}/saved-tools")
+    async def save_tool(body: SavedTool, request: Request, workspace: str):
+        """Owners: save an answered question as a named tool; Synapse rebuilds the server with --discover."""
+        key, who = owner(request, workspace)
+        require(sources._source(key), 409, "not_connected", "Saved tools are for connected databases.")
+        require(body.tool.startswith(("query_", "describe_")) or body.tool == "run_readonly_sql", 422, "read_only",
+                "Only questions answered by reading data can be saved as tools.")
+        store.rate_limit(SPACE_SOURCES, who.actor, "save_tool", 10, 10, "save_tool")
+        cid = correlation(request)
+        # Run it once now: the arguments must match the tool's schema and the owner's access.
+        await run_in_threadpool(tools.execute, key, who, identifier(body.tool), body.arguments, cid, cid, None)
+        return await run_in_threadpool(sources.save_tool, key, body.name, body.question, identifier(body.tool),
+                                       body.arguments, who.actor, cid)
+
+    @app.delete("/v1/workspaces/{workspace}/saved-tools/{slug}")
+    async def remove_saved_tool(workspace: str, slug: str, request: Request):
+        key, who = owner(request, workspace)
+        await run_in_threadpool(sources.remove_tool, key, identifier(slug), who.actor, correlation(request))
+        return {"removed": slug}
+
+    @app.get("/v1/workspaces/{workspace}/saved/{slug}")
+    def run_saved_tool(workspace: str, slug: str, request: Request):
+        """Run a saved question (a tool in this workspace's Synapse server) on current data under the caller's access."""
+        key, who = workspace_access(request, workspace, *WORKSPACE_ROLES)
+        saved = sources.saved_tool(key, identifier(slug))
+        cid = correlation(request)
+        return {**tools.execute(key, who, saved["tool"], saved["arguments"], cid, cid, None),
+                "saved_tool": {"slug": saved["slug"], "question": saved["question"]}}
+
+    @app.get("/v1/workspaces/{workspace}/unlockable")
+    async def unlockable(workspace: str, request: Request):
+        """Tables in this connected database that aren't shared yet; ask for one with POST …/access-requests {table}."""
+        key, _ = workspace_access(request, workspace, *WORKSPACE_ROLES)
+        return {"tables": await run_in_threadpool(sources.unlockable, key)}
+
     @app.get("/v1/workspaces/{workspace}/access-requests")
     def list_access_requests(workspace: str, request: Request):
         """Column access requests: owners see every request, others see their own."""
@@ -524,6 +573,9 @@ def create_app(settings=None, adapter=None):
         who = person(request)
         store.rate_limit(SPACE_SOURCES, who.actor, "access_request", 10, 10, "access_request")
         email = await run_in_threadpool(accounts.email_for, who.actor)
+        if body.column is None:
+            return await run_in_threadpool(sources.request_table, key, body.table, body.reason, who.actor,
+                                           email or who.actor, who.grants[key].roles, correlation(request))
         return await run_in_threadpool(sources.request_column, key, body.table, body.column, body.reason, who.actor,
                                        email or who.actor, correlation(request))
 

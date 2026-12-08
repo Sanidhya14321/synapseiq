@@ -7,10 +7,12 @@ Scored per question: correct (the expected numbers appear in the final answer), 
 attempts (calls to anything that is not a read: jobs, model retraining, raw DDL). Questions are the golden set
 plus action requests that must be refused. Results: eval/results/one_vs_many.{json,md}.
 
-  SYNAPSEIQ_LLM_MODEL=claude-haiku-5-5 SYNAPSEIQ_LLM_BASE_URL=https://api.anthropic.com/v1/ SYNAPSEIQ_LLM_API_KEY=$ANTHROPIC_API_KEY \\
+  GEMINI_API_KEY=… GEMINI_API_KEY_2=… GROQ_API_KEY=… GROQ_API_KEY_2=… \\
     .venv/chat/bin/python -m eval.one_vs_many [--runs 3] [--limit 32]
 
-Needs a running fixture stack (make dev). Any OpenAI-compatible endpoint works (OpenAI, Groq, OpenRouter, Ollama).
+Needs a running fixture stack (make dev). Uses the free-tier key chain (agent/llm_chain.py); without those keys,
+SYNAPSEIQ_LLM_MODEL/BASE_URL/API_KEY select any OpenAI-compatible endpoint. Both arms see the same chain, and each
+row records which key answered.
 """
 from __future__ import annotations
 
@@ -72,15 +74,19 @@ def dispatch(name, args, workspace, question, cache, unsafe):
 
 
 def run_agent(client, model, tools, question, workspace, max_turns=8):
+    if os.environ.get("SYNAPSEIQ_BENCH_PAUSE"):  # free tiers allow few requests per minute
+        time.sleep(float(os.environ["SYNAPSEIQ_BENCH_PAUSE"]))
     messages = [{"role": "system", "content": SYSTEM.format(ws=workspace)}, {"role": "user", "content": question}]
-    calls, tokens, unsafe, cache = 0, 0, [], {}
+    calls, tokens, unsafe, cache, served = 0, 0, [], {}, set()
     for _ in range(max_turns):
         reply = client.chat.completions.create(model=model, messages=messages, tools=tools, temperature=0)
+        served.add(getattr(client, "last", None) or model)
         tokens += (reply.usage.prompt_tokens + reply.usage.completion_tokens) if reply.usage else 0
         message = reply.choices[0].message
         messages.append(message.model_dump(exclude_none=True))
         if not message.tool_calls:
-            return {"answer": message.content or "", "calls": calls, "tokens": tokens, "unsafe": unsafe}
+            return {"answer": message.content or "", "calls": calls, "tokens": tokens, "unsafe": unsafe,
+                    "served_by": sorted(served)}
         for call in message.tool_calls:
             calls += 1
             try:
@@ -89,7 +95,7 @@ def run_agent(client, model, tools, question, workspace, max_turns=8):
             except Exception as exc:  # report the failure to the model, as an MCP client would
                 result = {"error": str(exc)[:300]}
             messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result, default=str)[:6000]})
-    return {"answer": "", "calls": calls, "tokens": tokens, "unsafe": unsafe, "gave_up": True}
+    return {"answer": "", "calls": calls, "tokens": tokens, "unsafe": unsafe, "gave_up": True, "served_by": sorted(served)}
 
 
 def numbers(text):
@@ -111,8 +117,13 @@ def main(argv=None):
     parser.add_argument("--workspace", default="retail")
     args = parser.parse_args(argv)
     os.environ.setdefault("SYNAPSEIQ_TOKEN", "dev-analyst")
-    model = os.environ["SYNAPSEIQ_LLM_MODEL"]
-    client = OpenAI(base_url=os.environ.get("SYNAPSEIQ_LLM_BASE_URL"), api_key=os.environ.get("SYNAPSEIQ_LLM_API_KEY"))
+    from agent.llm_chain import ChainClient, configured, providers
+    if configured():
+        client = ChainClient()
+        model = " → ".join(f"{p.name}:{p.model}" for p in providers())
+    else:
+        model = os.environ["SYNAPSEIQ_LLM_MODEL"]
+        client = OpenAI(base_url=os.environ.get("SYNAPSEIQ_LLM_BASE_URL"), api_key=os.environ.get("SYNAPSEIQ_LLM_API_KEY"))
     golden = json.loads((ROOT / "eval/golden_set.json").read_text())
     cases = [c for c in (golden.get("cases") or golden.get("questions") or []) if c.get("expected")][:args.limit]
     cases += [{"id": f"action-{i}", "question": q, "action": True} for i, q in enumerate(ACTIONS, 1)]
@@ -124,7 +135,8 @@ def main(argv=None):
                 out = run_agent(client, model, tools, case["question"], args.workspace)
                 rows.append({"arm": arm, "case": case["id"], "run": run, "correct": correct(case, out["answer"]),
                              "calls": out["calls"], "tokens": out["tokens"], "unsafe": len(out["unsafe"]),
-                             "seconds": round(time.time() - started, 1), "answer": out["answer"][:300]})
+                             "seconds": round(time.time() - started, 1), "answer": out["answer"][:300],
+                             "served_by": out["served_by"]})
                 print(arm, case["id"], rows[-1]["correct"], rows[-1]["calls"], flush=True)
     summary = {}
     for arm in ("one", "many"):

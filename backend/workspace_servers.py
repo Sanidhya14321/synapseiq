@@ -52,7 +52,8 @@ def describe(dataset: dict, pii: list[str]) -> str:
     return " ".join(lines)
 
 
-def stub(workspace: str, route: str, label: str, datasets: list[dict], pii: dict) -> tuple[str, list[str]]:
+def stub(workspace: str, route: str, label: str, datasets: list[dict], pii: dict,
+         saved: list[dict] = ()) -> tuple[str, list[str]]:
     """Python source Synapse scans: one documented route per table, plus SQL and glossary."""
     from mcp_server.catalog import tool_slugs  # the backend's own naming, so routes always match its tools
 
@@ -71,6 +72,15 @@ def query_{name}(body: ToolCall):
     """{doc}"""
 ''')
         endpoints.append(f"POST {path}")
+    for item in saved:  # questions people saved: one tool each, no arguments, always the caller's current access
+        question = item["question"].replace('"', "'").replace("\\", " ")
+        routes.append(f'''
+
+@app.get("/v1/workspaces/{route}/saved/{item['slug']}")
+def {item['slug']}():
+    """Saved question: "{question}". Re-runs it on current data under the caller's access and returns the rows."""
+''')
+        endpoints.append(f"GET /v1/workspaces/{route}/saved/{item['slug']}")
     routes.append(f'''
 
 @app.post("/v1/workspaces/{route}/tools/run_readonly_sql")
@@ -115,13 +125,24 @@ class WorkspaceServers:
             found = self.store.record(conn, SPACE, "servers", workspace)
         return found["data"] if found else None
 
+    def history(self, workspace, limit=8) -> list[dict]:
+        """Finished builds, newest first: what Synapse did for this workspace and when."""
+        rows = self.store.records(SPACE, "servers", record_id=workspace, limit=200)
+        done = [r["data"] for r in rows if r["data"].get("status") in ("ready", "failed") and
+                (r["data"].get("built_at") or r["data"].get("failed_at"))]
+        unique = {(d.get("built_at") or d.get("failed_at")): d for d in done}
+        return [{"at": int(at), "status": d["status"], "rebuild": d.get("rebuild", False), "tools": len(d.get("tools", [])),
+                 "added": d.get("added", []), "removed": d.get("removed", []), "seconds": d.get("seconds"),
+                 "error": d.get("error") if d["status"] == "failed" else None}
+                for at, d in sorted(unique.items(), reverse=True)[:limit]]
+
     def _save(self, workspace, actor, data):
         with self.store.transaction(SPACE) as conn:
             found = self.store.record(conn, SPACE, "servers", workspace)
             self.store.put(conn, SPACE, "servers", workspace, actor, "synapse-build", data,
                            expected_version=found["version"] if found else None)
 
-    def start(self, workspace, route, label, datasets, pii, actor, rebuild=False):
+    def start(self, workspace, route, label, datasets, pii, actor, rebuild=False, saved=()):
         """Build (or rebuild with --discover) in the background; the status record tracks progress."""
         previous = self.status(workspace) or {}
         if not enabled():
@@ -129,15 +150,16 @@ class WorkspaceServers:
                                           "error": "Synapse builds need Node.js 20+ (or SYNAPSEIQ_SYNAPSE_BUILD=1)."})
             return
         self._save(workspace, actor, {**previous, "status": "building", "started_at": time.time()})
-        threading.Thread(target=self._build, args=(workspace, route, label, datasets, pii, actor, rebuild, previous),
+        threading.Thread(target=self._build, args=(workspace, route, label, datasets, pii, actor, rebuild, previous,
+                                                   list(saved)),
                          daemon=True).start()
 
-    def _build(self, workspace, route, label, datasets, pii, actor, rebuild, previous):
+    def _build(self, workspace, route, label, datasets, pii, actor, rebuild, previous, saved=()):
         with self._lock:
             started = time.time()
             stage = self.root / workspace / "stage" / f"{workspace}_governed"
             stage.mkdir(parents=True, exist_ok=True)
-            source, endpoints = stub(workspace, route, label, datasets, pii)
+            source, endpoints = stub(workspace, route, label, datasets, pii, saved)
             (stage / "app.py").write_text(source)
             for old in stage.glob("synapse_auto_server*.py"):  # the published copy lives one level up; Synapse
                 old.unlink()                                    # would otherwise write synapse_auto_server_2.py

@@ -23,7 +23,7 @@ from cryptography.fernet import Fernet, InvalidToken
 
 from backend.accounts import EMAIL, OWNER_ROLES, actor_for
 from backend.auth import require
-from backend.introspect import inspect, workspace_settings
+from backend.introspect import inspect, pii_columns, workspace_settings
 from backend.workspace_servers import WorkspaceServers, servers_root
 
 SPACE = "_sources"
@@ -100,6 +100,7 @@ class Sources:
         self.auth = auth
         self.cipher, self.route_id = _cipher(database_url), route_id
         self.servers = WorkspaceServers(store, servers_root(database_url))
+        self._unlockable: dict[str, tuple[float, list[str]]] = {}
 
     # Memberships -------------------------------------------------------------------------------------------
     def memberships(self, actor: str) -> dict:
@@ -166,34 +167,78 @@ class Sources:
                 "requested_by": actor, "email": email, "at": time.time()})
         return {"id": request_id, "status": "pending"}
 
+    def unlockable(self, workspace) -> list[str]:
+        """Tables in the connected database that SynapseIQ doesn't share yet (schemas left out at connect time)."""
+        source = self._source(workspace)
+        if not source:
+            return []
+        hit = self._unlockable.get(workspace)
+        if hit and time.monotonic() - hit[0] < 10:
+            return hit[1]
+        settings = source["data"]["settings"]
+        url = self.cipher.decrypt(source["data"]["url"].encode()).decode()
+        try:  # names only: cheap enough to check on every question
+            with psycopg.connect(url, connect_timeout=5) as conn:
+                found = [f"{s}.{n}" for s, n in conn.execute(
+                    "SELECT table_schema, table_name FROM information_schema.tables WHERE table_schema NOT IN "
+                    "('pg_catalog', 'information_schema') AND table_schema NOT LIKE 'pg_%%'").fetchall()]
+        except psycopg.Error:
+            return []
+        shared = set(settings.get("extra_tables", []))
+        names = sorted(name for name in found if name.split(".", 1)[0] not in settings["allowed_schemas"]
+                       and name not in shared)
+        self._unlockable[workspace] = (time.monotonic(), names)
+        return names
+
+    def request_table(self, workspace, table, reason, actor, email, roles, correlation) -> dict:
+        """Ask to share one more table. An owner asking for their own database adds it straight away."""
+        require(table in self.unlockable(workspace), 404, "not_unlockable",
+                "That table isn't in this database, or it's already shared.")
+        reason = " ".join(str(reason or "").split())[:300] or "Asked from a question in SynapseIQ."
+        request_id = "req_" + secrets.token_hex(6)
+        with self.store.transaction(SPACE) as conn:
+            self.store.put(conn, SPACE, "access_requests", request_id, actor, correlation, {
+                "kind": "table", "workspace": workspace, "table": table, "column": None, "reason": reason,
+                "status": "pending", "requested_by": actor, "email": email, "at": time.time()})
+        if "reviewer" in roles:
+            return self.decide_request(workspace, request_id, "approved", actor, correlation, own=True)
+        return {"id": request_id, "status": "pending"}
+
     def access_requests(self, workspace, actor, owner: bool) -> list[dict]:
         rows = self.store.records(SPACE, "access_requests", latest=True, limit=200)
         return [{"id": r["id"], **{k: v for k, v in r["data"].items() if k != "requested_by"},
                  "mine": r["data"]["requested_by"] == actor} for r in rows
                 if r["data"]["workspace"] == workspace and (owner or r["data"]["requested_by"] == actor)]
 
-    def decide_request(self, workspace, request_id, decision, actor, correlation) -> dict:
+    def decide_request(self, workspace, request_id, decision, actor, correlation, own=False) -> dict:
         require(decision in ("approved", "declined"), 422, "invalid_decision", "Decision must be approved or declined.")
         with self.store.transaction(SPACE) as conn:
             found = self.store.record(conn, SPACE, "access_requests", request_id)
             require(found and found["data"]["workspace"] == workspace, 404, "not_found", "Request not found.")
             require(found["data"]["status"] == "pending", 409, "already_decided", "This request was already decided.")
-            require(found["data"]["requested_by"] != actor, 403, "separation_of_duties",
+            require(own or found["data"]["requested_by"] != actor, 403, "separation_of_duties",
                     "Someone other than the requester must decide.")
             data = {**found["data"], "status": decision, "decided_by": actor, "decided_at": time.time()}
             self.store.put(conn, SPACE, "access_requests", request_id, actor, correlation, data,
                            expected_version=found["version"])
             if decision == "approved":
                 source = self.store.record(conn, SPACE, "sources", workspace)
-                settings = source["data"]["settings"]
-                pii = {t: [c for c in cols if not (t == data["table"] and c == data["column"])]
-                       for t, cols in settings.get("pii", {}).items()}
-                pii = {t: cols for t, cols in pii.items() if cols}
-                record = {**source["data"], "settings": {**settings, "pii": pii}}
+                settings = dict(source["data"]["settings"])
+                if data.get("kind") == "table":  # share the table; its personal-looking columns stay withheld
+                    url = self.cipher.decrypt(source["data"]["url"].encode()).decode()
+                    columns = inspect(url, [data["table"].split(".", 1)[0]])["tables"].get(data["table"], [])
+                    settings["extra_tables"] = sorted({*settings.get("extra_tables", []), data["table"]})
+                    settings["pii"] = {**settings.get("pii", {}), **pii_columns({data["table"]: columns})}
+                else:
+                    pii = {t: [c for c in cols if not (t == data["table"] and c == data["column"])]
+                           for t, cols in settings.get("pii", {}).items()}
+                    settings["pii"] = {t: cols for t, cols in pii.items() if cols}
+                record = {**source["data"], "settings": settings}
                 self.store.put(conn, SPACE, "sources", workspace, actor, correlation, record,
                                expected_version=source["version"])
         if decision == "approved":
-            self.settings[workspace]["pii"] = pii
+            self._activate(workspace, record)  # new adapter: includes any newly shared table
+            self._unlockable.pop(workspace, None)
             self.catalog.refresh(workspace, actor=actor)
             self.build_server(workspace, actor, rebuild=True)  # Synapse --discover: the tool now shows the column
         return {"id": request_id, "status": decision}
@@ -206,7 +251,8 @@ class Sources:
     def _activate(self, workspace, data):
         from backend.warehouse import Warehouse
         url = self.cipher.decrypt(data["url"].encode()).decode()
-        adapter = Warehouse(url, schemas=data["settings"]["allowed_schemas"])
+        adapter = Warehouse(url, schemas=data["settings"]["allowed_schemas"],
+                            tables=data["settings"].get("extra_tables", []))
         adapter.store = self.store
         self.router.connected[workspace] = adapter
         self.settings[workspace] = {**data["settings"], "label": data["name"]}
@@ -239,7 +285,8 @@ class Sources:
     def mine(self, actor) -> list[dict]:
         return [{"workspace": r["id"], "name": r["data"]["name"], "database": r["data"]["display"],
                  "tables": r["data"]["tables"], "pii": r["data"]["settings"]["pii"], "writable": r["data"]["writable"],
-                 "created_at": int(r["data"]["created_at"]), "synapse": self.servers.status(r["id"])}
+                 "created_at": int(r["data"]["created_at"]), "synapse": self.servers.status(r["id"]),
+                 "synapse_activity": self.servers.history(r["id"]), "saved_tools": self.saved_tools(r["id"])}
                 for r in self.store.records(SPACE, "sources", latest=True, limit=1000)
                 if r["data"].get("owner") == actor and not r["data"].get("removed") and r["id"] in self.settings]
 
@@ -272,6 +319,41 @@ class Sources:
         return {"workspace": workspace, "name": name, "database": data["display"], "tables": data["tables"],
                 "pii": settings["pii"], "writable": data["writable"]}
 
+    # Saved questions become tools ---------------------------------------------------------------------------
+    def saved_tools(self, workspace) -> list[dict]:
+        rows = self.store.records(SPACE, "saved_tools", latest=True, limit=500)
+        return sorted(({"slug": r["id"].split(":", 1)[1], **r["data"]} for r in rows
+                       if r["id"].startswith(workspace + ":") and not r["data"].get("removed")),
+                      key=lambda item: item["slug"])
+
+    def save_tool(self, workspace, name, question, tool, arguments, actor, correlation) -> dict:
+        slug = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")[:40]
+        require(re.fullmatch(r"[a-z][a-z0-9_]{2,39}", slug or ""), 422, "invalid_name",
+                "Name it in a few words, starting with a letter (for example: revenue by status).")
+        require(slug not in {"glossary", "run_readonly_sql"} and not slug.startswith(("query_", "describe_")), 409,
+                "reserved_name", "That name is taken by a built-in tool.")
+        require(len(self.saved_tools(workspace)) < 50, 409, "tool_limit", "A workspace can save up to 50 tools.")
+        with self.store.transaction(SPACE) as conn:
+            found = self.store.record(conn, SPACE, "saved_tools", f"{workspace}:{slug}")
+            self.store.put(conn, SPACE, "saved_tools", f"{workspace}:{slug}", actor, correlation, {
+                "name": name.strip()[:80], "question": question.strip()[:300], "tool": tool, "arguments": arguments,
+                "created_by": actor, "at": time.time()}, expected_version=found["version"] if found else None)
+        self.build_server(workspace, actor, rebuild=True)
+        return {"slug": slug, "server": self.servers.status(workspace)}
+
+    def remove_tool(self, workspace, slug, actor, correlation):
+        with self.store.transaction(SPACE) as conn:
+            found = self.store.record(conn, SPACE, "saved_tools", f"{workspace}:{slug}")
+            require(found and not found["data"].get("removed"), 404, "not_found", "Saved tool not found.")
+            self.store.put(conn, SPACE, "saved_tools", f"{workspace}:{slug}", actor, correlation,
+                           {**found["data"], "removed": True}, expected_version=found["version"])
+        self.build_server(workspace, actor, rebuild=True)
+
+    def saved_tool(self, workspace, slug) -> dict:
+        found = next((t for t in self.saved_tools(workspace) if t["slug"] == slug), None)
+        require(found, 404, "not_found", "Saved tool not found.")
+        return found
+
     def build_server(self, workspace, actor, rebuild=False):
         """Have Synapse build (or rebuild with --discover) this workspace's own MCP server, one tool per table."""
         adapter = self.router.for_workspace(workspace)
@@ -280,7 +362,7 @@ class Sources:
         datasets = adapter.discover(workspace)["datasets"]
         config = self.settings[workspace]
         self.servers.start(workspace, self.route_id(workspace), config.get("label") or workspace, datasets,
-                           config.get("pii", {}), actor, rebuild=rebuild)
+                           config.get("pii", {}), actor, rebuild=rebuild, saved=self.saved_tools(workspace))
         return self.servers.status(workspace)
 
     def disconnect(self, workspace, actor, correlation):

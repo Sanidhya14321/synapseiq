@@ -65,7 +65,8 @@ class Catalog:
             current = {"datasets": {}, "models": {}}
             for candidate in source["datasets"]:
                 schema, name = candidate["schema"], candidate["name"]
-                if schema not in config["allowed_schemas"] or not sql_name(schema) or not sql_name(name):
+                if ((schema not in config["allowed_schemas"] and f"{schema}.{name}" not in config.get("extra_tables", ()))
+                        or not sql_name(schema) or not sql_name(name)):
                     continue
                 key = f"{schema}.{name}"
                 if key in config.get("denied_objects", []):

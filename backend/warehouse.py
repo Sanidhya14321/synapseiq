@@ -44,8 +44,11 @@ class Warehouse(Fixture):
     mode = "database"
     CACHE_SECONDS = 30
 
-    def __init__(self, url: str, schemas: list[str] | None = None, timeout_ms: int = 30_000):
+    def __init__(self, url: str, schemas: list[str] | None = None, timeout_ms: int = 30_000,
+                 tables: list[str] | None = None):
         self.url = url
+        # Single tables shared from schemas that are otherwise not exposed (owner-approved "unlock" requests).
+        self.tables = [t for t in (tables or []) if "." in t]
         self.schemas = schemas or [s.strip() for s in os.environ.get(
             "SYNAPSEIQ_WAREHOUSE_SCHEMAS", "curated,landing_views").split(",") if sql_name(s.strip())]
         self.timeout_ms = int(os.environ.get("SYNAPSEIQ_WAREHOUSE_TIMEOUT_MS", timeout_ms))
@@ -78,8 +81,9 @@ class Warehouse(Fixture):
         with self.connect() as conn:
             rows = conn.execute(
                 "SELECT table_schema, table_name, column_name, data_type FROM information_schema.columns "
-                "WHERE table_schema = ANY(%s) ORDER BY table_schema, table_name, ordinal_position",
-                (self.schemas,)).fetchall()
+                "WHERE table_schema = ANY(%s) OR table_schema || '.' || table_name = ANY(%s) "
+                "ORDER BY table_schema, table_name, ordinal_position",
+                (self.schemas, self.tables)).fetchall()
             for schema, name, column, kind in rows:
                 if not (sql_name(schema) and sql_name(name) and sql_name(column)):
                     continue

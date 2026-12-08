@@ -47,6 +47,8 @@ columns) and runs `synapse build --local --auto --endpoints …` on it. The resu
 for example `query_invoices`, which is easier for Claude or Cursor than a generic `call`. Each tool still posts to
 the governed backend route, so the same policy applies.
 
+The server grows with use: **Save as a tool** on an answer adds an argument-free tool for that question (for example `amount_by_status`), and adding a not-yet-shared table from a question adds its `query_<table>` tool. Both rebuild with `--discover`, and Data & team → Synapse activity lists every build with the tools added and removed.
+
 Rebuild after the schema changes (Data & team → Rebuild): Synapse runs with `--discover`, rescans, and the record
 lists the tools added and removed. Releasing a withheld column through an access request rebuilds automatically.
 `tests/backend/test_accounts.py` covers build, rebuild with a new table, and a real call through a generated tool.
@@ -66,8 +68,8 @@ workspace)`, which is read-only by design: action requests return `action_not_su
 a clarification, and every answer carries a receipt (tool, arguments, policy, row digest).
 
 ```sh
-ANTHROPIC_API_KEY=… automation/build_composed_tool.sh
-SYNAPSEIQ_LLM_MODEL=… SYNAPSEIQ_LLM_BASE_URL=… SYNAPSEIQ_LLM_API_KEY=… .venv/chat/bin/python -m eval.one_vs_many --runs 3
+GEMINI_API_KEY=… GEMINI_API_KEY_2=… GROQ_API_KEY=… GROQ_API_KEY_2=… automation/build_composed_tool.sh
+SYNAPSEIQ_BENCH_PAUSE=4 .venv/chat/bin/python -m eval.one_vs_many --runs 3   # same keys; pause respects free-tier limits
 ```
 
 The comparison (correct answers, unsafe attempts, tool calls and tokens, one tool vs the same four functions as
@@ -84,5 +86,5 @@ Paste the snippet Synapse prints into the client. Rebuilds keep the same server 
 ## What leaves the machine
 
 Local Auto builds (sections 1 and 2) call no model and send nothing to Synapse. `--smart-names` and Custom mode send
-function source to the model provider you choose. Hosted builds send route names and docstrings to Synapse. Data
+function source to the model provider in the key chain (Gemini, then Groq). Hosted builds send route names and docstrings to Synapse. Data
 never goes through Synapse: generated tools call the SynapseIQ backend directly.

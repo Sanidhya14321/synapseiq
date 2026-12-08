@@ -330,6 +330,25 @@ const actions={
     r.onend=()=>{state.recognition=null;state.listening=false;state.draft=text;render();if(text.trim())submit(text.trim(),state.mode||"auto");};
     r.start();
   },
+  async "unlock-table"(el){
+    const made=await api(`/${encode(state.workspace.route_id)}/access-requests`,{table:el.dataset.table,reason:`Asked: ${el.dataset.question}`.slice(0,300)});
+    const turn=(state.turns||[]).map(e=>e.turn||e).find(x=>x.unlock?.table===el.dataset.table&&!x.unlocked);
+    if(made.status==="approved"){
+      if(turn)turn.unlocked="Added. Synapse is rebuilding the server";
+      notify("Table added. Synapse is rebuilding this workspace's MCP server with --discover.");
+      if(el.dataset.question)setTimeout(()=>submit(el.dataset.question,state.mode||"auto"),1500);
+    } else {if(turn)turn.unlocked="Request sent to the owner";notify("Request sent to the workspace owner.");}
+    render();
+  },
+  async "save-tool"(el){
+    const entry=(state.turns||[]).find(e=>e.turn?.question_id===el.dataset.id), turn=entry?.turn;
+    if(!turn?.plan)return;
+    const name=prompt("Name this tool (for example: revenue by status). It appears in Claude and Cursor.",entry.question.slice(0,60));
+    if(!name)return;
+    const made=await api(`/${encode(state.workspace.route_id)}/saved-tools`,{name,question:entry.question,tool:turn.plan.tool,arguments:turn.plan.arguments||{}});
+    notify(`Saved as ${made.slug}. Synapse is rebuilding this database's MCP server with --discover.`);
+  },
+  async "remove-tool"(el){await api(`/${encode(state.workspace.route_id)}/saved-tools/${encode(el.dataset.slug)}`,undefined,"DELETE");await refresh(false);notify("Saved tool removed; Synapse is rebuilding the server.");},
   async "remove-member"(el){await api(`/${encode(state.workspace.route_id)}/members/${encode(el.dataset.id)}`,undefined,"DELETE");await refresh(false);notify("Access removed.");},
   async "copy-link"(el){try{await navigator.clipboard.writeText(el.dataset.link);notify("Sign-up link copied.");}catch{notify("Select the link and copy it.","error");}},
   "hide-checklist"(){state.checklistHidden=true;try{localStorage.setItem(storageKey("checklist"),"hidden");}catch{}render();},

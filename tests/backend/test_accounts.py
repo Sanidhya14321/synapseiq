@@ -169,6 +169,38 @@ def test_connect_a_database_from_the_api_and_keep_it_across_restarts(open_signup
         released = client.post("/v1/workspaces/support_desk/tools/query_tickets", headers=ben, json={"arguments": {
             "metrics": [{"op": "count", "alias": "n"}], "group_by": ["card"]}})
         assert released.status_code == 200 and sorted(r["n"] for r in released.json()["rows"]) == [20, 20, 20]
+        # Unlock: a table in a schema that wasn't shared is requested from the chat and added by the owner.
+        with psycopg.connect(url, autocommit=True) as conn:
+            conn.execute("CREATE SCHEMA archive; CREATE TABLE archive.payouts (id int, team text, amount numeric, "
+                         "contact_email text); INSERT INTO archive.payouts VALUES (1,'web',10,'a@x.io'),(2,'api',5,'b@x.io')")
+        ws = "/v1/workspaces/support_desk"
+        assert client.get(f"{ws}/unlockable", headers=ben).json()["tables"] == ["archive.payouts"]
+        assert client.post(f"{ws}/tools/query_payouts", headers=ben, json={"arguments": {}}).status_code in (403, 404)
+        asked = client.post(base, headers=ben, json={"table": "archive.payouts", "reason": "Refund questions"}).json()
+        assert asked["status"] == "pending"
+        assert client.post(f"{base}/{asked['id']}", headers=ana, json={"decision": "approved"}).json()["status"] == "approved"
+        payouts = client.post(f"{ws}/tools/query_payouts", headers=ben, json={"arguments": {
+            "metrics": [{"op": "sum", "column": "amount", "alias": "total"}]}})
+        assert payouts.status_code == 200, payouts.text
+        assert payouts.json()["rows"][0]["total"] == 15
+        assert client.get(f"{ws}/unlockable", headers=ana).json()["tables"] == []
+        assert "contact_email" in client.get(f"{ws}/access", headers=ana).json()["withheld_personal_columns"]["archive.payouts"]
+        # A repeated question becomes a named tool in the workspace's Synapse server.
+        saved = {"name": "Hours by team", "question": "Total hours by team", "tool": "query_tickets",
+                 "arguments": {"metrics": [{"op": "sum", "column": "hours", "alias": "hours"}], "group_by": ["team"]}}
+        assert client.post(f"{ws}/saved-tools", headers=ben, json=saved).status_code == 403  # owners only
+        assert client.post(f"{ws}/saved-tools", headers=ana, json={**saved, "tool": "retrain"}).status_code == 422
+        made = client.post(f"{ws}/saved-tools", headers=ana, json=saved)
+        assert made.status_code == 200 and made.json()["slug"] == "hours_by_team", made.text
+        rows = client.get(f"{ws}/saved/hours_by_team", headers=ben).json()["rows"]
+        assert sorted(r["team"] for r in rows) == ["api", "billing", "web"]
+        if os.environ.get("SYNAPSEIQ_SYNAPSE_BUILD", "1") == "1":
+            for _ in range(240):
+                server = client.get(f"{ws}/synapse-server", headers=ana).json()["server"]
+                if server["status"] == "ready" and "hours_by_team" in server["tools"]:
+                    break
+                time.sleep(0.5)
+            assert "hours_by_team" in server["tools"] and "query_payouts" in server["tools"], server
         with TestClient(create_app()) as restarted:  # same store: the source and membership come back
             for _ in range(40):
                 if restarted.get("/ready").is_success:

@@ -232,20 +232,49 @@ class OpenAICompatiblePlanner(AzurePlanner):
         await self.client.close()
 
 
-def make_planner(demo: bool):
-    """SYNAPSEIQ_PLANNER: demo (deterministic), azure (Azure OpenAI) or openai (any compatible endpoint).
+class ChainPlanner(AzurePlanner):
+    """The same LLM planner over the free-tier key chain: Gemini key 1, Gemini key 2, Groq key 1, Groq key 2
+    (agent/llm_chain.py). A rate-limited or failing key hands over to the next one."""
 
-    Unset: openai when SYNAPSEIQ_LLM_MODEL is configured, else demo locally and azure otherwise.
+    def __init__(self, *, http_client=None):
+        from agent.llm_chain import AsyncChainClient
+        self.deployment = "chain"  # each key uses its own free-tier model
+        self.credential = None
+        self.client = AsyncChainClient(timeout=float(os.environ.get("SYNAPSEIQ_LLM_TIMEOUT", "30")),
+                                       http_client=http_client)
+
+    async def plan(self, question, tools, glossary, history, failure):
+        # All four keys limited or down: answer with the deterministic planner rather than fail the question.
+        try:
+            return await super().plan(question, tools, glossary, history, failure)
+        except ServiceError as exc:
+            if exc.code != "planner_unavailable":
+                raise
+            return await DemoPlanner().plan(question, tools, glossary, history, failure)
+
+    async def close(self):
+        await self.client.close()
+
+
+def make_planner(demo: bool):
+    """SYNAPSEIQ_PLANNER: demo (deterministic), chain (Gemini/Groq key chain), azure, or openai (any compatible
+    endpoint).
+
+    Unset: chain when a GEMINI_API_KEY/GROQ_API_KEY is set, openai when SYNAPSEIQ_LLM_MODEL is set, else demo
+    locally and azure otherwise.
     """
+    from agent.llm_chain import configured
     choice = os.environ.get("SYNAPSEIQ_PLANNER") or (
-        "openai" if os.environ.get("SYNAPSEIQ_LLM_MODEL") else "demo" if demo else "azure")
+        "chain" if configured() else "openai" if os.environ.get("SYNAPSEIQ_LLM_MODEL") else "demo" if demo else "azure")
+    if choice == "chain":
+        return ChainPlanner()
     if choice == "demo":
         return DemoPlanner()
     if choice == "azure":
         return AzurePlanner()
     if choice == "openai":
         return OpenAICompatiblePlanner()
-    raise RuntimeError("SYNAPSEIQ_PLANNER must be demo, azure or openai.")
+    raise RuntimeError("SYNAPSEIQ_PLANNER must be demo, chain, azure or openai.")
 
 
 PHRASE_TOOLS = {"query_orders", "query_order_facts", "query_return_facts", "query_returns"}

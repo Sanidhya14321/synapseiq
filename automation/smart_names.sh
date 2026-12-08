@@ -2,22 +2,16 @@
 # Synapse --smart-names: let a model read each selected handler and the README and propose clearer tool names and
 # descriptions. Writes docs/demo/smart-names.md (before/after table) and composed/synapse_smart_server.py; the
 # committed agent connector stays the deterministic build that CI checks.
-#   ANTHROPIC_API_KEY=... automation/smart_names.sh   (or GROQ_API_KEY / OPENAI_API_KEY / OPENROUTER_API_KEY)
+#   GEMINI_API_KEY=… [GEMINI_API_KEY_2=… GROQ_API_KEY=… GROQ_API_KEY_2=…] automation/smart_names.sh   (free-tier key chain, agent/llm_chain.py)
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 synapse() { npm exec --yes --package=@2ndbrainlabs-ai/synapse-cli@0.1.9 -- synapse "$@"; }
-if   [[ -n "${ANTHROPIC_API_KEY:-}"  ]]; then provider=anthropic
-elif [[ -n "${OPENAI_API_KEY:-}"     ]]; then provider=openai
-elif [[ -n "${GROQ_API_KEY:-}"       ]]; then provider=groq
-elif [[ -n "${OPENROUTER_API_KEY:-}" ]]; then provider=openrouter
-else echo "Set ANTHROPIC_API_KEY, OPENAI_API_KEY, GROQ_API_KEY or OPENROUTER_API_KEY." >&2; exit 2; fi
 endpoints=$(grep -o "\-\-endpoints '[^']*'" "$root/automation/build_synapse_connector.sh" | cut -d"'" -f2)
 stage="$(mktemp -d)"; trap 'rm -rf -- "$stage"' EXIT
 mkdir "$stage/synapseiq_governed"; cd "$stage/synapseiq_governed"
 cp "$root/mcp_server/app.py" app.py; cp "$root/README.md" README.md
-export SYNAPSE_TELEMETRY=0
-synapse model set "$provider" >&2
-synapse build --local --auto --smart-names --endpoints "$endpoints" >&2
+export SYNAPSE_TELEMETRY=0 PYTHONPATH="$root"
+"$root/.venv/chat/bin/python" -m automation.synapse_chain --cwd "$PWD" -- build --local --auto --smart-names --endpoints "$endpoints" >&2
 cp synapse_auto_server.py "$root/composed/synapse_smart_server.py"
 python3 - "$root" <<'PY'
 import re, sys
