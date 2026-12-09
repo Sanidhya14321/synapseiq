@@ -175,7 +175,7 @@ async def planner(state: State, runtime: Runtime[Context]) -> dict:
                               "Ask the owner to add it. Once it's added, Synapse rebuilds this workspace's MCP server "
                               f"and query_{short} is available straight away."}
     if plan.tool is None:
-        choices = await clarify_choices(ctx.planner, state["question"], askable, glossary, state["history"])
+        choices = await clarify_choices(getattr(ctx.planner, "dry_planner", ctx.planner), state["question"], askable, glossary, state["history"])
         return {**base, "tool": None, "status": "clarification", "answer": plan.clarify, "choices": choices}
     tool = next((candidate for candidate in askable if candidate["name"] == plan.tool), None)
     variant_args = [arguments for _, arguments in plan.variants]

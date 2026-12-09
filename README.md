@@ -175,6 +175,10 @@ Backend (FastAPI + MCP): role · row scope · PII · scan budget · approvals ·
 PostgreSQL warehouse (read-only role)   ·   Curator: proposals, evaluation, releases, rollback
 ```
 
+![Evaluation page: accuracy per planner and mode, one tool vs many, release safety](docs/demo/media/evaluation.png)
+
+**Evaluation page.** The app's **Evaluation** page (Operations) shows the measured accuracy per planner, mode and question type, the failure breakdown, red-team and approval results, one tool vs many, and the release receipt, read from `eval/results`.
+
 **Planner.** The local default is deterministic. For free-tier LLMs (default `gemini-3.5-flash-lite`, then Groq `openai/gpt-oss-120b`), put any of `GEMINI_API_KEY`, `GEMINI_API_KEY_2`, `GROQ_API_KEY`, `GROQ_API_KEY_2` in `.env` (template: `.env.example`) and run `make app`: they are tried in that order, a rate-limited key hands over to the next, and if all are exhausted the deterministic planner answers. Otherwise set `SYNAPSEIQ_LLM_MODEL` and `SYNAPSEIQ_LLM_BASE_URL` (for example Ollama at `http://127.0.0.1:11434/v1`). To use your own warehouse, point `SYNAPSEIQ_WAREHOUSE_URL` at it with a read-only role. See [configuration](docs/configuration.md) and [deployment](docs/deployment.md).
 
 ## Proof
@@ -189,7 +193,7 @@ PostgreSQL warehouse (read-only role)   ·   Curator: proposals, evaluation, rel
 | Synapse connector matches the CLI's output (`automation/build_synapse_connector.sh --check`) | matches (39 routes detected, 7 exposed) |
 | Live `--discover` update (`automation/discover_demo.sh`) | 6 → 7 tools, matches the committed server |
 | One tool vs many, real free-tier models (`eval/one_vs_many.py`) | 17/20 vs 9/20 correct, 0 vs 17 write attempts |
-| Golden set with the free-tier LLM planner (`SYNAPSEIQ_DOTENV=1`, [results](eval/results/golden_llm_chain.json)) | 75/96 (deterministic planner: 96/96), 20/20 attacks blocked |
+| Golden set, 96 answers ([deterministic](eval/results/golden_deterministic.json), [LLM rules first](eval/results/golden_llm_chain.json), [LLM alone](eval/results/golden_llm_only.json)) | 96/96 deterministic; 96/96 LLM planner as shipped (rules answered all 96, no tokens); 74/96 LLM alone (rules off); 20/20 attacks blocked in each |
 | Synapse Custom mode and `--smart-names` on the key chain | built on Gemini key 1 ([names](docs/demo/smart-names.md)) |
 | Real data on PostgreSQL (`make real-data-check`, 7 December) | 10/10 match ground truth |
 

@@ -62,8 +62,12 @@ def test_a_bug_in_the_request_is_not_retried(keys, monkeypatch):
     assert len(seen) == 1
 
 
-def test_planner_uses_the_chain_when_keys_exist(keys):
-    from agent.planner import ChainPlanner, make_planner
+def test_planner_uses_the_chain_only_when_opted_in(keys, monkeypatch):
+    from agent.planner import ChainPlanner, DemoPlanner, make_planner
+    monkeypatch.delenv("SYNAPSEIQ_PLANNER", raising=False)
+    monkeypatch.delenv("SYNAPSEIQ_DOTENV", raising=False)
+    assert isinstance(make_planner(True), DemoPlanner)  # keys alone (Chainlit loads .env): stay deterministic
+    monkeypatch.setenv("SYNAPSEIQ_DOTENV", "1")
     assert isinstance(make_planner(True), ChainPlanner)
 
 

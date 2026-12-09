@@ -1,6 +1,7 @@
 """Same-origin web workspace using the existing governed service interfaces."""
 import asyncio
 import re
+import json
 from pathlib import Path
 from urllib.parse import quote
 from typing import Annotated, Literal
@@ -64,6 +65,47 @@ class Signup(BaseModel):
     email: Annotated[str, Field(min_length=6, max_length=254)]
     password: Annotated[str, Field(min_length=1, max_length=200)]
     name: Annotated[str, Field(max_length=80)] = ""
+
+
+RESULTS = Path(__file__).resolve().parents[1] / "eval/results"
+
+
+def _summary(name: str) -> dict | None:
+    try:
+        data = json.loads((RESULTS / name).read_text())
+    except (OSError, ValueError):
+        return None
+    if "summary" in data:  # one tool vs many
+        return {"model": data.get("model"), "summary": data["summary"]}
+    failures: dict[str, int] = {}
+    for case in data.get("cases", []):
+        if not case.get("correct"):
+            failures[case.get("failure_category") or case.get("status") or "other"] = \
+                failures.get(case.get("failure_category") or case.get("status") or "other", 0) + 1
+    auth, approvals = data.get("authorization") or {}, data.get("approvals") or {}
+    return {"correct": data.get("correct"), "total": data.get("total"), "accuracy": data.get("accuracy"),
+            "median_latency_ms": data.get("median_latency_ms"), "measured_at": data.get("measured_at"),
+            "planner": data.get("planner"), "plan_sources": data.get("plan_sources"),
+            "by_mode": {mode: {"correct": v.get("correct"), "total": v.get("total"),
+                               "by_tier": {t: [x.get("correct"), x.get("total")] for t, x in v.get("by_tier", {}).items()}}
+                        for mode, v in (data.get("by_mode") or {}).items()},
+            "failures": failures, "attacks": [auth.get("blocked"), auth.get("total")] if auth else None,
+            "approvals": [approvals.get("covered"), approvals.get("total")] if approvals else None}
+
+
+@router.get("/evaluations/summary")
+async def evaluation_summary(user: User):
+    """Measured results committed under eval/results: golden set per planner, red team, one tool vs many, release."""
+    try:
+        receipt = json.loads((RESULTS / "release-2026-12-06/receipt.json").read_text())
+        release = {"passed": receipt.get("passed"), "steps": len(receipt.get("steps", [])),
+                   "generated_at": receipt.get("generated_at")}
+    except (OSError, ValueError):
+        release = None
+    return {"golden": {"deterministic": _summary("golden_deterministic.json"), "llm_chain": _summary("golden_llm_chain.json"),
+                       "llm_only": _summary("golden_llm_only.json")},
+            "one_vs_many": _summary("one_vs_many.json"), "one_vs_many_scripted": _summary("one_vs_many_scripted.json"),
+            "release": release}
 
 
 @router.get("/config")

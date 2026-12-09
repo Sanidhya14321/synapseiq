@@ -105,6 +105,14 @@ COOLDOWNS = _Cooldowns()
 FALL_THROUGH = (RateLimitError, AuthenticationError, PermissionDeniedError, APITimeoutError, APIConnectionError)
 
 
+def _extra(p: Provider) -> dict:
+    """Per-provider token savers: gpt-oss reasons at low effort (its hidden reasoning tokens count against Groq's
+    free-tier tokens-per-minute). SYNAPSEIQ_GROQ_REASONING=medium|high overrides."""
+    if p.kind == "groq" and "gpt-oss" in p.model:
+        return {"reasoning_effort": _env("SYNAPSEIQ_GROQ_REASONING", "low")}
+    return {}
+
+
 def _should_fall_through(exc) -> float | None:
     """Seconds to rest this key before reuse, or None if the error is the request's fault (don't retry)."""
     if isinstance(exc, RateLimitError):
@@ -161,7 +169,7 @@ class ChainClient:
         error = None
         for p in _order():
             try:
-                response = self._client(p).chat.completions.create(**{**kwargs, "model": p.model})
+                response = self._client(p).chat.completions.create(**{**kwargs, **_extra(p), "model": p.model})
                 self.last = p.name
                 return response
             except Exception as exc:  # noqa: BLE001 - classified below
@@ -195,7 +203,7 @@ class AsyncChainClient(ChainClient):
         error = None
         for p in _order():
             try:
-                response = await self._client(p).chat.completions.create(**{**kwargs, "model": p.model})
+                response = await self._client(p).chat.completions.create(**{**kwargs, **_extra(p), "model": p.model})
                 self.last = p.name
                 return response
             except Exception as exc:  # noqa: BLE001

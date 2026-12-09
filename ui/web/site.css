@@ -473,3 +473,5 @@ td[data-origin]:hover,td[data-origin]:focus{background:rgba(37,99,235,.08)}
 .activity-log{list-style:none;margin:0 0 12px;padding:0}
 .activity-log li{padding:6px 0;border-bottom:1px solid var(--line,#e5e7eb)}
 .activity-log .up{color:#067647}.activity-log .down{color:#b42318}
+.meter{display:inline-block;width:70px;height:8px;border-radius:4px;background:#eaecf0;vertical-align:middle;overflow:hidden}
+.meter i{display:block;height:100%;background:#12b76a}

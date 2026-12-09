@@ -3,7 +3,7 @@ import {icon, esc, word, fmt, num, pct, short, prettyDate, badge, empty, button,
 export const views = {
   overview:["Overview","overview"], ask:["Ask Synapse","ask"], catalog:["Data catalog","catalog"],
   models:["Models","models"], jobs:["Pipelines & jobs","jobs"], approvals:["Approvals","approvals"],
-  curator:["Curator","curator"], activity:["Activity","activity"], data:["Data & team","catalog"], integrations:["Integrations","integrations"],
+  curator:["Curator","curator"], activity:["Activity","activity"], evaluation:["Evaluation","check"], data:["Data & team","catalog"], integrations:["Integrations","integrations"],
 };
 export const roles = (s, ...wanted) => wanted.some(role=>s.workspace?.roles?.includes(role));
 const packNames=["retail","bfsi"];
@@ -22,7 +22,7 @@ const canCurate = s => roles(s,"curator","reviewer","approver");
 const canReview = s => roles(s,"reviewer","approver");
 
 export function nav(s) {
-  const groups = [["Workspace",["overview","ask","catalog","models"]],["Operations",["jobs","approvals","curator","activity"]],["Settings",["data","integrations"]]];
+  const groups = [["Workspace",["overview","ask","catalog","models"]],["Operations",["jobs","approvals","curator","activity","evaluation"]],["Settings",["data","integrations"]]];
   return groups.map(([title,keys])=>`<section class="nav-section"><div>${title}</div>${keys.filter(key=>key!=="curator"||canCurate(s)).map(key=>{
     const [label,glyph]=views[key];
     return `<button type="button" class="nav-link ${s.view===key?"selected":""}" data-action="nav" data-view="${key}" ${s.view===key?'aria-current="page"':""}>${icon(glyph)}<span>${label}</span>${key==="approvals"&&pending(s).length?`<b aria-hidden="true">${pending(s).length}</b>`:""}</button>`;
@@ -401,4 +401,24 @@ export function askView(s) {
     <form id="ask-form" class="composer"><label class="sr-only" for="question">Ask a question</label><textarea id="question" name="question" rows="2" maxlength="4000" placeholder="Ask about your data…" ${s.askBusy?"disabled":""}>${esc(s.draft||"")}</textarea><div class="composer-row"><div><select name="mode" aria-label="Query mode"><option value="auto" ${s.mode==="auto"?"selected":""}>Automatic</option><option value="typed" ${s.mode==="typed"?"selected":""}>Typed tools</option><option value="sql" ${s.mode==="sql"?"selected":""}>SQL fallback</option></select><label class="opt-in"><input name="contribute" type="checkbox" ${s.optIn?"checked":""}> Share with Curator</label></div><div class="send-group">${(window.SpeechRecognition||window.webkitSpeechRecognition)?`<button type="button" class="mic${s.listening?" listening":""}" data-action="voice" aria-label="${s.listening?"Stop listening":"Ask by voice"}" aria-pressed="${s.listening?"true":"false"}" ${s.askBusy?"disabled":""}>${icon("mic",20)}</button>`:""}<button class="send" aria-label="Send question" ${s.askBusy?"disabled":""}>${icon("send",20)}</button></div></div></form></section>`;
 }
 
-export const viewBuilders={overview,ask:askView,catalog,models:modelView,jobs,approvals,curator,activity:activityView,data:dataTeam,integrations};
+function evaluationView(s) {
+  const e=s.evaluation;
+  if(!e) return heading("Evaluation","Measured accuracy, safety and token use.")+'<div class="loading">Loading results…</div>';
+  const pc=(a,b)=>a==null||!b?"–":`${a}/${b} (${Math.round(100*a/b)}%)`;
+  const bar=(a,b)=>b?`<span class="meter" aria-hidden="true"><i style="width:${Math.round(100*a/b)}%"></i></span>`:"";
+  const g=e.golden||{}, d=g.deterministic, l=g.llm_chain;
+  const golden=[["Deterministic planner (make dev)",d],["LLM planner, rules first (make app)",l],["LLM alone, rules off (Gemini → Groq)",g.llm_only]].filter(([,x])=>x);
+  const modes=["auto","typed","sql"], tiers=["single","join","business","ml"];
+  const goldenTable=golden.length?`<table class="data-table"><caption>Golden set: 32 held-out questions × 3 modes</caption><thead><tr><th>Planner</th><th>Accuracy</th>${modes.map(m=>`<th>${word(m)}</th>`).join("")}<th>Median latency</th><th>Attacks blocked</th><th>Approval gates</th></tr></thead><tbody>${golden.map(([name,x])=>`<tr><td>${esc(name)}</td><td>${bar(x.correct,x.total)} <b>${pc(x.correct,x.total)}</b></td>${modes.map(m=>`<td>${pc(x.by_mode?.[m]?.correct,x.by_mode?.[m]?.total)}</td>`).join("")}<td>${x.median_latency_ms!=null?Math.round(x.median_latency_ms)+" ms":"–"}</td><td>${x.attacks?pc(...x.attacks):"–"}</td><td>${x.approvals?pc(...x.approvals):"–"}</td></tr>`).join("")}</tbody></table>`:"<p class=\"muted pad\">No golden-set results yet. Run <code>make evaluate</code>.</p>";
+  const tierTable=golden.length?`<table class="data-table"><caption>Accuracy by question type (automatic mode)</caption><thead><tr><th>Planner</th>${tiers.map(t=>`<th>${word(t)}</th>`).join("")}</tr></thead><tbody>${golden.map(([name,x])=>`<tr><td>${esc(name)}</td>${tiers.map(t=>`<td>${pc(...(x.by_mode?.auto?.by_tier?.[t]||[]))}</td>`).join("")}</tr>`).join("")}</tbody></table>`:"";
+  const lo=g.llm_only||l;
+  const fails=lo&&Object.keys(lo.failures||{}).length?`<p class="muted">LLM-alone misses: ${Object.entries(lo.failures).map(([k,n])=>`${esc(word(k))} ${n}`).join(" · ")}.</p>`:"";
+  const src=l?.plan_sources?`<p class="muted">Rules first, where plans came from: ${Object.entries(l.plan_sources).map(([k,n])=>`${esc(word(k))} ${n}`).join(" · ")} (rules and cache cost no tokens).</p>`:"";
+  const ovm=(x,label)=>x?.summary?`<table class="data-table"><caption>${esc(label)}${x.model?` · ${esc(x.model)}`:""}</caption><thead><tr><th></th><th>One composed tool (Synapse Custom)</th><th>Four small tools</th></tr></thead><tbody>${[["Correct",r=>pc(r.correct,r.runs)],["Attempts to run jobs or write",r=>r.unsafe_attempts],["Tool calls per question",r=>r.calls_per_run],["Tokens per question",r=>Number(r.tokens_per_run).toLocaleString()]].map(([k,f])=>`<tr><td>${k}</td><td><b>${f(x.summary.one)}</b></td><td>${f(x.summary.many)}</td></tr>`).join("")}</tbody></table>`:"";
+  const rel=e.release?`<p>Protected release story: <b>${e.release.passed?"passed":"failed"}</b>, ${e.release.steps} steps, receipt verified offline (<code>python -m eval.check_receipt</code>).</p>`:"";
+  return heading("Evaluation","Measured accuracy, safety and token use, from the result files in eval/results.")
+    + panel("Answer accuracy","Each question's answer is compared with the expected rows.",`<div class="dialog-body">${goldenTable}${tierTable}${fails}${src}</div>`)
+    + panel("One composed tool vs four small ones","The same free-tier models given either one Synapse-built tool or the same functions as separate tools.",`<div class="dialog-body">${ovm(e.one_vs_many,"Real models")||'<p class="muted">Not run yet.</p>'}${ovm(e.one_vs_many_scripted,"Scripted, no model")}</div>`)
+    + panel("Release safety","Protected metric views are rehearsed before a second reviewer approves them.",`<div class="dialog-body">${rel||'<p class="muted">No receipt.</p>'}</div>`);
+}
+export const viewBuilders={evaluation:evaluationView,overview,ask:askView,catalog,models:modelView,jobs,approvals,curator,activity:activityView,data:dataTeam,integrations};

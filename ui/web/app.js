@@ -107,7 +107,7 @@ function navigate(view,{focus=true}={}) {
   const hash=view==="overview"?"":`#${view}`;
   if(location.hash!==hash)history.pushState(null,"",`/${hash}`);
   render({focus,scroll:true});
-  if(["activity","approvals","jobs","curator","catalog","overview","models","data","integrations"].includes(view)) refresh(false);
+  if(["activity","approvals","jobs","curator","catalog","overview","models","data","integrations","evaluation"].includes(view)) refresh(false);
 }
 async function chooseWorkspace(route) {
   const selected=state.session.workspaces.find(w=>w.route_id===route)||state.session.workspaces[0];
@@ -146,6 +146,7 @@ async function refresh(full=true) {
   if(full||["activity","overview"].includes(view))requests.activity=get("activity",workspace);
   if(full||view==="catalog")requests.glossary=get("glossary",workspace);
   if(full||view==="ask")requests.recommendations=get("recommendations",workspace);
+  if(view==="evaluation")requests.evaluation=api("/evaluations/summary");
   if(full||view==="overview")requests.subscriptions=get("subscriptions",workspace);
   if(full||["approvals","overview","ask"].includes(view))requests.approvals=get("approvals",workspace);
   if(roles(state,"operator","auditor")&&(full||["jobs","overview"].includes(view)))requests.jobs=get("jobs",workspace);
@@ -167,7 +168,7 @@ async function refresh(full=true) {
       if(item.reason.status!==403)state.error=item.reason.message;
     } else {
       const value=item.value;
-      state[key]=["activity","tokens","sources","members","access"].includes(key)?value:key==="glossary"?value.entries||[]:value[key]||value.records||[];
+      state[key]=["activity","tokens","sources","members","access","evaluation"].includes(key)?value:key==="glossary"?value.entries||[]:value[key]||value.records||[];
       if(key==="proposals")state.proposals=latestVersions(state.proposals);
     }
   }

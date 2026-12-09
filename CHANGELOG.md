@@ -9,7 +9,11 @@ Notable changes. The format follows [Keep a Changelog](https://keepachangelog.co
 - Chain planner sends compact tool descriptions (≈2.4k instead of ≈21k tokens; free-tier Groq rejected the full ones with 413) plus the argument format once, checks the arguments against the full schema locally, retries once with the error, then uses the deterministic planner.
 - Default free-tier models: `gemini-3.5-flash-lite` and Groq `openai/gpt-oss-120b` (`llama-3.3-70b-versatile` was retired).
 
+- Token use: the chain planner answers from deterministic rules first when they are grounded (no model call), caches plans for 10 minutes, checks clarification choices and suggestions with the deterministic planner, trims history to 4 turns, lists tables once for SQL, and asks Groq `gpt-oss` for low reasoning effort. On the golden set the shipped planner made 0 model calls (rules 96/96); with rules off (`SYNAPSEIQ_CHAIN_RULES=0`) the LLM alone scores 74/96.
+- **Evaluation** page and `GET /workspace/api/evaluations/summary`: golden set per planner, modes, question types, failures, attacks, approvals, one tool vs many, release receipt.
+
 ### Fixed
+- Chainlit loads `.env` into every chat process, so keys alone switched `make dev` and `make evaluate` to the LLM planner (golden set 80/96). The chain planner now needs `SYNAPSEIQ_DOTENV=1` (make app) or `SYNAPSEIQ_PLANNER=chain`.
 - Gemini reports an invalid key as 400: the chain now rests that key instead of retrying it on every call.
 - `composed.answer_pipeline.plan_question` no longer calls `asyncio.run` inside an MCP server's event loop; `is_action` is a function so Custom mode can compose the refusal.
 - `eval/one_vs_many.py --scripted`: measures calls and context per tool surface without an LLM key (`eval/results/one_vs_many_scripted.md`).

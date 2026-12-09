@@ -1,6 +1,7 @@
 import contextvars
 import json
 import logging
+import time
 import os
 import re
 from dataclasses import dataclass
@@ -181,7 +182,7 @@ class AzurePlanner:
                     for score, example in similar_examples(question, glossary.get("examples", [])) if score >= 0.3]
         source_metadata = [
             {"name": tool["name"], "metadata": tool.get("_meta") or tool.get("meta"),
-             "fields": tool["inputSchema"].get("properties", {}).get("columns", {}).get("items", {}).get("enum")}
+             "fields": (tool.get("inputSchema") or {}).get("properties", {}).get("columns", {}).get("items", {}).get("enum")}
             for tool in glossary.get("_discovered_tools", tools) if tool["name"].startswith("query_")
         ]
         payload = {"question": question, "available_tools": tools, "workspace_glossary": clean_glossary,
@@ -305,6 +306,9 @@ class ChainPlanner(AzurePlanner):
         from agent.llm_chain import AsyncChainClient
         self.deployment = "chain"  # each key uses its own free-tier model
         self.grammar = "\n" + CHAIN_GRAMMAR
+        self.cache: dict = {}
+        self.stats = {"rules": 0, "cache": 0, "llm": 0}
+        self.dry_planner = DemoPlanner()  # suggestions and clarification choices are checked without model calls
         self.credential = None
         self.client = AsyncChainClient(timeout=float(os.environ.get("SYNAPSEIQ_LLM_TIMEOUT", "30")),
                                        http_client=http_client)
@@ -314,13 +318,42 @@ class ChainPlanner(AzurePlanner):
             return await super().plan(question, tools, glossary, history, failure)
         # Free tiers cap request size: send compact tools (about a tenth of the full schemas) and the argument format
         # once, then check the answer against the full schema locally.
+        rules = DemoPlanner()
+        use_rules = os.environ.get("SYNAPSEIQ_CHAIN_RULES", "1") != "0"  # 0: measure the LLM alone
+        if use_rules and not failure and (sure := await rules.confident(question, tools, glossary, history, failure)):
+            self.stats["rules"] += 1
+            log.info("chain plan source=rules")
+            return sure  # a deterministic rule answers outright: no model call, no tokens
+        key = (question.strip().lower(), json.dumps(sorted(t["name"] for t in tools)), failure,
+               json.dumps(history[-2:], default=str, sort_keys=True))
+        if (hit := self.cache.get(key)) and time.monotonic() - hit[0] < 600:
+            self.stats["cache"] += 1
+            log.info("chain plan source=cache")
+            return hit[1]
         compact = [compact_tool(tool) for tool in tools]
+        offered = {tool["name"] for tool in tools}
+        tables = [{"table": (tool.get("_meta") or tool.get("meta") or {}).get("source") or tool["name"][6:],
+                   "columns": small["columns"]}
+                  for tool in glossary.get("_discovered_tools", [])
+                  if tool["name"].startswith("query_") and tool["name"] not in offered
+                  and "columns" in (small := compact_tool(tool))]
+        # compact tools carry the columns; in SQL mode the tables the caller can read are listed once for SQL
+        glossary = {**{k: v for k, v in glossary.items() if k != "_discovered_tools"},
+                    **({"readable_tables_for_sql": tables} if tables else {})}
         problem = failure
         try:
             for _ in range(2):
-                plan = await super().plan(question, compact, glossary, history, problem)
+                self.stats["llm"] += 1
+                log.info("chain plan source=llm")
+                plan = await super().plan(question, compact, glossary, history[-4:], problem)
                 problem = schema_problem(plan, tools)
+                if problem is None and plan.tool is None and use_rules:
+                    # The model asks for clarification: a grounded rule (any domain) may still answer it.
+                    fallback = await rules.plan(question, tools, glossary, history, failure)
+                    if fallback.tool and schema_problem(fallback, tools) is None:
+                        plan = fallback
                 if problem is None:
+                    self.cache[key] = (time.monotonic(), plan)
                     return plan
                 log.info("chain planner arguments rejected locally: %s", problem)
         except ServiceError as exc:
@@ -337,12 +370,13 @@ def make_planner(demo: bool):
     """SYNAPSEIQ_PLANNER: demo (deterministic), chain (Gemini/Groq key chain), azure, or openai (any compatible
     endpoint).
 
-    Unset: chain when a GEMINI_API_KEY/GROQ_API_KEY is set, openai when SYNAPSEIQ_LLM_MODEL is set, else demo
-    locally and azure otherwise.
+    Unset: chain when SYNAPSEIQ_DOTENV=1 (make app) and a Gemini/Groq key is configured, openai when
+    SYNAPSEIQ_LLM_MODEL is set, else demo locally and azure otherwise. A key alone doesn't switch planners: Chainlit
+    loads the repo's .env into every chat process, and make dev / make evaluate must stay deterministic.
     """
     from agent.llm_chain import configured
     choice = os.environ.get("SYNAPSEIQ_PLANNER") or (
-        "chain" if configured() else "openai" if os.environ.get("SYNAPSEIQ_LLM_MODEL") else "demo" if demo else "azure")
+        "chain" if os.environ.get("SYNAPSEIQ_DOTENV") == "1" and configured() else "openai" if os.environ.get("SYNAPSEIQ_LLM_MODEL") else "demo" if demo else "azure")
     if choice == "chain":
         return ChainPlanner()
     if choice == "demo":
@@ -359,6 +393,19 @@ PHRASE_TOOLS = {"query_orders", "query_order_facts", "query_return_facts", "quer
 
 class DemoPlanner:
     """Deterministic fixture intent routing for a local workspace."""
+    async def confident(self, question, tools, glossary, history, failure) -> Plan | None:
+        """A plan only when a deterministic rule answers outright (an analyst's own SELECT, or a phrase rule grounded
+        in these tools); None means an LLM should plan. Used by ChainPlanner to skip a model call."""
+        statement = question.strip().rstrip(";").strip()
+        if (re.match(r"(?is)^(select|with)\s", statement) and ";" not in statement
+                and any(tool["name"] == "run_readonly_sql" for tool in tools)):
+            return Plan("run_readonly_sql", {"sql": statement})
+        known = [*tools, *glossary.get("_discovered_tools", [])]  # SQL mode offers only run_readonly_sql
+        if not any(tool["name"] in PHRASE_TOOLS for tool in known):
+            return None
+        plan = await self._phrase_plan(question, tools, glossary, history, failure)
+        return plan if plan.tool and self._grounded(plan, tools, True) else None
+
     async def plan(self, question: str, tools: list[dict], glossary: dict, history: list[dict], failure: str | None) -> Plan:
         # An analyst's own SELECT runs as written; the backend SQL guard still enforces PII, scope and read-only.
         statement = question.strip().rstrip(";").strip()

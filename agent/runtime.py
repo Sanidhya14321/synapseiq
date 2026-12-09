@@ -360,7 +360,7 @@ class Experience:
                 continue
             seen.add(question.lower())
             try:
-                plan = await self.planner.plan(question, askable, context, [], None)
+                plan = await getattr(self.planner, "dry_planner", self.planner).plan(question, askable, context, [], None)
             except ServiceError:
                 continue
             if plan.tool:
