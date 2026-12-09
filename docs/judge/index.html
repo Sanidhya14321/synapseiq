@@ -61,7 +61,11 @@ footer{margin-top:64px;color:var(--muted);font-size:14px}
 
 <h2 id="video">Demo</h2>
 <video controls preload="metadata" poster="../demo/media/answer.png" src="../demo/media/synapseiq-demo-narrated.mp4"></video>
-<p class="muted">Sign up, ask the sample, connect a real PostgreSQL database, see Synapse build that database its own MCP server, trace a number to its source, invite a teammate, and use the same data from Claude or Cursor. Captions and voice-over; recorded from the real app.</p>
+<p class="muted">Sign up, ask the sample, connect a real PostgreSQL database, see Synapse build that database its own MCP server, trace a number to its source, add a table straight from a question, save an answer as a tool, watch Synapse rebuild, invite a teammate, and use the same data from Claude or Cursor. Captions and voice-over; recorded from the real app.</p>
+
+<h2 id="grows">The Synapse server grows with use</h2>
+<video controls preload="metadata" poster="../demo/media/save-tool.png" src="../demo/media/for-synapse.mp4"></video>
+<p class="muted">A question names a table nobody shared yet; SynapseIQ says so instead of answering from the wrong table. One owner click and Synapse rebuilds the server with <code>--discover</code>. A repeated question becomes a named tool, <code>amount_by_status</code>, in Claude and Cursor. Synapse activity lists each rebuild and the tools it added.</p>
 
 <h2>Who it is for</h2>
 <div class="grid">
@@ -77,7 +81,7 @@ footer{margin-top:64px;color:var(--muted);font-size:14px}
 <tbody>
 <tr><td><code>synapseiq_governed</code></td><td>Auto, <code>--local</code></td><td>The agent's only way to reach data: 7 of 39 backend routes, chosen and justified in <a href="https://github.com/Sanidhya14321/synapseiq/blob/main/docs/MCP_SETUP.md">MCP_SETUP.md</a>. Approving is deliberately not exposed. CI fails if the committed file drifts from what Synapse generates.</td></tr>
 <tr><td><code>&lt;database&gt;_governed</code></td><td>Auto, <code>--discover</code> on rebuild</td><td>Built automatically when anyone connects a database in the browser: one named tool per table. Rebuilt when the schema changes or a hidden column is released.</td></tr>
-<tr><td><code>governed_answer</code></td><td>Custom</td><td>Five small functions (list, plan, run, verify, receipt) composed into one read-only tool, measured against the same functions as separate tools.</td></tr>
+<tr><td><code>governed_answer</code></td><td>Custom</td><td>Five small functions (list, plan, run, verify, receipt) composed into one read-only tool. Measured against the same functions as separate tools (scripted, no model): <b>1.0 vs 3.56 calls and 608 vs 11,860 tokens per question</b>, same answers.</td></tr>
 <tr><td>Live update</td><td><code>build --discover</code></td><td>A new route (<code>my_access</code>) added to the backend and picked up with one rebuild; the agent answers "What can I see?" with it. <a href="https://github.com/Sanidhya14321/synapseiq/blob/main/docs/demo/discover-live-update.md">Recorded before and after.</a></td></tr>
 </tbody>
 </table>

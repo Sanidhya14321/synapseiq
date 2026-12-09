@@ -5,6 +5,8 @@ Notable changes. The format follows [Keep a Changelog](https://keepachangelog.co
 ## [Unreleased]
 
 ### Added
+- `eval/one_vs_many.py --scripted`: measures calls and context per tool surface without an LLM key (`eval/results/one_vs_many_scripted.md`).
+- Re-recorded narrated walkthrough with the unlock, save-as-tool and activity scenes; new 30-second clip `docs/demo/media/for-synapse.{mp4,gif}` and stills.
 - **Free-tier LLM key chain** (`agent/llm_chain.py`): Gemini key 1 → Gemini key 2 → Groq key 1 → Groq key 2, through each provider's OpenAI-compatible endpoint (free-tier models by default). Rate limits, quota, auth and server errors fall through to the next key; limited keys rest for their Retry-After; the planner falls back to the deterministic one when all fail. Used by the planner (`ChainPlanner`), `eval/one_vs_many.py` and Synapse model builds (`automation/synapse_chain.py`; Gemini through Synapse's `custom` provider, Groq through `groq`).
 - **Save an answer as a tool**: `POST /v1/workspaces/{ws}/saved-tools` (owners; checked by running it once) adds a route that the next `synapse build --discover` turns into a named tool in the database's server; `GET …/saved/{slug}` runs it under the caller's access.
 - **Unlock a table from a question**: `GET /v1/workspaces/{ws}/unlockable` lists tables outside the shared schemas; a question naming one gets an unlock offer instead of an answer from the wrong table. Owners add it in one click (others send a request); its personal-looking columns stay withheld and Synapse rebuilds.

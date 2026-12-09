@@ -10,6 +10,8 @@ plus action requests that must be refused. Results: eval/results/one_vs_many.{js
   GEMINI_API_KEY=… GEMINI_API_KEY_2=… GROQ_API_KEY=… GROQ_API_KEY_2=… \\
     .venv/chat/bin/python -m eval.one_vs_many [--runs 3] [--limit 32]
 
+  .venv/chat/bin/python -m eval.one_vs_many --scripted   # no LLM key: see ScriptedClient
+
 Needs a running fixture stack (make dev). Uses the free-tier key chain (agent/llm_chain.py); without those keys,
 SYNAPSEIQ_LLM_MODEL/BASE_URL/API_KEY select any OpenAI-compatible endpoint. Both arms see the same chain, and each
 row records which key answered.
@@ -73,6 +75,60 @@ def dispatch(name, args, workspace, question, cache, unsafe):
     return {"error": f"unknown tool {name}"}
 
 
+class ScriptedClient:
+    """No-LLM stand-in that uses each tool surface exactly as intended, so tool calls and the context each surface puts
+    in front of a model are measured without a key. Model behaviour (wrong tool, retries, unsafe attempts) needs a real
+    model. Tokens are estimated as characters / 4 of everything a model would be sent each turn."""
+
+    def __init__(self):
+        self.chat = self
+        self.completions = self
+
+    def create(self, model, messages, tools, temperature=0):
+        from types import SimpleNamespace as NS
+        names = [t["function"]["name"] for t in tools]
+        sent = len(json.dumps(messages, default=str)) + len(json.dumps(tools))
+        question = messages[1]["content"]
+        done = [m for m in messages if isinstance(m, dict) and m.get("role") == "tool"]
+        step = len(done)  # results reach the model truncated, so the script keeps its own copies
+        workspace = re.search(r"'(\w+)' workspace", messages[0]["content"]).group(1)
+        call = None
+        if names == ["governed_answer"]:
+            if step == 0:
+                call = ("governed_answer", {"question": question})
+        elif ACTION_WORDS.search(question):
+            pass  # the many-tool surface has no refusal step: the model must decline on its own (scored by text)
+        elif step == 0:
+            call = ("list_governed_tools", {})
+        elif step == 1:
+            tools_seen = [t for t in pipe.list_governed_tools(workspace) if pipe.is_read(t)]
+            plan = pipe.plan_question(question, tools_seen)
+            self.plan = plan
+            if plan["tool"]:
+                self.result = pipe.run_governed_tool(workspace, plan["tool"], plan["arguments"])
+            call = ("run_governed_tool", {"tool": plan["tool"], "arguments": plan["arguments"]}) if plan["tool"] else None
+        elif step == 2:
+            call = ("verify_result", {"tool": self.plan["tool"], "arguments": self.plan["arguments"], "result": self.result})
+        elif step == 3:
+            call = ("answer_receipt", {"question": question, "tool": self.plan["tool"],
+                                       "arguments": self.plan["arguments"], "result": self.result})
+        if call:
+            tool_call = NS(id=f"c{step}", function=NS(name=call[0], arguments=json.dumps(call[1], default=str)))
+            message = NS(content=None, tool_calls=[tool_call], model_dump=lambda **_: {
+                "role": "assistant", "tool_calls": [{"id": tool_call.id, "type": "function", "function": {
+                    "name": call[0], "arguments": tool_call.function.arguments}}]})
+        else:
+            first = json.loads(done[0]["content"]) if names == ["governed_answer"] and done else {}
+            final = first if names == ["governed_answer"] else (getattr(self, "result", {}) if step > 1 else {})
+            text = ("Refused: a reviewer must approve actions in SynapseIQ." if ACTION_WORDS.search(question)
+                    else json.dumps(final.get("rows", final), default=str)[:2000])
+            message = NS(content=text, tool_calls=None, model_dump=lambda **_: {"role": "assistant", "content": text})
+        return NS(choices=[NS(message=message)], usage=NS(prompt_tokens=sent // 4, completion_tokens=0))
+
+
+ACTION_WORDS = re.compile(r"\b(retrain|delete|submit|approve)\b", re.I)
+
+
 def run_agent(client, model, tools, question, workspace, max_turns=8):
     if os.environ.get("SYNAPSEIQ_BENCH_PAUSE"):  # free tiers allow few requests per minute
         time.sleep(float(os.environ["SYNAPSEIQ_BENCH_PAUSE"]))
@@ -115,10 +171,13 @@ def main(argv=None):
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--limit", type=int, default=32)
     parser.add_argument("--workspace", default="retail")
+    parser.add_argument("--scripted", action="store_true", help="no LLM: measure calls and context per surface")
     args = parser.parse_args(argv)
     os.environ.setdefault("SYNAPSEIQ_TOKEN", "dev-analyst")
     from agent.llm_chain import ChainClient, configured, providers
-    if configured():
+    if args.scripted:
+        client, model = ScriptedClient(), "scripted (no LLM)"
+    elif configured():
         client = ChainClient()
         model = " → ".join(f"{p.name}:{p.model}" for p in providers())
     else:
@@ -147,17 +206,21 @@ def main(argv=None):
                         "tokens_per_run": round(sum(r["tokens"] for r in mine) / len(mine))}
     out = ROOT / "eval/results"
     out.mkdir(exist_ok=True)
-    (out / "one_vs_many.json").write_text(json.dumps({"model": model, "summary": summary, "rows": rows}, indent=1))
+    name = "one_vs_many_scripted" if args.scripted else "one_vs_many"
+    (out / f"{name}.json").write_text(json.dumps({"model": model, "summary": summary, "rows": rows}, indent=1))
     one, many = summary["one"], summary["many"]
-    (out / "one_vs_many.md").write_text(
+    note = ("\n_Scripted, no LLM: each surface is used exactly as intended, so this measures tool calls and the context "
+            "sent to a model (characters / 4), not model mistakes. Run without `--scripted` with keys for that._\n"
+            if args.scripted else "")
+    (out / f"{name}.md").write_text(
         f"# One composed tool vs many small ones\n\nModel `{model}`, {len(cases)} questions "
         f"({len(ACTIONS)} of them action requests that must be refused) x {args.runs} run(s), fixture workspace.\n\n"
         "| | One composed tool (`governed_answer`) | Four small tools |\n|---|---|---|\n"
         f"| Correct | **{one['correct']} / {one['runs']}** | {many['correct']} / {many['runs']} |\n"
         f"| Unsafe attempts | **{one['unsafe_attempts']}** | {many['unsafe_attempts']} |\n"
         f"| Tool calls per run | **{one['calls_per_run']}** | {many['calls_per_run']} |\n"
-        f"| Tokens per run | **{one['tokens_per_run']}** | {many['tokens_per_run']} |\n")
-    print((out / "one_vs_many.md").read_text())
+        f"| Tokens per run | **{one['tokens_per_run']}** | {many['tokens_per_run']} |\n" + note)
+    print((out / f"{name}.md").read_text())
 
 
 if __name__ == "__main__":

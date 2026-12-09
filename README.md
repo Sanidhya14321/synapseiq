@@ -4,9 +4,9 @@
 
 Sign up, connect a PostgreSQL database and ask "Total revenue by month" or "How many tickets per team". Every answer shows the number, a chart, the exact SQL in one plain sentence, the sources and the access rules that shaped it. Hover any number to trace it to the table, the call and the access that produced it. Personal columns are withheld automatically, each person only sees the rows they're allowed to, and every database you connect gets **its own MCP server built by the 2nd Brain Labs Synapse CLI**, so the same governed data works inside Claude, Cursor or any MCP client.
 
-![SynapseIQ walkthrough: sign up, ask the sample, connect a database, trace a number to its source, see the Synapse-built MCP server, ask what you can see, invite a teammate and create an AI-tool token](docs/demo/media/synapseiq-demo.gif)
+![SynapseIQ walkthrough: sign up, ask the sample, connect a database, trace a number to its source, see the Synapse-built MCP server, add a table from a question, save an answer as a tool, see Synapse activity, ask what you can see, invite a teammate and create an AI-tool token](docs/demo/media/synapseiq-demo.gif)
 
-[**Narrated walkthrough** (2 min, with voice)](docs/demo/media/synapseiq-demo-narrated.mp4) · [Trailer (45 s)](docs/demo/media/synapseiq-trailer.mp4) · [Judge walkthrough page](docs/judge/index.html) · [MCP setup](docs/MCP_SETUP.md) · [Slides](docs/demo/SynapseIQ.pptx) · [Architecture](docs/architecture.md) · [Technical review](docs/review/2026-12-07.md) · [Viability review](docs/review/viability-2026-12-07.md)
+[**Narrated walkthrough** (2½ min, with voice)](docs/demo/media/synapseiq-demo-narrated.mp4) · [**The server grows with use** (30 s, with voice)](docs/demo/media/for-synapse.mp4) · [Trailer (45 s)](docs/demo/media/synapseiq-trailer.mp4) · [Judge walkthrough page](docs/judge/index.html) · [MCP setup](docs/MCP_SETUP.md) · [Slides](docs/demo/SynapseIQ.pptx) · [Architecture](docs/architecture.md) · [Technical review](docs/review/2026-12-07.md) · [Viability review](docs/review/viability-2026-12-07.md)
 
 ## Start in two commands
 
@@ -36,8 +36,10 @@ A **Get started** checklist on the overview tracks these steps. Accounts, connec
 | **Row scope.** The South analyst asks the same question and sees only South. | **AI tools.** A read-only token and a ready-to-paste MCP configuration. |
 | ![Number provenance](docs/demo/media/provenance.png) | ![Synapse-built server for a connected database](docs/demo/media/synapse-server.png) |
 | **Every number traceable.** Hover a value: measure, row, tool, sources, Synapse call, scope. | **A Synapse server per database.** Built on connect, one tool per table; rebuild with `--discover`. |
-| ![What can I see](docs/demo/media/what-can-i-see.png) | |
-| **"What can I see?"** Your own access, read through the Synapse tool `my_access`. | |
+| ![What can I see](docs/demo/media/what-can-i-see.png) | ![Add a table from a question](docs/demo/media/unlock-table.png) |
+| **"What can I see?"** Your own access, read through the Synapse tool `my_access`. | **Add a table from a question.** A table nobody shared yet is named, not guessed from another; one owner click and Synapse rebuilds. |
+| ![Save an answer as a tool](docs/demo/media/save-tool.png) | ![Synapse activity](docs/demo/media/synapse-activity.png) |
+| **Save as a tool.** A repeated question becomes a named tool, such as `amount_by_status`, in Claude and Cursor. | **Synapse activity.** Every build and rebuild, with the tools it added. |
 
 ## Who it's for
 
@@ -136,8 +138,22 @@ Synapse is how every part of SynapseIQ reaches data. Four servers, all reproduci
 |---|---|---|
 | `synapseiq_governed` (`agent/synapse_auto_server.py`) | Auto, `--local` | The agent's only path to data: 7 of the backend's 39 routes, each chosen for a reason (approving is deliberately left out). The file is the CLI's unedited output; CI fails if it drifts (`automation/build_synapse_connector.sh --check`). |
 | `<database>_governed`, one per connected database | Auto, `--local`; `--discover` on rebuild | Built automatically when anyone connects a database in the browser: one named tool per table. Rebuilt when the schema changes or a column is released (`backend/workspace_servers.py`). |
-| `governed_answer` | Custom | Five small functions (list, plan, run, verify, receipt) composed into one read-only tool (`composed/answer_pipeline.py`). Build with `automation/build_composed_tool.sh` and compare with the same functions as separate tools with `eval/one_vs_many.py`; both need a model API key. |
+| `governed_answer` | Custom | Five small functions (list, plan, run, verify, receipt) composed into one read-only tool (`composed/answer_pipeline.py`). Build with `automation/build_composed_tool.sh` (needs an LLM key; uses the free-tier key chain). `eval/one_vs_many.py --scripted` compares it with the same functions as separate tools without a key (results above). |
 | `synapseiq_governed`, hosted | Auto, hosted | The same server served by the official `@2ndbrainlabs-ai/synapse-mcp` runner, so a client needs no Python. `automation/hosted_build.sh` is ready; it needs a Synapse API key and a public backend URL. |
+
+**The server grows with use.** Every connected database's server changes as people work: adding a table from a question adds `query_<table>`, and **Save as a tool** adds a named tool for a repeated question. Both rebuild with `--discover`, and Data & team lists each build with the tools it added or removed.
+
+[![The server grows with use: a question names an unshared table, the owner adds it, an answer is saved as a tool, and Synapse activity shows both rebuilds](docs/demo/media/for-synapse.gif)](docs/demo/media/for-synapse.mp4)
+
+**One composed tool vs four small ones.** `eval/one_vs_many.py --scripted` drives both surfaces without a model, exactly as intended, over 32 golden questions and 4 action requests ([results](eval/results/one_vs_many_scripted.md)):
+
+| | One composed tool (`governed_answer`) | Four small tools |
+|---|---|---|
+| Correct (same pipeline underneath) | 28 / 36 | 28 / 36 |
+| Tool calls per question | **1.0** | 3.56 |
+| Context sent to a model per question (≈ tokens) | **608** | 11,860 |
+
+Same answers with about 19× less context and a quarter of the calls. Whether a real model also makes fewer mistakes with one tool is measured by the same script with LLM keys (pending).
 
 **Live update.** `my_access` was added to the backend and picked up with one `synapse build --discover`; the agent answers "What can I see?" with it straight away. [Recorded before and after](docs/demo/discover-live-update.md), reproducible with `automation/discover_demo.sh`.
 
@@ -171,6 +187,7 @@ PostgreSQL warehouse (read-only role)   ·   Curator: proposals, evaluation, rel
 | Protected release story (`make judge-proof`), receipt verified offline | 13/13 |
 | Synapse connector matches the CLI's output (`automation/build_synapse_connector.sh --check`) | matches (39 routes detected, 7 exposed) |
 | Live `--discover` update (`automation/discover_demo.sh`) | 6 → 7 tools, matches the committed server |
+| One tool vs many, scripted (`eval/one_vs_many.py --scripted`) | 1.0 vs 3.56 calls, 608 vs 11,860 tokens per question |
 | Real data on PostgreSQL (`make real-data-check`, 7 December) | 10/10 match ground truth |
 
 `make judge-proof STATE=.synapseiq/<new-dir> PORT_BASE=8150` replays the release story on a fresh stack:

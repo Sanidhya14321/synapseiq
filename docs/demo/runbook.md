@@ -45,7 +45,7 @@ Use a clean fixture state for rehearsal with `.venv/curator/bin/python -m automa
 
 ## Re-recording the demo video and deck
 
-**Product walkthrough** (`docs/demo/media/synapseiq-demo.mp4` and `.gif`, about 70 s). It covers sign-up, the sample, connecting a database, asking, "Did you mean", inviting a teammate and creating an AI-tool token:
+**Product walkthrough** (`docs/demo/media/synapseiq-demo.mp4` and `.gif`, about 2½ min). It covers sign-up, the sample, connecting a database, provenance, the Synapse-built server, adding a table from a question (it creates and drops `archive.payouts` through `SYNAPSEIQ_ADMIN_DB_URL`), saving an answer as a tool, Synapse activity, "Did you mean", inviting a teammate and creating an AI-tool token. Voice: `python3 automation/narrate.py voice` before recording and `mix` after. `docs/demo/media/for-synapse.{mp4,gif}` is the 30-second cut from the "Ask about a table" caption to the end of "Synapse activity":
 
 ```sh
 S=.synapseiq/demo-$(date +%s); make app STATE=$S PORT_BASE=8400 &   # fresh accounts store

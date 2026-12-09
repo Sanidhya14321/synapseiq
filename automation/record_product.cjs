@@ -1,9 +1,13 @@
 // Records the 2-minute product walkthrough (docs/demo/media/synapseiq-demo.mp4) against a fresh `make app`.
 //   make app STATE=.synapseiq/demo-$(date +%s) PORT_BASE=8400 &
 //   node automation/record_product.cjs postgresql://reader@127.0.0.1:55432/invoicing [out-dir]
+// SYNAPSEIQ_ADMIN_DB_URL (default: the local superuser on :55432) creates archive.payouts mid-run for the unlock scene.
 // Then: ffmpeg (see docs/demo/runbook.md) turns the WebM into MP4 and GIF.
 const { resolve } = require("path");
 const fs = require("fs");
+const { execSync } = require("child_process");
+const admin = process.env.SYNAPSEIQ_ADMIN_DB_URL || "postgresql://synapseiq@127.0.0.1:55432/invoicing";
+const sql = q => execSync(`psql "${admin}" -qc "${q}"`, { stdio: "ignore" });
 const { chromium } = require(resolve("ui/.state/browser/node_modules/playwright"));
 const base = process.env.SYNAPSEIQ_CHAT_URL || "http://127.0.0.1:8402/", db = process.argv[2];
 const out = resolve(process.argv[3] || ".synapseiq/video");
@@ -15,7 +19,8 @@ const run = Date.now().toString(36).slice(-4);
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, recordVideo: { dir: out, size: { width: 1440, height: 900 } } });
   await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
   const page = await ctx.newPage();
-  page.on("dialog", d => d.accept());
+  page.on("dialog", d => d.accept(d.type() === "prompt" ? "Amount by status" : undefined));
+  sql("DROP SCHEMA IF EXISTS archive CASCADE");
   const pause = ms => page.waitForTimeout(ms);
   // Narration (automation/narrate.py): each caption stays up at least as long as its spoken line, and its start
   // time is logged so the voice-over lands on the right scene.
@@ -82,6 +87,24 @@ const run = Date.now().toString(36).slice(-4);
   await caption("Behind the scenes, the 2nd Brain Labs Synapse CLI built this database its own MCP server: one tool per table.", 4000);
   await page.getByRole("table", { name: "Withheld columns" }).scrollIntoViewIfNeeded();
   await caption("Personal columns stay hidden. Anyone can ask the owner to release one that was flagged by mistake.", 3600);
+
+  // The server grows with use: unlock a table from a question, save an answer as a tool, see what Synapse did.
+  sql("CREATE SCHEMA archive; CREATE TABLE archive.payouts (id int, partner text, amount numeric); INSERT INTO archive.payouts VALUES (1,'Acme',1200),(2,'Globex',800),(3,'Initech',450); GRANT USAGE ON SCHEMA archive TO reader; GRANT SELECT ON archive.payouts TO reader;");
+  await go("Ask Synapse"); await pause(10500);
+  const locked = await ask("Total amount of payouts by partner");
+  await caption("Ask about a table nobody shared yet, and it says so instead of guessing from the wrong table.", 3800);
+  await locked.getByRole("button", { name: "Add this table" }).click();
+  await caption("One click from the owner: Synapse rebuilds this database's server and the question is answered.", 3800);
+  await page.locator(".turn").last().locator(".answer:not(.waiting) td[data-origin]").first().waitFor({ timeout: 60000 });
+  await pause(1200);
+  const total = await ask("Total amount by status");
+  await total.getByRole("button", { name: "Save as a tool" }).click();
+  await caption("Asked often? Save it as a tool. Claude and Cursor now see amount_by_status in this server.", 4000);
+  await pause(3000); await go("Data & team");
+  const activity = page.getByText("Synapse activity", { exact: true });
+  await page.getByText("amount_by_status", { exact: false }).first().waitFor({ timeout: 60000 });
+  await scroll(activity);
+  await caption("Synapse activity shows every rebuild and the tools it added: here query_payouts and amount_by_status.", 4200);
   await go("Ask Synapse");
   await ask("What can I see?");
   await caption("Ask what you can see, and the answer is your own access: roles, rows, hidden columns, limits.", 3600);
@@ -118,6 +141,7 @@ const run = Date.now().toString(36).slice(-4);
   await caption("Owners also get approvals, change review and rollback for metric definitions.", 3200);
   await caption("SynapseIQ: one governed place to ask your data, from the browser or your AI tools.", 3800);
   await caption("", 400);
+  sql("DROP SCHEMA IF EXISTS archive CASCADE");
   fs.writeFileSync(resolve(out, "captions.json"), JSON.stringify(timeline, null, 1));
   const video = page.video();
   await ctx.close(); await browser.close();
