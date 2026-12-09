@@ -28,7 +28,7 @@ export function dbOnly(s) {
   return !models(s).length&&!(s.jobs||[]).length&&!pending(s).length&&!(s.tools||[]).some(t=>/submit|retrain|score|drift|pipeline/i.test(t.name));
 }
 export function nav(s) {
-  const groups = [["Workspace",["overview","ask","catalog","knowledge","datasets","models"]],["Operations",["jobs","approvals","curator","activity","evaluation"]],["Settings",["data","integrations","guide"]]];
+  const groups = [["Explore",["overview","ask","catalog","knowledge","datasets","models"]],["Operations",["jobs","approvals","curator","activity","evaluation"]],["Settings",["data","integrations","guide"]]];
   return groups.map(([title,keys])=>`<section class="nav-section"><div>${title}</div>${keys.filter(key=>(key!=="curator"||canCurate(s))&&!(dbOnly(s)&&["models","jobs"].includes(key)&&s.view!==key)).map(key=>{
     const [label,glyph]=views[key];
     return `<button type="button" class="nav-link ${s.view===key?"selected":""}" data-action="nav" data-view="${key}" ${s.view===key?'aria-current="page"':""}>${icon(glyph)}<span>${label}</span>${key==="approvals"&&pending(s).length?`<b aria-hidden="true">${pending(s).length}</b>`:""}</button>`;
