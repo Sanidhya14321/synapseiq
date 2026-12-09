@@ -17,7 +17,9 @@ from starlette.staticfiles import StaticFiles
 
 from agent.api import Approval, Ask, Body, Feedback, Id, ProposalDecision, Run, Text, report
 from agent.contracts import Actor, ServiceError as IdentityError
-from agent.gateway import ServiceError
+from agent.gateway import ServiceError, headers
+from agent.dataset_planner import llm_spec, prep_options, rules_spec, tidy_name
+from fastapi.responses import PlainTextResponse, StreamingResponse
 from integrations.routes import ServiceNowDecision
 from ui.auth import actor_from_user, fixture_mode, local_mode
 
@@ -322,6 +324,152 @@ class Invite(BaseModel):
     model_config = ConfigDict(extra="forbid")
     email: Annotated[str, Field(min_length=6, max_length=254)]
     role: Literal["analyst", "owner"] = "analyst"
+
+
+# Datasets: combine owned databases, CSV in and out, ML preparation (backend/datasets.py) -------------------------
+class DatasetPlan(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    request: Annotated[str, Field(min_length=3, max_length=2000)]
+
+
+class DatasetBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    spec: dict
+
+
+class CsvBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: Annotated[str, Field(min_length=2, max_length=40)]
+    csv: Annotated[str, Field(min_length=3, max_length=25_000_000)]
+    key: Annotated[str, Field(max_length=60)] | None = None
+
+
+class PrepBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    table: Annotated[str, Field(min_length=3, max_length=200)]
+    target: Annotated[str, Field(max_length=128)] | None = None
+    exclude: list[str] = []
+    test_share: int = 20
+
+
+def _backend(request):
+    gateway = request.app.state.experience.gateway
+    return gateway, gateway.backend_url
+
+
+@router.get("/datasets")
+async def list_datasets(request: Request, user: User):
+    gateway, base = _backend(request)
+    return await gateway.request("GET", f"{base}/v1/datasets", user.token)
+
+
+@router.post("/datasets/plan")
+async def plan_dataset(body: DatasetPlan, request: Request, user: User):
+    """Plain-language request -> validated spec + preview. The model only fills the spec; the backend checks it."""
+    gateway, base = _backend(request)
+    listed = await gateway.request("GET", f"{base}/v1/datasets", user.token)
+    if not listed.get("enabled"):
+        raise ServiceError(503, "datasets_disabled", "Datasets aren't enabled on this server (set SYNAPSEIQ_DERIVED_URL).")
+    sources = listed.get("sources") or []
+    if len({s["workspace"] for s in sources}) < 1:
+        raise ServiceError(409, "no_sources", "Connect a database (or upload a CSV) first: datasets are built from data you own.")
+    problem, planner = None, "llm"
+    for attempt in range(2):
+        spec = await llm_spec(body.request, sources, problem)
+        if spec is None:
+            break
+        spec = tidy_name(spec, body.request)
+        try:
+            preview = await gateway.request("POST", f"{base}/v1/datasets/preview", user.token, json={"spec": spec})
+            return {"spec": spec, "preview": preview, "planner": planner}
+        except ServiceError as error:
+            if error.status not in (403, 422):
+                raise
+            problem = error.message
+    planner = "rules"
+    try:
+        spec = rules_spec(body.request, sources)
+    except ValueError as exc:
+        raise ServiceError(422, "unclear_request", str(exc) + (f" (The model's last attempt failed: {problem})" if problem else ""))
+    preview = await gateway.request("POST", f"{base}/v1/datasets/preview", user.token, json={"spec": spec})
+    return {"spec": spec, "preview": preview, "planner": planner}
+
+
+@router.post("/datasets/preview")
+async def preview_dataset(body: DatasetBody, request: Request, user: User):
+    gateway, base = _backend(request)
+    return await gateway.request("POST", f"{base}/v1/datasets/preview", user.token, json=body.model_dump())
+
+
+@router.post("/datasets")
+async def create_dataset(body: DatasetBody, request: Request, user: User):
+    gateway, base = _backend(request)
+    return await gateway.request("POST", f"{base}/v1/datasets", user.token, json=body.model_dump(), timeout=300)
+
+
+@router.post("/datasets/csv")
+async def import_csv(body: CsvBody, request: Request, user: User):
+    gateway, base = _backend(request)
+    return await gateway.request("POST", f"{base}/v1/datasets/csv", user.token, json=body.model_dump(), timeout=300)
+
+
+@router.delete("/datasets/{workspace}")
+async def delete_dataset(workspace: str, request: Request, user: User):
+    _, actor = await scoped(workspace, request, user)
+    gateway, base = _backend(request)
+    return await gateway.request("DELETE", f"{base}/v1/datasets/{actor.route_id}", user.token)
+
+
+@router.get("/{workspace}/prepare")
+async def prepare_plan(workspace: str, request: Request, user: User, table: Annotated[str, Query(max_length=200)] = "",
+                       ask: Annotated[str, Query(max_length=2000)] = ""):
+    """Profile + recipe. `ask` is the user's sentence: target and exclusions are read from it."""
+    _, actor = await scoped(workspace, request, user)
+    gateway, base = _backend(request)
+    if not table:
+        listed = await gateway.request("GET", f"{base}/v1/datasets", user.token)
+        found = next((d for d in listed.get("datasets", []) if d["route_id"] == actor.route_id), None)
+        if not found:
+            raise ServiceError(409, "not_a_dataset", "Switch to a dataset you built (or say “combine …” to build one) before preparing it for ML.")
+        table = f"{found['schema']}.{found['table']}"
+    first = await gateway.request("GET", f"{base}/v1/workspaces/{actor.route_id}/prepare", user.token, params={"table": table})
+    options = prep_options(ask, [c["name"] for c in first["profile"]["columns"]]) if ask else {"target": None, "exclude": []}
+    if options["target"] or options["exclude"]:
+        first = await gateway.request("GET", f"{base}/v1/workspaces/{actor.route_id}/prepare", user.token,
+                                      params={"table": table, "target": options["target"] or "", "exclude": ",".join(options["exclude"])})
+    return {**first, "options": options}
+
+
+@router.post("/{workspace}/prepare")
+async def prepare_apply(workspace: str, body: PrepBody, request: Request, user: User):
+    _, actor = await scoped(workspace, request, user)
+    gateway, base = _backend(request)
+    return await gateway.request("POST", f"{base}/v1/workspaces/{actor.route_id}/prepare", user.token,
+                                 json=body.model_dump(), timeout=300)
+
+
+async def _raw(request, user, path, params, media):
+    gateway, base = _backend(request)
+    response = await gateway.client.get(f"{base}{path}", params=params, headers=headers(user.token))
+    if not response.is_success:
+        error = (response.json() if response.content else {}).get("error", {})
+        raise ServiceError(response.status_code, error.get("code", "service_rejected"), error.get("message", "Export failed."))
+    return response
+
+
+@router.get("/{workspace}/csv")
+async def export_csv(workspace: str, request: Request, user: User, table: Annotated[str, Query(max_length=200)]):
+    _, actor = await scoped(workspace, request, user)
+    response = await _raw(request, user, f"/v1/workspaces/{actor.route_id}/csv", {"table": table}, "text/csv")
+    return StreamingResponse(iter([response.content]), media_type="text/csv; charset=utf-8",
+                             headers={"Content-Disposition": response.headers.get("content-disposition", 'attachment; filename="table.csv"')})
+
+
+@router.get("/{workspace}/recipe")
+async def recipe_code(workspace: str, request: Request, user: User, table: Annotated[str, Query(max_length=200)]):
+    _, actor = await scoped(workspace, request, user)
+    response = await _raw(request, user, f"/v1/workspaces/{actor.route_id}/recipe", {"table": table}, "text/plain")
+    return PlainTextResponse(response.text, headers={"Content-Disposition": f'attachment; filename="{table.split(".")[-1]}_recipe.py"'})
 
 
 @router.get("/sources")

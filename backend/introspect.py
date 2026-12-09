@@ -9,7 +9,7 @@ import re
 import psycopg
 
 SYSTEM = ("pg_catalog", "information_schema", "pg_toast")
-PII = re.compile(r"(^|_)(e?mail|email_address|phone|mobile|tel|ssn|social_security|passport|national_id|tax_id|"
+PII = re.compile(r"(^|_)(e?mail|email_address|phone|mobile|tel|fax|postal|postal_code|ssn|social_security|passport|national_id|tax_id|"
                  r"address|street|address_line\d?|postcode|post_code|zip|zipcode|birth|dob|date_of_birth|"
                  r"first_name|last_name|full_name|surname|ip|ip_address|iban|account_number|card|card_number|"
                  r"password|secret|token|license_number)($|_)", re.I)

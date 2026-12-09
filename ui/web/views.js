@@ -5,7 +5,7 @@ import {icon, esc, word, fmt, num, pct, short, prettyDate, badge, empty, button,
 export const views = {
   overview:["Overview","overview"], ask:["Ask Synapse","ask"], catalog:["Data catalog","catalog"],
   models:["Models","models"], jobs:["Pipelines & jobs","jobs"], approvals:["Approvals","approvals"],
-  knowledge:["Knowledge","catalog"], curator:["Curator","curator"], activity:["Activity","activity"], evaluation:["Evaluation","check"], data:["Data & team","catalog"], integrations:["Integrations","integrations"],
+  knowledge:["Knowledge","catalog"], datasets:["Datasets","table"], curator:["Curator","curator"], activity:["Activity","activity"], evaluation:["Evaluation","check"], data:["Data & team","catalog"], integrations:["Integrations","integrations"],
 };
 export const roles = (s, ...wanted) => wanted.some(role=>s.workspace?.roles?.includes(role));
 const packNames=["retail","bfsi"];
@@ -24,7 +24,7 @@ const canCurate = s => roles(s,"curator","reviewer","approver");
 const canReview = s => roles(s,"reviewer","approver");
 
 export function nav(s) {
-  const groups = [["Workspace",["overview","ask","catalog","knowledge","models"]],["Operations",["jobs","approvals","curator","activity","evaluation"]],["Settings",["data","integrations"]]];
+  const groups = [["Workspace",["overview","ask","catalog","knowledge","datasets","models"]],["Operations",["jobs","approvals","curator","activity","evaluation"]],["Settings",["data","integrations"]]];
   return groups.map(([title,keys])=>`<section class="nav-section"><div>${title}</div>${keys.filter(key=>key!=="curator"||canCurate(s)).map(key=>{
     const [label,glyph]=views[key];
     return `<button type="button" class="nav-link ${s.view===key?"selected":""}" data-action="nav" data-view="${key}" ${s.view===key?'aria-current="page"':""}>${icon(glyph)}<span>${label}</span>${key==="approvals"&&pending(s).length?`<b aria-hidden="true">${pending(s).length}</b>`:""}</button>`;
@@ -389,6 +389,53 @@ export function knowledgeHtml(k, s) {
     + (k.access?.needs_approval?.length?section("Needs a human approval",k.access.needs_approval.length,`<p>${k.access.needs_approval.map(x=>`<span class="definition-chip">${esc(word(x))}</span>`).join(" ")}</p>`,""):"")
     + `</div>`;
 }
+// Datasets: plan / built / prepare cards (used in chat and on the Datasets page) ------------------------------------
+export function datasetPlanHtml(entry) {
+  const {spec,preview,planner}=entry.data, p=preview.plan;
+  const joins=(preview.joins||[]).map(j=>`<li>${j.matched===j.total?icon("check",14):"⚠"} <b>${num(j.matched)} of ${num(j.total)}</b> rows of ${esc(j.left)} found a match in ${esc(j.right)} <small class="muted">(${esc(j.on)})</small></li>`).join("");
+  return `<p>${esc(p.combine==="union"?"Stack":"Combine")} ${p.inputs.length} input${p.inputs.length===1?"":"s"} into a new dataset. Your databases stay untouched: SynapseIQ only reads them, and personal columns are never copied.</p>
+    <div class="dataset-name" data-entry="${esc(entry.id)}"><label>Dataset name <input name="name" value="${esc(p.name)}" maxlength="40" required></label></div>
+    <ol class="ds-steps">${p.inputs.map(i=>`<li><b>${esc(i.source)}</b> <span class="muted">as ${esc(i.alias)}</span><br><small>${esc(i.detail)}</small></li>`).join("")}</ol>
+    <p><b>Columns</b> ${[p.key.type==="surrogate"?`<span class="definition-chip">${esc(p.key.name)} · new primary key</span>`:""].concat(p.columns.map(c=>`<span class="definition-chip">${esc(c)}${p.key.type==="natural"&&p.key.columns.includes(c)?" · primary key":""}</span>`)).join(" ")}</p>
+    ${joins?`<ul class="kb-list ds-joins">${joins}</ul>${(preview.joins||[]).some(j=>j.matched<j.total)?'<p class="muted">Rows without a match are kept with empty values (it\'s a left join). Preparing the dataset for ML fills them and flags them.</p>':""}`:""}
+    ${preview.key_issue?`<p class="form-error">${esc(preview.key_issue)}</p>`:""}
+    <p class="muted">${num(preview.row_count)} rows${preview.sampled?" (estimated from the first 50,000 rows of each input)":""}. First rows:</p>
+    ${preview.rows.length?dataTable(preview.rows,"Dataset preview"):"<p>No rows: check the join keys and filters.</p>"}
+    <details class="as-table"><summary>${icon("code",14)} The plan ${planner==="llm"?"the model":"keyword rules"} wrote (checked by the server; no SQL from the model)</summary><pre class="spec">${esc(JSON.stringify(spec,null,2))}</pre></details>
+    <div class="button-row">${button("Create dataset","dataset-create","plus","primary",`data-entry="${esc(entry.id)}"`)}${button("Cancel","cmd-cancel","x","secondary",`data-entry="${esc(entry.id)}"`)}</div>`;
+}
+export function datasetBuiltHtml(made){
+  const d=made.dataset||{};
+  return `<p><b>${esc(made.name)}</b> is ready: ${num(d.rows)} rows in <code>${esc(d.schema)}.${esc(d.table)}</code>, owned by you. 2nd Brain Labs Synapse is building its own MCP server now, so it's queryable here and from Claude or Cursor in a few seconds.</p>
+    <div class="button-row">${button("Open and ask about it","dataset-open","ask","primary",`data-workspace="${esc(made.workspace)}"`)}${button("Prepare for ML","dataset-prepare","bolt","secondary",`data-workspace="${esc(made.workspace)}"`)}${button("Download CSV","table-csv","download","secondary",`data-workspace="${esc(made.workspace)}" data-table="${esc(d.schema)}.${esc(d.table)}"`)}</div>`;
+}
+export function prepPlanHtml(entry){
+  const {profile,recipe,options}=entry.data;
+  const label={keep_key:"Key",target:"Target",drop:"Drop",numeric:"Number",category:"Category",boolean:"Yes/no",date:"Date"};
+  return `<p>${num(profile.rows)} rows in <code>${esc(profile.table)}</code>.${recipe.target?` Predicting <b>${esc(recipe.target)}</b>.`:options?.asked?``:` No target set: say “predicting &lt;column&gt;” to keep one aside.`}${options?.exclude?.length?` Leaving out ${options.exclude.map(esc).join(", ")}.`:""} Nothing changes until you apply it; the original table stays as it is.</p>
+    ${options?.asked&&!recipe.target?`<p class="form-error">There's no column called “${esc(options.asked)}”. Which one should the model predict?</p><div class="follow-ups">${profile.columns.filter(c=>["smallint","integer","bigint","numeric","real","double precision","boolean"].includes(c.type)&&!c.primary_key&&!/_id$/.test(c.name)).map(c=>`<button data-action="choose" data-question="prepare this dataset for ML predicting ${esc(c.name.replace(/_/g," "))}">${esc(c.name)}</button>`).join("")}</div>`:""}
+    <div class="table-wrap"><table aria-label="Preparation plan"><thead><tr><th>Column</th><th>Treatment</th><th>Why</th></tr></thead><tbody>${recipe.columns.map(c=>`<tr><td><code>${esc(c.name)}</code></td><td>${badge(label[c.action]||c.action)}</td><td>${esc(c.why)}</td></tr>`).join("")}</tbody></table></div>
+    <ul class="kb-list">${recipe.steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>
+    <div class="button-row">${button(`Create ${profile.table.split(".").pop()}_ml`,"prep-apply","bolt","primary",`data-entry="${esc(entry.id)}"`)}${button("Cancel","cmd-cancel","x","secondary",`data-entry="${esc(entry.id)}"`)}</div>`;
+}
+export function prepDoneHtml(out, workspace){
+  return `<p>Wrote <code>${esc(out.table)}</code>: ${num(out.rows_after)} rows (${num(out.rows_before)} before de-duplication), <b>${num(out.features.length)}</b> features, split ${num(out.train)} train / ${num(out.test)} test. Synapse rebuilt the MCP server, so the new table is a tool too.</p>
+    ${out.dropped.length?`<p class="muted">Left out: ${out.dropped.map(d=>`${esc(d.name)} (${esc(d.why.replace(/\.$/,""))})`).join("; ")}.</p>`:""}
+    <details class="as-table"><summary>${icon("table",14)} Feature columns</summary><p>${out.features.map(f=>`<span class="definition-chip">${esc(f)}</span>`).join(" ")}</p></details>
+    <div class="button-row">${button("Download ML-ready CSV","table-csv","download","primary",`data-workspace="${esc(workspace)}" data-table="${esc(out.table)}"`)}${button("Download recipe (Python)","recipe-download","code","secondary",`data-workspace="${esc(workspace)}" data-table="${esc(out.table)}"`)}${button("Open and ask about it","dataset-open","ask","secondary",`data-workspace="${esc(workspace)}"`)}</div>`;
+}
+export function datasetsView(s){
+  const list=s.datasets?.datasets||[];
+  const rows=list.map(d=>`<tr><td><b>${esc(d.name)}</b><br><small class="muted">${esc(d.kind==="csv"?"Uploaded CSV":(d.plan?.inputs||[]).map(i=>i.source).join(" + "))}</small></td><td>${num(d.rows)}</td><td>${(d.prepared||[]).map(p=>`<code>${esc(p.table.split(".").pop())}</code> <small class="muted">${num(p.features)} features</small>`).join("<br>")||'<span class="muted">–</span>'}</td><td>${esc(prettyDate((d.created_at||0)*1000))}</td><td class="row-actions">${button("Ask","dataset-open","ask","text-btn",`data-workspace="${esc(d.workspace)}"`)}${button("Prepare for ML","dataset-prepare","bolt","text-btn",`data-workspace="${esc(d.workspace)}"`)}${button("CSV","table-csv","download","text-btn",`data-workspace="${esc(d.workspace)}" data-table="${esc(d.schema)}.${esc(d.table)}"`)}${button("Delete","dataset-delete","x","text-btn danger",`data-workspace="${esc(d.workspace)}" data-name="${esc(d.name)}"`)}</td></tr>`).join("");
+  const disabled=s.datasets&&!s.datasets.enabled;
+  return heading("Datasets","Combine databases you own, upload spreadsheets, and prepare data for machine learning. Sources are only read; every dataset becomes its own workspace with a Synapse MCP server.")
+    + (disabled?`<section class="panel"><p class="pad">Datasets need a database SynapseIQ can write to. Start the app with <code>make app</code> (it sets <code>SYNAPSEIQ_DERIVED_URL</code>).</p></section>`:"")
+    + panel("Build a dataset","Describe it in plain English. You'll see the plan and the first rows before anything is created.",
+      `<form id="dataset-form" class="dialog-form pad"><label>What should it contain?<textarea name="request" rows="2" maxlength="2000" required placeholder="Combine customer from Chinook with total invoice amount per customer and population from World Bank, called Customer 360"></textarea></label><div class="dialog-actions"><button class="btn primary">Plan it</button></div></form><div id="dataset-draft">${s.datasetDraft?(s.datasetDraft.local?.html||""):""}</div>`)
+    + panel("Upload a CSV","A spreadsheet becomes a dataset: columns named and typed, a primary key added, personal columns withheld.",
+      `<form id="csv-form" class="dialog-form pad inline-form"><label>File<input name="file" type="file" accept=".csv,text/csv" required></label><label>Dataset name<input name="name" maxlength="40" required placeholder="Regions"></label><label>Key column (optional)<input name="key" maxlength="60" placeholder="new id column"></label><div class="dialog-actions"><button class="btn primary">Upload</button></div></form>`)
+    + panel("Your datasets",`${num(list.length)} built`,list.length?`<div class="table-wrap"><table aria-label="Your datasets"><thead><tr><th>Dataset</th><th>Rows</th><th>Prepared for ML</th><th>Created</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`:empty("No datasets yet","Try: “combine customer from Chinook with population from World Bank”, here or in Ask Synapse.","table"));
+}
 export function knowledgeView(s) {
   return heading("Knowledge","Everything this workspace knows, in one place. The planner uses the same definitions and verified queries.",button("Ask about it","nav","ask","primary",'data-view="ask"')+button("Refresh","refresh","refresh"))
     + `<section class="panel">${knowledgeHtml(s.knowledge,s)}</section>`;
@@ -475,4 +522,4 @@ function evaluationView(s) {
     + panel("One composed tool vs four small ones","The same free-tier models given either one Synapse-built tool or the same functions as separate tools.",`<div class="dialog-body">${ovm(e.one_vs_many,"Real models")||'<p class="muted">Not run yet.</p>'}${ovm(e.one_vs_many_scripted,"Scripted, no model")}</div>`)
     + panel("Release safety","Protected metric views are rehearsed before a second reviewer approves them.",`<div class="dialog-body">${rel||'<p class="muted">No receipt.</p>'}</div>`);
 }
-export const viewBuilders={knowledge:knowledgeView,evaluation:evaluationView,overview,ask:askView,catalog,models:modelView,jobs,approvals,curator,activity:activityView,data:dataTeam,integrations};
+export const viewBuilders={datasets:datasetsView,knowledge:knowledgeView,evaluation:evaluationView,overview,ask:askView,catalog,models:modelView,jobs,approvals,curator,activity:activityView,data:dataTeam,integrations};

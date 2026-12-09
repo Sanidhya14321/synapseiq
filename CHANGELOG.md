@@ -3,6 +3,17 @@
 Notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 
+
+## Unreleased: datasets (combine databases, CSV, ML preparation)
+
+- Combine tables from databases you own into a new dataset by asking in the chat. Inputs can be filtered or aggregated; they're joined on keys or stacked (union), and get a new surrogate key or a checked natural key. The model fills a spec; the server validates every name against your access, refuses personal columns, writes the SQL, and previews row counts and join match rates first. See `backend/datasets.py`, `agent/dataset_planner.py` and `docs/datasets.md`.
+- Each dataset is built in a managed database (`SYNAPSEIQ_DERIVED_URL`, set by `make app`), becomes a workspace you own, and gets its own 2nd Brain Labs Synapse MCP server.
+- Prepare for ML: a column profile and an explained recipe (drop, fill, cap, scale, one-hot, date parts, de-duplicate, train/test split) produce `<table>_ml`. The fitted recipe downloads as pandas code.
+- CSV: upload a spreadsheet as a dataset; download any owned table as CSV without personal columns.
+- New Datasets page and chat commands (`combine …`, `prepare … for ML predicting …`, `upload a csv`, `show my datasets`, `download the table as csv`).
+- Personal-data detection now also withholds `fax` and postal-code columns.
+- Real-world case: World Bank population as a second database. The Chinook story is now 17 checks, including the dataset build, ML preparation and asking the new dataset.
+
 ## Unreleased: the dashboard from the chat, and a workspace knowledge page
 
 - Chat commands (`ui/web/commands.js`, explicit phrasings only, so data questions still go to the planner):

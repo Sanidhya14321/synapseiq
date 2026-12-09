@@ -8,7 +8,7 @@ const PAGES = {
   pipelines: "jobs", "pipelines & jobs": "jobs", "approvals page": "approvals", curator: "curator",
   activity: "activity", audit: "activity", "audit trail": "activity", evaluation: "evaluation", metrics: "evaluation",
   "data & team": "data", "data and team": "data", team: "data", settings: "data", databases: "data",
-  integrations: "integrations", knowledge: "knowledge", "knowledge base": "knowledge", glossary: "knowledge",
+  integrations: "integrations", datasets: "datasets", "my datasets": "datasets", knowledge: "knowledge", "knowledge base": "knowledge", glossary: "knowledge",
 };
 const THIS = "(?:this|that|it|the last(?: answer| result)?|last(?: answer| result)?|the answer|the result)";
 const rules = [
@@ -30,6 +30,11 @@ const rules = [
   ["conversations", /^(?:(?:show|list) )?(?:me )?(?:my )?(?:past |previous |old )?(?:conversations|chats|chat history)$/],
   ["jobs", /^(?:show|list) (?:me )?(?:my |the |recent )?jobs$/],
   ["token", /^(?:create|make|get|give me) (?:an? )?(?:access token|token|mcp config(?:uration)?)(?: for (?:claude|cursor|my ai tool))?$|^(?:connect|use (?:this|it) (?:from|in)) (?:claude|cursor)$/],
+  ["datasets", /^(?:show|list) (?:me )?(?:my |the )?datasets$|^my datasets$/],
+  ["upload", /^(?:upload|import|add|load) (?:a |my |the )?(?:csv|spreadsheet|csv file)(?: file)?(?: as a (?:new )?dataset)?$/],
+  ["download-table", /^(?:download|export) (?:the |this )?(?:whole |full |entire )?(?:dataset|table|data)(?: as (?:a )?csv)?$/],
+  ["prepare", /^(?:pre-?process|prepare|clean(?: up)?|get|make)\b.*\b(?:ml|machine learning|model|training|ml[- ]ready|features?)\b.*$|^(?:pre-?process|clean)(?: (?:this|the|my|whole|entire) ?(?:dataset|data|table|database)?)+$/],
+  ["dataset", /^(?:combine|merge|blend|union|join|stack)\s+.+\b(?:with|and|from|on|into|across)\b.+$|^(?:create|build|make|start) (?:a |me a )?(?:new )?(?:dataset|database|table|data ?set)\b.*$/],
   ["go", /^(?:go to|open|take me to|show) (?:the )?(.+?)(?: page)?$/],
 ];
 
@@ -52,6 +57,7 @@ export function parseCommand(text) {
     if (kind === "schedule") return {kind, cadence: m[1] || "weekly"};
     if (kind === "style") return {kind, style: /^tab/.test(m[1]) ? "table" : "text"};
     if (kind === "save-tool") return {kind, confirm: true};
+    if (kind === "dataset" || kind === "prepare") return {kind, text: raw.replace(/^\//, "")};
     return {kind};
   }
   return slash ? {kind: "unknown", text: raw} : null;
@@ -65,6 +71,10 @@ export const COMMANDS = [
   ["Act on the last answer", [["export as csv", "Download the rows"], ["save as a tool", "Add it to this database's Synapse MCP server"],
     ["pin this", "Keep it on the overview"], ["schedule this weekly", "Re-run it as you, on a schedule"],
     ["answer as table", "Or: answer as text"]]],
+  ["Build datasets", [["combine customer from Chinook with population from World Bank", "Join or stack tables from databases you own into a new dataset"],
+    ["prepare this dataset for ML predicting lifetime value", "Clean, fill, scale and split it into a new _ml table"],
+    ["upload a csv", "A spreadsheet becomes a dataset with a primary key"], ["download the table as csv", "Every non-personal column"],
+    ["show my datasets", "What you've built and where it came from"]]],
   ["Conversation", [["summarize", "What was asked and found"], ["download conversation", "Markdown with tables"], ["new conversation", "Start fresh"]]],
   ["Workspace", [["invite name@company.com as analyst", "Asks you to confirm first"], ["create a token for Claude", "Read-only MCP access"],
     ["go to approvals", "Or any page: catalog, models, activity, evaluation, integrations…"]]],

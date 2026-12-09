@@ -1,7 +1,7 @@
 import {narrate, toMarkdown, summarize} from "./narrate.js";
 import {parseCommand} from "./commands.js";
 import {icon, esc, word, short, prettyDate, empty, button, badge, labelWorkspace, setWorkspaceLabels, toCsv, answerSnapshot, answerChange} from "./ui.js";
-import {summaryHtml, knowledgeHtml, commandsHtml, views, viewBuilders, nav, roles, welcome, filterAssets, datasets, resultBody, approvalDetail, proposalDetail} from "./views.js";
+import {summaryHtml, knowledgeHtml, commandsHtml, datasetPlanHtml, datasetBuiltHtml, prepPlanHtml, prepDoneHtml, views, viewBuilders, nav, roles, welcome, filterAssets, datasets, resultBody, approvalDetail, proposalDetail} from "./views.js";
 import {toolForm, toolShape, schemaValues} from "./forms.js";
 
 const root=document.querySelector("#app"), modal=document.querySelector("#dialog"), toasts=document.querySelector("#toasts");
@@ -109,7 +109,7 @@ function navigate(view,{focus=true}={}) {
   const hash=view==="overview"?"":`#${view}`;
   if(location.hash!==hash)history.pushState(null,"",`/${hash}`);
   render({focus,scroll:true});
-  if(["activity","approvals","jobs","curator","catalog","overview","models","data","integrations","evaluation","knowledge"].includes(view)) refresh(false);
+  if(["activity","approvals","jobs","curator","catalog","overview","models","data","integrations","evaluation","knowledge","datasets"].includes(view)) refresh(false);
 }
 async function chooseWorkspace(route) {
   const selected=state.session.workspaces.find(w=>w.route_id===route)||state.session.workspaces[0];
@@ -191,6 +191,29 @@ async function runCommand(cmd,question){
         const j=await get("jobs",state.workspace);const rows=(j.jobs||j.records||[]).slice(-10).reverse();
         return fill(entry,{title:"Recent jobs",html:rows.length?`<ul class="kb-list">${rows.map(r=>{const d=r.data||r;return `<li>${esc(word(d.operation||"job"))} ${badge(d.status)} <small class="muted">${esc(prettyDate(r.created_at))}</small></li>`;}).join("")}</ul>`:"<p>No jobs yet.</p>"});
       }
+      case "dataset":{
+        fill(entry,{title:"Planning the dataset…",html:'<p class="muted">Reading the tables you own and checking the plan…</p>'});
+        const out=await api("/datasets/plan",{request:cmd.text});
+        entry.data=out;
+        return fill(entry,{title:`New dataset: ${out.preview.plan.name}`,tone:"confirm",html:datasetPlanHtml(entry)});
+      }
+      case "prepare":{
+        fill(entry,{title:"Profiling the data…",html:'<p class="muted">Measuring every column…</p>'});
+        const out=await api(path(`prepare?ask=${encodeURIComponent(cmd.text)}`,state.workspace));
+        entry.data=out;
+        return fill(entry,{title:"Prepare for machine learning",tone:"confirm",html:prepPlanHtml(entry)});
+      }
+      case "upload": return fill(entry,{title:"Upload a CSV",html:`<form id="csv-form" class="dialog-form inline-form"><label>File<input name="file" type="file" accept=".csv,text/csv" required></label><label>Dataset name<input name="name" maxlength="40" required placeholder="Regions"></label><label>Key column (optional)<input name="key" maxlength="60" placeholder="new id column"></label><div class="dialog-actions"><button class="btn primary">Upload</button></div></form>`});
+      case "datasets":{
+        const d=await api("/datasets");const list=d.datasets||[];
+        return fill(entry,{title:"Your datasets",html:list.length?`<ul class="kb-list">${list.map(x=>`<li><b>${esc(x.name)}</b> <small class="muted">${esc(x.rows)} rows · ${esc(x.kind==="csv"?"uploaded CSV":(x.plan?.inputs||[]).map(i=>i.source).join(" + "))}</small> ${button("Open","dataset-open","ask","text-btn",`data-workspace="${esc(x.workspace)}"`)}</li>`).join("")}</ul>`:'<p>None yet. Try “combine customer from Chinook with population from World Bank”.</p>'});
+      }
+      case "download-table":{
+        const d=await api("/datasets");const mine=(d.datasets||[]).find(x=>x.route_id===state.workspace.route_id);
+        if(!need(mine,"Open a dataset first (show my datasets), or use Export CSV on an answer."))return;
+        actions["table-csv"]({dataset:{workspace:mine.workspace,table:`${mine.schema}.${mine.table}`}});
+        return fill(entry,{html:`<p>Downloading ${esc(mine.name)} as CSV.</p>`,tone:"success"});
+      }
       case "token": return fill(entry,{title:"Use this workspace from Claude or Cursor",html:`<p>Create a read-only personal token on the Integrations page; it comes with a ready-to-paste MCP configuration. Tokens can't approve or run jobs.</p>${button("Go to Integrations","nav","arrow","primary",'data-view="integrations"')}`});
       case "go": fill(entry,{html:`<p>Opening ${esc(views[cmd.page]?.[0]||cmd.page)}…</p>`}); return navigate(cmd.page);
       default: return fill(entry,{tone:"clarification",html:`<p>I don't know the command <code>${esc(cmd.text||question)}</code>.</p>`+commandsHtml()});
@@ -247,6 +270,7 @@ async function refresh(full=true) {
   if(accounts&&(view==="data"||(view==="overview"&&roles(state,"reviewer"))))requests.sources=api("/sources");
   if(roles(state,"reviewer")&&["data","overview","activity"].includes(view))requests.members=get("members",workspace);
   if(["data","overview"].includes(view))requests.access=get("access",workspace);
+  if(view==="datasets")requests.datasets=api("/datasets");
   if(view==="knowledge")loadKnowledge().then(()=>state.view==="knowledge"&&keepTyping(()=>render()));
   if(roles(state,"reviewer","approver","curator")&&view==="curator"){
     requests.proposals=get("curator/proposals",workspace);requests.evaluations=get("curator/evaluations",workspace);
@@ -261,7 +285,7 @@ async function refresh(full=true) {
       if(item.reason.status!==403)state.error=item.reason.message;
     } else {
       const value=item.value;
-      state[key]=["activity","tokens","sources","members","access","evaluation"].includes(key)?value:key==="glossary"?value.entries||[]:value[key]||value.records||[];
+      state[key]=["activity","tokens","sources","members","access","evaluation","datasets"].includes(key)?value:key==="glossary"?value.entries||[]:value[key]||value.records||[];
       if(key==="proposals")state.proposals=latestVersions(state.proposals);
     }
   }
@@ -490,7 +514,61 @@ const actions={
     state.subscriptions=state.subscriptions.filter(s=>s.id!==el.dataset.id);render();notify("Scheduled report removed.");
   },
   "close-dialog"(){closeDialog();},
-  "cmd-cancel"(el){const e=state.turns.find(t=>t.id===el.dataset.entry);if(e)fill(e.local&&e,{html:"<p>Cancelled. Nothing was changed.</p>",tone:null,title:null});},
+  async "dataset-create"(el){
+    const e=state.turns.find(t=>t.id===el.dataset.entry)||(state.datasetDraft?.id===el.dataset.entry?state.datasetDraft:null);if(!e)return;
+    const name=document.querySelector(`.dataset-name[data-entry="${el.dataset.entry}"] input`)?.value?.trim()||e.data.spec.name;
+    el.disabled=true;el.querySelector("span")&&(el.querySelector("span").textContent="Building…");
+    try{
+      const made=await api("/datasets",{spec:{...e.data.spec,name}});
+      state.session=await api("/session");setWorkspaceLabels(state.session.workspaces);
+      fill(e,{title:`Built ${made.name}`,tone:"success",html:datasetBuiltHtml(made)});
+      notify(`Dataset ${made.name} created.`);if(state.view==="datasets")refresh(false);
+    }catch(error){el.disabled=false;notify(error.message,"error");}
+  },
+  async "dataset-open"(el){
+    state.session=await api("/session");setWorkspaceLabels(state.session.workspaces);
+    const w=state.session.workspaces.find(x=>x.id===el.dataset.workspace||x.route_id===el.dataset.workspace);
+    if(!w){notify("That dataset isn't available yet. Try again in a moment.","error");return;}
+    await chooseWorkspace(w.route_id);navigate("ask");
+  },
+  async "dataset-prepare"(el){
+    state.session=await api("/session");setWorkspaceLabels(state.session.workspaces);
+    const w=state.session.workspaces.find(x=>x.id===el.dataset.workspace||x.route_id===el.dataset.workspace);
+    if(!w)return;
+    await chooseWorkspace(w.route_id);navigate("ask");
+    return submit("prepare this dataset for ML","auto");
+  },
+  async "prep-apply"(el){
+    const e=state.turns.find(t=>t.id===el.dataset.entry);if(!e)return;
+    el.disabled=true;
+    try{
+      const r=e.data.recipe;
+      const out=await api(path("prepare",state.workspace),{table:r.table,target:r.target||null,exclude:r.columns.filter(c=>c.action==="drop"&&/asked/.test(c.why)).map(c=>c.name),test_share:r.test_share||20});
+      fill(e,{title:"ML-ready data created",tone:"success",html:prepDoneHtml(out,state.workspace.id)});
+      notify(`${out.table} created.`);
+    }catch(error){el.disabled=false;notify(error.message,"error");}
+  },
+  "table-csv"(el){
+    const w=state.session.workspaces.find(x=>x.id===el.dataset.workspace||x.route_id===el.dataset.workspace);
+    const link=Object.assign(document.createElement("a"),{href:`/workspace/api/${encode(w?.route_id||el.dataset.workspace)}/csv?table=${encodeURIComponent(el.dataset.table)}`,download:""});
+    link.click();notify("Download started.");
+  },
+  "recipe-download"(el){
+    const w=state.session.workspaces.find(x=>x.id===el.dataset.workspace||x.route_id===el.dataset.workspace);
+    const link=Object.assign(document.createElement("a"),{href:`/workspace/api/${encode(w?.route_id||el.dataset.workspace)}/recipe?table=${encodeURIComponent(el.dataset.table)}`,download:""});
+    link.click();notify("Recipe downloaded.");
+  },
+  "dataset-delete"(el){
+    showDialog("Delete dataset?",`<p>“${esc(el.dataset.name)}”, its prepared tables and its Synapse server will be removed for everyone. The databases it came from are not touched.</p><div class="dialog-actions">${button("Cancel","close-dialog","x")}${button("Delete dataset","confirm-dataset-delete","x","danger",`data-workspace="${esc(el.dataset.workspace)}"`)}</div>`);
+  },
+  async "confirm-dataset-delete"(el){
+    const w=state.session.workspaces.find(x=>x.id===el.dataset.workspace||x.route_id===el.dataset.workspace);
+    await api(`/datasets/${encode(w?.route_id||el.dataset.workspace)}`,undefined,"DELETE");
+    closeDialog();state.session=await api("/session");setWorkspaceLabels(state.session.workspaces);
+    if(state.workspace&&(state.workspace.id===el.dataset.workspace)){await chooseWorkspace(state.session.workspaces[0]?.route_id);}
+    notify("Dataset deleted.");navigate("datasets");
+  },
+  "cmd-cancel"(el){const e=state.turns.find(t=>t.id===el.dataset.entry)||(state.datasetDraft?.id===el.dataset.entry?state.datasetDraft:null);if(e)fill(e.local&&e,{html:"<p>Cancelled. Nothing was changed.</p>",tone:null,title:null});},
   async "cmd-invite"(el){
     await api(`/${encode(state.workspace.route_id)}/members`,{email:el.dataset.email,role:el.dataset.role});
     const e=state.turns.find(t=>t.id===el.dataset.entry);
@@ -608,7 +686,7 @@ document.addEventListener("keydown",event=>{
 });
 document.addEventListener("submit",async event=>{
   const form=event.target;
-  if(!["ask-form","login-form","signup-form","tool-form","recover-form","compare-form","feedback-form","servicenow-form","schedule-form","token-form","source-form","invite-form","rename-form"].includes(form.id))return;
+  if(!["ask-form","login-form","signup-form","tool-form","recover-form","compare-form","feedback-form","servicenow-form","schedule-form","token-form","source-form","invite-form","rename-form","dataset-form","csv-form"].includes(form.id))return;
   event.preventDefault();
   const data=new FormData(form), submitter=event.submitter;
   if(submitter) submitter.disabled=true;
@@ -646,6 +724,24 @@ document.addEventListener("submit",async event=>{
     if(form.id==="tool-form"&&toolControl){
       const {tool,index}=toolControl;
       await executeTool(tool.name,schemaValues(toolShape(tool,index),data));return;
+    }
+    if(form.id==="dataset-form"){
+      const request=String(data.get("request")||"").trim();
+      const out=await api("/datasets/plan",{request});
+      state.datasetDraft={id:uid(),data:out,local:{}};state.datasetDraft.local.html=datasetPlanHtml(state.datasetDraft);
+      render();return;
+    }
+    if(form.id==="csv-form"){
+      const file=data.get("file");
+      if(!file||!file.size)throw new Error("Choose a CSV file.");
+      if(file.size>20*1024*1024)throw new Error("CSV files up to 20 MB.");
+      const made=await api("/datasets/csv",{name:String(data.get("name")||"").trim(),csv:await file.text(),key:String(data.get("key")||"").trim()||null});
+      state.session=await api("/session");setWorkspaceLabels(state.session.workspaces);
+      const host=form.closest(".local-answer");
+      const e=host?state.turns.find(t=>t.local&&host.contains(form)&&t.local.html.includes('id="csv-form"')):null;
+      if(e)fill(e,{title:`Uploaded ${made.name}`,tone:"success",html:datasetBuiltHtml(made)});
+      notify(`Dataset ${made.name} created from the CSV.`);if(state.view==="datasets")refresh(false);
+      return;
     }
     if(form.id==="rename-form"){
       await post(`conversations/${encode(String(data.get("thread")))}`,{title:String(data.get("title")||"").trim()});

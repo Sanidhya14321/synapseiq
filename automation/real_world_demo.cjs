@@ -17,6 +17,9 @@ const shots = resolve("docs/demo/real-world"); fs.mkdirSync(shots, { recursive: 
 const PRIYA = { name: "Priya Shah", email: "priya@chinook.example", password: "chinook-demo-2026" };
 const LEO = { name: "Leo Martins", email: "leo@chinook.example", password: "chinook-analyst-2026" };
 
+const derived = process.env.SYNAPSEIQ_DERIVED_URL || "postgresql://synapseiq@127.0.0.1:55432/synapseiq_derived";
+const dsql = sql => execFileSync("psql", ["-At", "-F", "\t", derived, "-c", sql], { encoding: "utf8" })
+  .trim().split("\n").filter(Boolean).map(line => line.split("\t"));
 const psql = sql => execFileSync("psql", ["-At", "-F", "\t", admin, "-c", sql], { encoding: "utf8" })
   .trim().split("\n").filter(Boolean).map(line => line.split("\t"));
 const numbers = text => (text.match(/-?\d[\d,]*\.?\d*/g) || []).map(n => Number(n.replace(/,/g, "")));
@@ -25,6 +28,7 @@ const contains = (answer, expected) => expected.every(e => numbers(answer).some(
 
 (async () => {
   psql("DROP SCHEMA IF EXISTS royalties CASCADE");
+  try { dsql("DROP SCHEMA IF EXISTS ds_customer_360 CASCADE"); } catch { /* the managed database is created on first use */ }
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await context.addInitScript(() => localStorage.setItem("synapseiq:answerStyle", "table"));  // checks read the table
@@ -119,6 +123,57 @@ const contains = (answer, expected) => expected.every(e => numbers(answer).some(
   await page.getByLabel("MCP client configuration").waitFor({ timeout: 10000 }).catch(() => {});
   await page.addStyleTag({ content: '[aria-label="MCP client configuration"], .token-reveal pre, .token-reveal code { filter: blur(5px); }' });
   await shot("11-ai-tools");
+
+  // 4b. A second real database, combined with Chinook into a new dataset, then prepared for machine learning.
+  await nav("Data & team");
+  await page.getByLabel("Data source name").fill("World Bank");
+  await page.getByLabel("Connection URL").fill("postgresql://worldbank_reader@127.0.0.1:55432/worldbank");
+  await page.getByRole("button", { name: "Connect database" }).click();
+  await box().waitFor({ timeout: 60000 });
+  const command = async (question, done) => {
+    await page.waitForTimeout(pace);
+    await box().fill(question); await page.getByRole("button", { name: "Send question" }).click();
+    const turn = page.locator(".turn").last();
+    await turn.getByText(done).first().waitFor({ timeout: 240000 }); await page.waitForTimeout(500); return turn;
+  };
+  const combine = "Combine customer from Chinook with the total invoice amount per customer and the 2024 population from World Bank by country, called Customer 360";
+  const plan = await command(combine, /Create dataset/);
+  const planText = await plan.innerText();
+  await shot("15-dataset-plan", plan);
+  await plan.getByRole("button", { name: "Create dataset" }).click();
+  await plan.getByText(/is ready/).waitFor({ timeout: 300000 });
+  await shot("16-dataset-built", plan);
+  const built = dsql("SELECT count(*), round(sum(total_invoice_amount)::numeric, 2), count(population) FROM ds_customer_360.customer_360")[0].map(Number);
+  const wbNames = new Set(execFileSync("psql", ["-At", admin.replace(/\/chinook$/, "/worldbank"), "-c",
+    "SELECT country_name FROM population WHERE year = 2024"], { encoding: "utf8" }).trim().split("\n"));
+  const expectMatched = psql("SELECT country FROM customer").flat().filter(c => wbNames.has(c)).length;  // ground truth
+  const matched = expectMatched === built[2];
+  record({ id: "rw-15", step: "Combine two databases", kind: "dataset", question: combine,
+           shows: "Chinook customers + invoice totals per customer + World Bank 2024 population, joined into a new dataset with its own key and Synapse server" },
+         built[0] === 59 && Math.abs(built[1] - 2328.6) < 0.01 && planText.includes(`${expectMatched} of 59`) && matched,
+         `${built[0]} rows, invoice total ${built[1]}, population matched for ${built[2]} customers`, { expected: [59, 2328.6, expectMatched] });
+  await plan.getByRole("button", { name: "Open and ask about it" }).click();
+  await box().waitFor(); await page.waitForTimeout(3000);
+  const prepQ = "Prepare this dataset for ML predicting total invoice amount";
+  const prep = await command(prepQ, /^Create .*_ml$/);
+  await shot("17-ml-plan", prep);
+  await prep.getByRole("button", { name: /^Create .*_ml$/ }).click();
+  await prep.getByText(/^Wrote /).waitFor({ timeout: 300000 });
+  await shot("18-ml-ready", prep);
+  const ml = dsql("SELECT count(*), count(*) FILTER (WHERE split='train'), count(*) FILTER (WHERE population IS NULL), " +
+                  "count(*) FILTER (WHERE population_was_missing = 1), round(avg(population)::numeric, 6) FROM ds_customer_360.customer_360_ml")[0].map(Number);
+  record({ id: "rw-16", step: "Prepare for machine learning", kind: "dataset", question: prepQ,
+           shows: "Profile, explained recipe, missing population filled and flagged, scaled, one-hot, deterministic train/test split" },
+         ml[0] === 59 && ml[2] === 0 && ml[3] === 59 - expectMatched && Math.abs(ml[4]) < 1e-6 && ml[1] > 40,
+         `${ml[0]} rows, ${ml[1]} train, ${ml[3]} filled-in populations, mean of scaled population ${ml[4]}`, { expected: [59, 0, 59 - expectMatched, 0] });
+  const avgQ = "Average total invoice amount by country";
+  const avg = await ask(avgQ);
+  const truth = truthNumbers(psql("SELECT round(avg(t),2) FROM (SELECT c.customer_id, c.country, sum(i.total) t FROM customer c JOIN invoice i USING (customer_id) GROUP BY 1,2) x GROUP BY country ORDER BY 1 DESC LIMIT 3"));
+  record({ id: "rw-17", step: "Ask the new dataset", kind: "dataset", question: avgQ + " (on Customer 360)",
+           shows: "The new dataset answers like any database, through its Synapse-built server" },
+         contains(await avg.innerText(), truth), await avg.innerText(), { expected: truth });
+  await shot("19-dataset-answer", page.locator(".turn").last());
+  await nav("Datasets"); await page.waitForTimeout(1500); await shot("20-datasets-page");
 
   // 5. Leo signs up with the invited address and lands in Chinook as an analyst.
   await page.getByRole("button", { name: "Sign out" }).click();

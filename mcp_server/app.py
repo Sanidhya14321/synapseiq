@@ -16,6 +16,7 @@ import uuid
 
 import anyio
 from fastapi import FastAPI, Header, Query, Request, Response
+from fastapi.responses import PlainTextResponse, StreamingResponse
 from fastapi.exceptions import RequestValidationError
 from mcp import types
 from mcp.server.lowlevel import NotificationOptions, Server
@@ -29,6 +30,7 @@ from backend import records
 from backend.adapters import FIXTURES, Fixture
 from backend.accounts import Accounts
 from backend.sources import Router, Sources
+from backend.datasets import Datasets, python_recipe
 from backend.auth import TOKEN_PREFIX, TOKEN_ROLES, Auth, PolicyError, identifier, require, token_digest
 from mcp_server.catalog import Catalog, sql_name
 from mcp_server.relationships import RETAIL_VIEWS, sources_allowed
@@ -156,6 +158,26 @@ class LoginRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     email: str = Field(min_length=3, max_length=254)
     password: str = Field(min_length=1, max_length=200)
+
+
+class DatasetSpec(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    spec: dict
+
+
+class CsvImport(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=2, max_length=40)
+    csv: str = Field(min_length=3)
+    key: str | None = Field(default=None, max_length=60)
+
+
+class Prepare(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    table: str = Field(min_length=3, max_length=200)
+    target: str | None = Field(default=None, max_length=128)
+    exclude: list[str] = Field(default_factory=list, max_length=100)
+    test_share: int = Field(default=20, ge=5, le=50)
 
 
 class SourceRequest(BaseModel):
@@ -320,6 +342,7 @@ def create_app(settings=None, adapter=None):
     tools = Tools(catalog, source, store, settings)
     sources = Sources(store, settings, aliases, source, catalog, database, route_id, auth)
     auth.membership_lookup = sources.memberships
+    datasets = Datasets(sources, store, catalog)
     subscriptions = Subscriptions(store, tools, auth)
     rehearsals = Rehearsals(store, auth, settings, Path(os.environ.get(
         "SYNAPSEIQ_FIXTURE_CATALOG", Path(__file__).resolve().parent / "fixtures/catalog.json")))
@@ -502,6 +525,92 @@ def create_app(settings=None, adapter=None):
         key = resolve(workspace)
         sources.disconnect(key, person(request).actor, correlation(request))
         return {"disconnected": key}
+
+    # Datasets: combine owned databases, upload CSV, prepare for ML (backend/datasets.py) ------------------------
+    def owned_by(who):
+        return set(sources.owned(who.actor))
+
+    @app.get("/v1/datasets")
+    async def list_datasets(request: Request):
+        """Your datasets, and the tables of every database you own that can feed a new one."""
+        who = person(request)
+        mine = owned_by(who)
+        return {"enabled": datasets.enabled(), "datasets": datasets.mine(who.actor, mine),
+                "sources": await run_in_threadpool(datasets.catalog_for, sorted(mine))}
+
+    @app.post("/v1/datasets/preview")
+    async def preview_dataset(body: DatasetSpec, request: Request):
+        """Check a dataset spec against your access and show the first rows, row counts and how well joins matched."""
+        who = person(request)
+        store.rate_limit(SPACE_SOURCES, who.actor, "dataset_preview", 30, 30, "dataset_preview")
+        return await run_in_threadpool(datasets.preview, body.spec, owned_by(who))
+
+    @app.post("/v1/datasets")
+    async def create_dataset(body: DatasetSpec, request: Request):
+        """Build the dataset in the managed database and register it as a workspace you own; Synapse builds its server."""
+        who = person(request)
+        store.rate_limit(SPACE_SOURCES, who.actor, "dataset_create", 10, 10, "dataset_create")
+        email = await run_in_threadpool(accounts.email_for, who.actor)
+        return await run_in_threadpool(datasets.create, body.spec, owned_by(who), who.actor, email or who.actor,
+                                       correlation(request))
+
+    @app.post("/v1/datasets/csv")
+    async def import_csv(body: CsvImport, request: Request):
+        """Upload a CSV as a new dataset: columns named and typed, a primary key added, personal columns withheld."""
+        who = person(request)
+        store.rate_limit(SPACE_SOURCES, who.actor, "dataset_create", 10, 10, "dataset_create")
+        email = await run_in_threadpool(accounts.email_for, who.actor)
+        return await run_in_threadpool(datasets.import_csv, body.name, body.csv, body.key, who.actor,
+                                       email or who.actor, correlation(request))
+
+    @app.delete("/v1/datasets/{workspace}")
+    async def delete_dataset(workspace: str, request: Request):
+        key, who = owner(request, workspace)
+        await run_in_threadpool(datasets.remove, key, who.actor, correlation(request))
+        return {"deleted": key}
+
+    @app.get("/v1/workspaces/{workspace}/csv")
+    async def export_table(workspace: str, request: Request, table: str = Query(max_length=200)):
+        """Owners: every non-personal column of one table as CSV (up to SYNAPSEIQ_DATASET_MAX_ROWS rows)."""
+        key, who = owner(request, workspace)
+        store.rate_limit(SPACE_SOURCES, who.actor, "export", 20, 20, "export")
+        withheld = set(settings.get(key, {}).get("pii", {}).get(table, []))
+        rows = await run_in_threadpool(datasets.export_csv, key, table, withheld)
+        name = table.replace(".", "_")
+        return StreamingResponse(rows, media_type="text/csv; charset=utf-8",
+                                 headers={"Content-Disposition": f'attachment; filename="{name}.csv"'})
+
+    @app.get("/v1/workspaces/{workspace}/prepare")
+    async def prepare_plan(workspace: str, request: Request, table: str = Query(max_length=200),
+                           target: str | None = Query(default=None, max_length=128),
+                           exclude: str = Query(default="", max_length=2000)):
+        """Profile a dataset table and propose an explained ML-preparation recipe (nothing is written)."""
+        key, _ = owner(request, workspace)
+        profile = await run_in_threadpool(datasets.profile, key, table)
+        return {"profile": profile, "recipe": datasets.recipe(profile, target or None,
+                                                              [c for c in exclude.split(",") if c])}
+
+    @app.post("/v1/workspaces/{workspace}/prepare")
+    async def prepare_apply(body: Prepare, workspace: str, request: Request):
+        """Apply the recipe (recomputed here, never taken from the client): writes <table>_ml and rebuilds the server."""
+        key, who = owner(request, workspace)
+        store.rate_limit(SPACE_SOURCES, who.actor, "dataset_create", 10, 10, "dataset_create")
+        profile = await run_in_threadpool(datasets.profile, key, body.table)
+        recipe = datasets.recipe(profile, body.target, body.exclude, body.test_share)
+        result = await run_in_threadpool(datasets.apply_recipe, key, recipe, who.actor, correlation(request))
+        sources.forget_columns(key)
+        await run_in_threadpool(sources.build_server, key, who.actor, True)
+        await run_in_threadpool(catalog.refresh, key)
+        return result
+
+    @app.get("/v1/workspaces/{workspace}/recipe", response_class=PlainTextResponse)
+    def recipe_code(workspace: str, request: Request, table: str = Query(max_length=200)):
+        """The fitted preparation recipe for <table>_ml as pandas code."""
+        key, _ = owner(request, workspace)
+        found = datasets.lineage(key) or {}
+        recipe = found.get(f"recipe:{table.split('.', 1)[-1]}")
+        require(recipe, 404, "not_prepared", "That table hasn't been prepared yet.")
+        return python_recipe(recipe)
 
     @app.get("/v1/workspaces/{workspace}/synapse-server")
     def synapse_server(workspace: str, request: Request):

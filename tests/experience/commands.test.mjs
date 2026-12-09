@@ -17,6 +17,18 @@ test("explicit workspace commands are recognised in natural and slash forms", ()
   }
 });
 
+test("dataset building and ML preparation", () => {
+  for (const [q, k] of [["Combine customer from Chinook with population from World Bank", "dataset"],
+    ["merge invoices from store A and store B into one table", "dataset"], ["create a new dataset from customer and invoice", "dataset"],
+    ["Prepare this dataset for ML predicting lifetime value", "prepare"], ["preprocess the whole database", "prepare"],
+    ["clean the data for a machine learning model", "prepare"], ["upload a csv", "upload"], ["show my datasets", "datasets"],
+    ["download the table as csv", "download-table"], ["go to datasets", "go"]]) {
+    assert.equal(kind(q), k, q);
+  }
+  assert.equal(parseCommand("combine customer from Chinook with population").text, "combine customer from Chinook with population");
+  for (const q of ["Total revenue by country and genre", "How many customers joined in 2024", "show customers from Brazil"]) assert.equal(kind(q), null, q);
+});
+
 test("arguments: invite role, schedule cadence, style, page", () => {
   assert.deepEqual(parseCommand("Invite leo@chinook.example as an owner"), {kind: "invite", email: "leo@chinook.example", role: "owner", confirm: true});
   assert.equal(parseCommand("invite a@b.co").role, "analyst");

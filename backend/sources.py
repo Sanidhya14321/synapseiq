@@ -286,30 +286,63 @@ class Sources:
         return [{"workspace": r["id"], "name": r["data"]["name"], "database": r["data"]["display"],
                  "tables": r["data"]["tables"], "pii": r["data"]["settings"]["pii"], "writable": r["data"]["writable"],
                  "created_at": int(r["data"]["created_at"]), "synapse": self.servers.status(r["id"]),
-                 "synapse_activity": self.servers.history(r["id"]), "saved_tools": self.saved_tools(r["id"])}
+                 "synapse_activity": self.servers.history(r["id"]), "saved_tools": self.saved_tools(r["id"]),
+                 "dataset": bool(r["data"].get("dataset"))}
                 for r in self.store.records(SPACE, "sources", latest=True, limit=1000)
                 if r["data"].get("owner") == actor and not r["data"].get("removed") and r["id"] in self.settings]
 
+    def url(self, workspace) -> str:
+        """The decrypted connection URL of a connected workspace (server-side use only; never returned)."""
+        found = self._source(workspace)
+        require(found and not found["data"].get("removed"), 404, "not_connected", "That workspace isn't a connected database.")
+        return self.cipher.decrypt(found["data"]["url"].encode()).decode()
+
+    def columns(self, workspace) -> dict[str, list[tuple[str, str]]]:
+        """Tables and (column, type) of a connected workspace, as its own role sees them; cached for 30 s."""
+        cache = self.__dict__.setdefault("_columns", {})
+        hit = cache.get(workspace)
+        if hit and time.time() - hit[0] < 30:
+            return hit[1]
+        settings = self.settings.get(workspace, {})
+        found = inspect(self.url(workspace), None)["tables"]
+        allowed = set(settings.get("allowed_schemas", [])), set(settings.get("extra_tables", []))
+        tables = {t: cols for t, cols in found.items() if t.split(".", 1)[0] in allowed[0] or t in allowed[1]}
+        cache[workspace] = (time.time(), tables)
+        return tables
+
+    def forget_columns(self, workspace):
+        self.__dict__.setdefault("_columns", {}).pop(workspace, None)
+
+    def owned(self, actor) -> list[str]:
+        """Connected workspaces (databases and datasets) the person owns or co-owns."""
+        roles = self.memberships(actor)
+        return [ws for ws, grant in roles.items() if ws in self.settings and self._source(ws)
+                and "reviewer" in grant.get("roles", [])]
+
     def connect(self, actor, email, name, url, schemas, correlation) -> dict:
-        name = name.strip()
-        require(NAME.fullmatch(name), 422, "invalid_name", "Use 2-40 letters, digits, spaces, dots or dashes.")
         require(url.startswith(("postgresql://", "postgres://")), 422, "invalid_url",
                 "Paste a PostgreSQL connection URL: postgresql://user:password@host:5432/database")
-        require(len(self.mine(actor)) < MAX_SOURCES, 409, "source_limit", f"You can connect up to {MAX_SOURCES} databases.")
+        require(len([s for s in self.mine(actor) if not s.get("dataset")]) < MAX_SOURCES, 409, "source_limit",
+                f"You can connect up to {MAX_SOURCES} databases.")
+        return self.register(actor, email, name, url, schemas, correlation)
+
+    def register(self, actor, email, name, url, schemas, correlation, dataset=False, workspace=None) -> dict:
+        name = name.strip()
+        require(NAME.fullmatch(name), 422, "invalid_name", "Use 2-40 letters, digits, spaces, dots or dashes.")
         try:
             found = inspect(url, schemas or None)
         except psycopg.Error as exc:
             reason = str(exc).splitlines()[0].split("FATAL:")[-1].strip()[:200]
             require(False, 422, "connection_failed", f"Couldn't connect: {reason}")
         require(found["tables"], 422, "no_tables", "Connected, but found no tables this role can read.")
-        base = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")[:32] or "data"
+        base = workspace or re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")[:32] or "data"
         workspace, n = base, 2
         while workspace in self.settings or self.route_id(workspace) in self.aliases:
             workspace, n = f"{base}_{n}", n + 1
         settings = workspace_settings(found["tables"])
         data = {"owner": actor, "name": name, "url": self.cipher.encrypt(url.encode()).decode(), "display": masked(url),
                 "settings": settings, "tables": len(found["tables"]), "writable": bool(found["writable"]),
-                "created_at": time.time()}
+                "created_at": time.time(), "dataset": dataset}
         with self.store.transaction(SPACE) as conn:
             self.store.put(conn, SPACE, "sources", workspace, actor, correlation, data)
             self._set_member(conn, workspace, actor, email, OWNER, actor, correlation)

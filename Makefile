@@ -25,6 +25,7 @@ test: test-curator
 # State (accounts, connected databases, encrypted URLs) persists in .synapseiq/app.
 app:
 	SYNAPSEIQ_UI_AUTH=local SYNAPSEIQ_ACCOUNTS=1 SYNAPSEIQ_DOTENV=1 \
+	SYNAPSEIQ_DERIVED_URL=$(or $(SYNAPSEIQ_DERIVED_URL),postgresql://synapseiq@127.0.0.1:55432/synapseiq_derived) \
 	SYNAPSEIQ_SIGNUP_WORKSPACES='{"retail":{"roles":["reader","sql","analyst"],"owner":false}}' \
 	.venv/curator/bin/python -m automation.dev --state $(or $(STATE),.synapseiq/app) --port-base $(or $(PORT_BASE),8000)
 

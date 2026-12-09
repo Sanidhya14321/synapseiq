@@ -23,7 +23,7 @@ make real-data && make real-data-dev   # real UCI Online Retail II records in lo
 make app                # the product: sign-up, sample workspace, connect databases from the browser (.synapseiq/app)
 make test-product       # Chrome journey against make app: sign up, connect, ask, invite (needs local Postgres)
 make connect URL=postgresql://reader@host/db  # any Postgres: discover, PII, manifest+grants, start on 8260-8262
-make real-world && make real-world-demo  # Chinook music store story, 14 checks vs SQL ground truth (needs make app)
+make real-world && make real-world-demo  # Chinook + World Bank story, 17 checks vs SQL ground truth (needs make app)
 make real-data-check    # with real-data-dev running: answers vs independent ground truth (10 checks)
 make container-up       # same stack in Apple `container` (automation/container.sh); container-down stops it
                         # PORT_BASE=8100 make container-up if 8000-8002 are taken; it prints the test URL exports
@@ -59,3 +59,4 @@ Service contracts are authoritative for interfaces: `agent/CONTRACT.md`, `backen
 
 Ask UX: answers default to text (`ui/web/narrate.js` builds the sentence from result rows; no model call). The preference is stored per browser in `localStorage["synapseiq:answerStyle"]`; browser checks that read table cells set it to `table` via `addInitScript`, and comparisons always render as tables. Conversations are listed from `conversation_index` in the chat journal (`agent/runtime.py` `conversations`/`update_conversation`/`delete_conversation`), owner- and workspace-scoped.
 Chat commands: `ui/web/commands.js` `parseCommand` (anchored phrasings; `tests/experience/commands.test.mjs` pins that data questions are never captured) → `app.js` `runCommand` renders local turns (`entry.local`, not saved to thread history) that reuse the existing actions. Mutations show a confirm card. The Knowledge view (`views.js` `knowledgeHtml`) composes glossary, examples, access and saved tools client-side.
+Datasets (`docs/datasets.md`): `backend/datasets.py` builds combined/CSV/ML-ready tables in `SYNAPSEIQ_DERIVED_URL` (schema `ds_<slug>` per dataset, registered through `Sources.register(dataset=True)` so Synapse builds its server). Specs are validated server-side (owner of every input, no PII, fixed filter/aggregate vocabulary); the LLM (`agent/dataset_planner.py`) only fills the spec. `tests/backend/test_datasets.py` needs `SYNAPSEIQ_TEST_WAREHOUSE` for its Postgres test.

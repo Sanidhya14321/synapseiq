@@ -577,3 +577,16 @@ td[data-origin]:hover,td[data-origin]:focus{background:rgba(37,99,235,.08)}
 .kb-defs dt{font-weight:600}
 .kb-defs dd{margin:0 0 4px;color:var(--muted)}
 .link-btn{background:none;border:0;padding:0;color:var(--ink);text-decoration:underline;text-underline-offset:2px;cursor:pointer;font:inherit}
+
+/* Datasets */
+.ds-steps{margin:8px 0;padding-left:20px;line-height:1.5}
+.ds-steps li{margin-bottom:6px}
+.ds-joins{margin:6px 0 10px}
+.dataset-name label{display:flex;gap:8px;align-items:center;font-weight:600;margin:6px 0 10px}
+.dataset-name input{max-width:320px}
+pre.spec{max-height:280px;overflow:auto;background:color-mix(in srgb,var(--ink) 5%,transparent);padding:10px;border-radius:8px;font-size:12px}
+.inline-form{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.inline-form label{flex:1 1 200px}
+.row-actions{white-space:nowrap}
+#dataset-draft:not(:empty){border-top:1px solid var(--line);padding:16px 20px}
+.pad{padding:16px 20px}
