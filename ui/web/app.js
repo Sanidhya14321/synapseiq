@@ -7,7 +7,7 @@ import {toolForm, toolShape, schemaValues} from "./forms.js";
 const root=document.querySelector("#app"), modal=document.querySelector("#dialog"), toasts=document.querySelector("#toasts");
 const uid=()=>crypto.randomUUID();
 const encode=encodeURIComponent;
-const state={session:null,workspace:null,view:"overview",mobile:false,subscriptions:[],tools:[],jobs:[],approvals:[],proposals:[],evaluations:[],activity:null,audit:[],glossary:[],recommendations:[],curatorTab:"proposals",turns:[],thread:null,mode:"auto",draft:"",optIn:false,askBusy:false,request:null,error:"",loading:true};
+const state={pages:{},session:null,workspace:null,view:"overview",mobile:false,subscriptions:[],tools:[],jobs:[],approvals:[],proposals:[],evaluations:[],activity:null,audit:[],glossary:[],recommendations:[],curatorTab:"proposals",turns:[],thread:null,mode:"auto",draft:"",optIn:false,askBusy:false,request:null,error:"",loading:true};
 let epoch=0, dialogVersion=0, fixture=false, accounts=null, signupMode=false, toolControl=null, drawerFocus=null;
 const storageKey=key=>`synapseiq:${state.session?.actor}:${state.workspace?.route_id}:${key}`;
 function memoryGet(key) { try {return sessionStorage.getItem(storageKey(key));} catch {return null;} }
@@ -91,6 +91,7 @@ function render({focus=false,scroll=false}={}) {
     const loading=state.loading&&!state.tools.length&&["overview","catalog","models"].includes(state.view);
     target.innerHTML=error+(loading?'<div class="loading">Loading the workspace catalog…</div>':viewBuilders[state.view](state));
   }
+  paginate();
   if(focus) target.focus({preventScroll:true});
   if(scroll) window.scrollTo(0,0);
   const messages=document.querySelector("#messages");
@@ -102,6 +103,23 @@ function render({focus=false,scroll=false}={}) {
     const search=document.querySelector("#asset-search"),select=document.querySelector("#schema-filter");
     if(search&&select){search.value=query;select.value=schema;applyFilters();if(prior.id==="asset-search")search.focus();}
   }
+}
+// Client-side pagination for every list table on a page (chat answers keep their own export note).
+const PAGE_SIZES=[10,25,50];
+function paginate(){
+  state.pages=state.pages||{};
+  document.querySelectorAll("#main .table-wrap").forEach((wrap,i)=>{
+    if(wrap.closest("#messages,.doc-article,dialog"))return;
+    const key=`${state.view}:${i}`,rows=[...wrap.querySelectorAll("tbody > tr")].filter(r=>!r.hidden);
+    let bar=wrap.nextElementSibling?.classList?.contains("pager")?wrap.nextElementSibling:null;
+    const p=state.pages[key]||{n:0,size:10};
+    if(rows.length<=PAGE_SIZES[0]){wrap.querySelectorAll("tr.pg-off").forEach(r=>r.classList.remove("pg-off"));bar?.remove();return;}
+    const pages=Math.ceil(rows.length/p.size);p.n=Math.min(p.n,pages-1);state.pages[key]=p;
+    rows.forEach((r,j)=>r.classList.toggle("pg-off",Math.floor(j/p.size)!==p.n));
+    if(!bar){bar=document.createElement("div");bar.className="pager";wrap.after(bar);}
+    const from=p.n*p.size+1,to=Math.min(rows.length,(p.n+1)*p.size);
+    bar.innerHTML=`<label class="pager-size">Rows per page <select data-page-size="${key}" aria-label="Rows per page">${PAGE_SIZES.map(n=>`<option ${n===p.size?"selected":""}>${n}</option>`).join("")}</select></label><span class="pager-count" aria-live="polite">${from}–${to} of ${rows.length}</span><span class="pager-nav"><button type="button" class="icon-btn" data-action="page" data-key="${key}" data-step="-1" aria-label="Previous page" ${p.n===0?"disabled":""}>${icon("right",16)}</button><button type="button" class="icon-btn" data-action="page" data-key="${key}" data-step="1" aria-label="Next page" ${p.n>=pages-1?"disabled":""}>${icon("right",16)}</button></span>`;
+  });
 }
 function navigate(view,{focus=true}={}) {
   if(!Object.hasOwn(views,view))return;
@@ -381,10 +399,12 @@ async function adminRun(suffix,body,label) {
 }
 function applyFilters(){
   const search=document.querySelector("#asset-search"),schema=document.querySelector("#schema-filter"),list=document.querySelector("#asset-list");
-  if(search&&schema&&list)list.innerHTML=filterAssets(state,search.value,schema.value);
+  if(search&&schema&&list){list.innerHTML=filterAssets(state,search.value,schema.value);if(state.pages)for(const k in state.pages)if(k.startsWith("catalog:"))state.pages[k].n=0;paginate();}
 }
 
 const actions={
+  doc(el){state.doc=el.dataset.doc;try{localStorage.setItem("synapseiq:doc",state.doc);}catch{}if(state.view!=="docs")navigate("docs");else{render();window.scrollTo(0,0);document.querySelector(".doc-article h1")?.focus?.();}},
+  page(el){const k=el.dataset.key;const p=state.pages[k]||{n:0,size:10};p.n=Math.max(0,p.n+Number(el.dataset.step));state.pages[k]=p;paginate();},
   nav(el){navigate(el.dataset.view);},
   mobile(){state.mobile=!state.mobile;render();document.querySelector(state.mobile?".nav-link":".mobile-toggle")?.focus();},
   async refresh(){await refresh(true);notify(state.error?"Some workspace data is unavailable.":"Workspace refreshed.",state.error?"error":"ok");},
@@ -733,10 +753,12 @@ document.addEventListener("change",event=>{
 document.addEventListener("input",event=>{
   if(event.target.id==="question")state.draft=event.target.value;
   if(event.target.id==="asset-search")applyFilters();
+  if(event.target.id==="doc-search"){state.docQuery=event.target.value;const pos=event.target.selectionStart;render();const box=document.querySelector("#doc-search");box?.focus();box?.setSelectionRange(pos,pos);}
   if(event.target.id==="conversation-search"){state.conversationQuery=event.target.value;clearTimeout(conversationTimer);conversationTimer=setTimeout(()=>loadConversations(),250);}
 });
 document.addEventListener("change",event=>{
   const field=event.target;
+  if(field.dataset?.pageSize){state.pages[field.dataset.pageSize]={n:0,size:Number(field.value)};paginate();return;}
   if(field.id==="workspace"){
     closeDialog();
     chooseWorkspace(field.value).catch(reportError);
@@ -865,6 +887,7 @@ document.addEventListener("submit",async event=>{
   }finally{if(submitter)submitter.disabled=false;}
 });
 async function boot(){
+  try{state.doc=localStorage.getItem("synapseiq:doc")||undefined;}catch{}
   const requestedView=location.hash.slice(1);
   state.view=Object.hasOwn(views,requestedView)?requestedView:"overview";
   try {const config=await api("/config");fixture=config.fixture;accounts=config.accounts?config:null;state.accountsMode=!!accounts;}
