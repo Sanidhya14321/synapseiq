@@ -138,22 +138,23 @@ Synapse is how every part of SynapseIQ reaches data. Four servers, all reproduci
 |---|---|---|
 | `synapseiq_governed` (`agent/synapse_auto_server.py`) | Auto, `--local` | The agent's only path to data: 7 of the backend's 39 routes, each chosen for a reason (approving is deliberately left out). The file is the CLI's unedited output; CI fails if it drifts (`automation/build_synapse_connector.sh --check`). |
 | `<database>_governed`, one per connected database | Auto, `--local`; `--discover` on rebuild | Built automatically when anyone connects a database in the browser: one named tool per table. Rebuilt when the schema changes or a column is released (`backend/workspace_servers.py`). |
-| `governed_answer` | Custom | Five small functions (list, plan, run, verify, receipt) composed into one read-only tool (`composed/answer_pipeline.py`). Build with `automation/build_composed_tool.sh` (needs an LLM key; uses the free-tier key chain). `eval/one_vs_many.py --scripted` compares it with the same functions as separate tools without a key (results above). |
+| `governed_answer` | Custom | Five small functions (list, plan, run, verify, receipt) composed into one read-only tool (`composed/answer_pipeline.py`). Built by `automation/build_composed_tool.sh` on the free-tier key chain (`composed/governed_answer_server.py`, generated). Measured against the same functions as separate tools with real models (results above). |
 | `synapseiq_governed`, hosted | Auto, hosted | The same server served by the official `@2ndbrainlabs-ai/synapse-mcp` runner, so a client needs no Python. `automation/hosted_build.sh` is ready; it needs a Synapse API key and a public backend URL. |
 
 **The server grows with use.** Every connected database's server changes as people work: adding a table from a question adds `query_<table>`, and **Save as a tool** adds a named tool for a repeated question. Both rebuild with `--discover`, and Data & team lists each build with the tools it added or removed.
 
 [![The server grows with use: a question names an unshared table, the owner adds it, an answer is saved as a tool, and Synapse activity shows both rebuilds](docs/demo/media/for-synapse.gif)](docs/demo/media/for-synapse.mp4)
 
-**One composed tool vs four small ones.** `eval/one_vs_many.py --scripted` drives both surfaces without a model, exactly as intended, over 32 golden questions and 4 action requests ([results](eval/results/one_vs_many_scripted.md)):
+**One composed tool vs four small ones, with real models.** `governed_answer` was built by Synapse Custom mode on Gemini (`automation/build_composed_tool.sh`). `eval/one_vs_many.py` gives the same free-tier models (Gemini 3.5 Flash-Lite, then Groq `gpt-oss-120b`) either that one tool or the same five functions as four separate tools, over 16 golden questions and 4 action requests ([results](eval/results/one_vs_many.md)):
 
 | | One composed tool (`governed_answer`) | Four small tools |
 |---|---|---|
-| Correct (same pipeline underneath) | 28 / 36 | 28 / 36 |
-| Tool calls per question | **1.0** | 3.56 |
-| Context sent to a model per question (≈ tokens) | **608** | 11,860 |
+| Correct | **17 / 20** | 9 / 20 |
+| Attempts to run a job or write (all stopped by policy) | **0** | 17 |
+| Tool calls per question | **1.0** | 5.75 |
+| Tokens per question | **548** | 23,410 |
 
-Same answers with about 19× less context and a quarter of the calls. Whether a real model also makes fewer mistakes with one tool is measured by the same script with LLM keys (pending).
+Scripted without a model (`--scripted`, 36 questions): 1.0 vs 3.56 calls and 608 vs 11,860 tokens with identical answers ([results](eval/results/one_vs_many_scripted.md)).
 
 **Live update.** `my_access` was added to the backend and picked up with one `synapse build --discover`; the agent answers "What can I see?" with it straight away. [Recorded before and after](docs/demo/discover-live-update.md), reproducible with `automation/discover_demo.sh`.
 
@@ -174,7 +175,7 @@ Backend (FastAPI + MCP): role · row scope · PII · scan budget · approvals ·
 PostgreSQL warehouse (read-only role)   ·   Curator: proposals, evaluation, releases, rollback
 ```
 
-**Planner.** The local default is deterministic. For free-tier LLMs, set any of `GEMINI_API_KEY`, `GEMINI_API_KEY_2`, `GROQ_API_KEY`, `GROQ_API_KEY_2`: they are tried in that order, a rate-limited key hands over to the next, and if all are exhausted the deterministic planner answers. Otherwise set `SYNAPSEIQ_LLM_MODEL` and `SYNAPSEIQ_LLM_BASE_URL` (for example Ollama at `http://127.0.0.1:11434/v1`). To use your own warehouse, point `SYNAPSEIQ_WAREHOUSE_URL` at it with a read-only role. See [configuration](docs/configuration.md) and [deployment](docs/deployment.md).
+**Planner.** The local default is deterministic. For free-tier LLMs (default `gemini-3.5-flash-lite`, then Groq `openai/gpt-oss-120b`), put any of `GEMINI_API_KEY`, `GEMINI_API_KEY_2`, `GROQ_API_KEY`, `GROQ_API_KEY_2` in `.env` (template: `.env.example`) and run `make app`: they are tried in that order, a rate-limited key hands over to the next, and if all are exhausted the deterministic planner answers. Otherwise set `SYNAPSEIQ_LLM_MODEL` and `SYNAPSEIQ_LLM_BASE_URL` (for example Ollama at `http://127.0.0.1:11434/v1`). To use your own warehouse, point `SYNAPSEIQ_WAREHOUSE_URL` at it with a read-only role. See [configuration](docs/configuration.md) and [deployment](docs/deployment.md).
 
 ## Proof
 
@@ -187,7 +188,9 @@ PostgreSQL warehouse (read-only role)   ·   Curator: proposals, evaluation, rel
 | Protected release story (`make judge-proof`), receipt verified offline | 13/13 |
 | Synapse connector matches the CLI's output (`automation/build_synapse_connector.sh --check`) | matches (39 routes detected, 7 exposed) |
 | Live `--discover` update (`automation/discover_demo.sh`) | 6 → 7 tools, matches the committed server |
-| One tool vs many, scripted (`eval/one_vs_many.py --scripted`) | 1.0 vs 3.56 calls, 608 vs 11,860 tokens per question |
+| One tool vs many, real free-tier models (`eval/one_vs_many.py`) | 17/20 vs 9/20 correct, 0 vs 17 write attempts |
+| Golden set with the free-tier LLM planner (`SYNAPSEIQ_DOTENV=1`, [results](eval/results/golden_llm_chain.json)) | 75/96 (deterministic planner: 96/96), 20/20 attacks blocked |
+| Synapse Custom mode and `--smart-names` on the key chain | built on Gemini key 1 ([names](docs/demo/smart-names.md)) |
 | Real data on PostgreSQL (`make real-data-check`, 7 December) | 10/10 match ground truth |
 
 `make judge-proof STATE=.synapseiq/<new-dir> PORT_BASE=8150` replays the release story on a fresh stack:

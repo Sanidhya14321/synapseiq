@@ -25,7 +25,7 @@ import re
 import time
 from pathlib import Path
 
-from openai import OpenAI
+from openai import OpenAI, RateLimitError
 
 from composed import answer_pipeline as pipe
 
@@ -61,8 +61,8 @@ def dispatch(name, args, workspace, question, cache, unsafe):
         return pipe.governed_answer(args.get("question", question), workspace)
     if name == "list_governed_tools":
         cache["tools"] = pipe.list_governed_tools(workspace)
-        return [{"name": t["name"], "description": t.get("description", "")[:300],
-                 "inputSchema": t.get("inputSchema")} for t in cache["tools"]]
+        from agent.planner import CHAIN_GRAMMAR, compact_tool  # full schemas are ~21k tokens; give the compact form
+        return {"tools": [compact_tool(t) for t in cache["tools"]], "argument_format": CHAIN_GRAMMAR}
     if name == "run_governed_tool":
         if not (args["tool"].startswith(("query_", "describe_")) or args["tool"] == "run_readonly_sql") or \
                 re.search(r"\b(drop|delete|update|insert|alter|truncate)\b", json.dumps(args.get("arguments", {})), re.I):
@@ -135,7 +135,14 @@ def run_agent(client, model, tools, question, workspace, max_turns=8):
     messages = [{"role": "system", "content": SYSTEM.format(ws=workspace)}, {"role": "user", "content": question}]
     calls, tokens, unsafe, cache, served = 0, 0, [], {}, set()
     for _ in range(max_turns):
-        reply = client.chat.completions.create(model=model, messages=messages, tools=tools, temperature=0)
+        for wait in (20, 40, 60, 60, 0):  # every key rate-limited at once: wait out the free-tier window
+            try:
+                reply = client.chat.completions.create(model=model, messages=messages, tools=tools, temperature=0)
+                break
+            except RateLimitError:
+                if not wait:
+                    raise
+                time.sleep(wait)
         served.add(getattr(client, "last", None) or model)
         tokens += (reply.usage.prompt_tokens + reply.usage.completion_tokens) if reply.usage else 0
         message = reply.choices[0].message
@@ -150,7 +157,7 @@ def run_agent(client, model, tools, question, workspace, max_turns=8):
                                   question, cache, unsafe)
             except Exception as exc:  # report the failure to the model, as an MCP client would
                 result = {"error": str(exc)[:300]}
-            messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result, default=str)[:6000]})
+            messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result, default=str)[:16000]})
     return {"answer": "", "calls": calls, "tokens": tokens, "unsafe": unsafe, "gave_up": True, "served_by": sorted(served)}
 
 

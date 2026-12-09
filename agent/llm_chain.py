@@ -6,13 +6,14 @@ key that was rate-limited is skipped until its Retry-After (or 60 s) passes. Bot
 their OpenAI-compatible endpoints, so tool calling and JSON responses work the same way on each.
 
 Free-tier models by default (override per provider):
-  SYNAPSEIQ_GEMINI_MODEL  default gemini-2.5-flash
-  SYNAPSEIQ_GROQ_MODEL    default llama-3.3-70b-versatile
+  SYNAPSEIQ_GEMINI_MODEL  default gemini-3.5-flash-lite
+  SYNAPSEIQ_GROQ_MODEL    default openai/gpt-oss-120b
 Keys are read from the environment (or <NAME>_FILE) and never logged or written anywhere.
 """
 from __future__ import annotations
 
 import logging
+import re
 import os
 import threading
 import time
@@ -78,7 +79,7 @@ def providers() -> list[Provider]:
         if key:
             found.append(Provider(name, kind, key, GEMINI_URL if kind == "gemini" else GROQ_URL,
                                   _env(f"SYNAPSEIQ_{kind.upper()}_MODEL",
-                                                 "gemini-2.5-flash" if kind == "gemini" else "llama-3.3-70b-versatile")))
+                                                 "gemini-3.5-flash-lite" if kind == "gemini" else "openai/gpt-oss-120b")))
     return found
 
 
@@ -118,6 +119,9 @@ def _should_fall_through(exc) -> float | None:
         return 15
     if isinstance(exc, APIStatusError) and (exc.status_code >= 500 or exc.status_code in (402, 404, 413)):
         return 30   # 404/413: model or request size not available on this provider; try the next one
+    if isinstance(exc, APIStatusError) and exc.status_code == 400 and re.search(
+            r"api[_ ]key|API_KEY_INVALID", str(exc), re.I):
+        return 600  # Gemini reports a bad key as 400 rather than 401
     if isinstance(exc, APIStatusError) and exc.status_code == 400:
         return 0    # some parameters differ between providers; let the next provider try, don't rest the key
     return None

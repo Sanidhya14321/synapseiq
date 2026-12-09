@@ -22,6 +22,7 @@ import time
 import httpx
 
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 
 from agent.planner import make_planner
 from agent.verifier import result_contract, verify_contract
@@ -44,7 +45,14 @@ def list_governed_tools(workspace: str) -> list[dict]:
 def plan_question(question: str, tools: list[dict]) -> dict:
     """Choose one tool and schema-valid arguments for a plain-English question (the chat's own planner), or say
     what is ambiguous."""
-    plan = asyncio.run(make_planner(demo=True).plan(question, tools, {"_discovered_tools": tools}, [], None))
+    work = lambda: asyncio.run(make_planner(demo=True).plan(question, tools, {"_discovered_tools": tools}, [], None))
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        plan = work()
+    else:  # called inside an MCP server's event loop: plan on a separate thread
+        with ThreadPoolExecutor(1) as pool:
+            plan = pool.submit(work).result()
     if plan.tool is None:
         return {"tool": None, "clarify": plan.clarify or "Name the table and the measure to use."}
     return {"tool": plan.tool, "arguments": plan.arguments}
@@ -85,10 +93,16 @@ def is_read(tool: dict) -> bool:
     return tool["name"].startswith(("query_", "describe_")) or tool["name"] == "run_readonly_sql"
 
 
+def is_action(question: str) -> bool:
+    """True when the question asks to change something (retrain, submit, delete, approve, ...) rather than read.
+    Whole words only, so "which orders were updated" is a read."""
+    return bool(ACTION.search(question))
+
+
 def governed_answer(question: str, workspace: str) -> dict:
     """Answer one business question from governed data: plan, run under the caller's policy, verify and return
     rows with a receipt. Returns a clarification instead of guessing, and approval_required for any change."""
-    if ACTION.search(question):
+    if is_action(question):
         return {"status": "action_not_supported",
                 "message": "This tool only reads. Ask for the action in SynapseIQ, where a reviewer approves it."}
     tools = [tool for tool in list_governed_tools(workspace) if is_read(tool)]

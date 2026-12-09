@@ -1,5 +1,6 @@
 import contextvars
 import json
+import logging
 import os
 import re
 from dataclasses import dataclass
@@ -99,6 +100,7 @@ def sql_where(filters, columns=None):
     return " WHERE " + " AND ".join(clauses) if clauses else ""
 
 
+log = logging.getLogger("synapseiq.planner")
 SYSTEM_PROMPT = Path(__file__).with_name("prompts").joinpath("planner.txt").read_text()
 
 
@@ -190,7 +192,7 @@ class AzurePlanner:
         try:
             response = await self.client.chat.completions.create(
                 model=self.deployment, messages=[
-                    {"role": "system", "content": SYSTEM_PROMPT},
+                    {"role": "system", "content": SYSTEM_PROMPT + getattr(self, "grammar", "")},
                     {"role": "user", "content": json.dumps(payload, ensure_ascii=False, default=str)},
                 ], response_format={"type": "json_object"},
             )
@@ -232,6 +234,69 @@ class OpenAICompatiblePlanner(AzurePlanner):
         await self.client.close()
 
 
+CHAIN_GRAMMAR = """Arguments for query_ tools (the compact tool list gives each tool's columns, numeric columns, date columns,
+metric ops and order_by keys):
+{"columns": [col, ...]}  plain rows; or aggregate with
+{"metrics": [{"op": "count"} | {"op": sum|avg|min|max|count_distinct, "column": numeric_col, "alias": "name"}],
+ "group_by": [col, ...],
+ "time_grain": {"column": date_col, "grain": day|week|month|quarter|year},   output column <date_col>_<grain>
+ "filters": [{"column": col, "op": eq|ne|gt|gte|lt|lte, "value": v} | {"column": col, "op": "in", "value": [v, ...]}
+             | {"column": col, "op": is_null|is_not_null}],   dates as "YYYY-MM-DD"
+ "order_by": [{"column": output column or metric alias, "direction": asc|desc}], "limit": n}
+Use only listed column names. Other tools: follow their inputSchema exactly."""
+
+
+def compact_tool(tool: dict) -> dict:
+    """A query_ tool as a few lines instead of its full JSON schema (which spells out every filter per column)."""
+    schema = tool.get("inputSchema") or {}
+    props = schema.get("properties", {})
+    if not tool["name"].startswith("query_") or "columns" not in props:
+        return tool
+    columns = props["columns"].get("items", {}).get("enum", [])
+    types, filter_ops = {}, set()
+    for variant in props.get("filters", {}).get("items", {}).get("oneOf", []):
+        vprops = variant.get("properties", {})
+        column = vprops.get("column", {}).get("const")
+        op = vprops.get("op", {})
+        filter_ops.update(op.get("enum", [op.get("const")] if op.get("const") else []))
+        value = vprops.get("value", {})
+        if column and value.get("type") and value["type"] != "array":
+            types.setdefault(column, value["type"] + (f" {value['format']}" if value.get("format") else ""))
+    metric_ops, numeric = set(), set()
+    for variant in props.get("metrics", {}).get("items", {}).get("oneOf", []):
+        vprops = variant.get("properties", {})
+        op = vprops.get("op", {})
+        ops = op.get("enum", [op.get("const")] if op.get("const") else [])
+        metric_ops.update(ops)
+        column = vprops.get("column", {}).get("const")
+        if column and {"sum", "avg"} & set(ops):
+            numeric.add(column)
+    dates = props.get("time_grain", {}).get("properties", {}).get("column", {}).get("enum", [])
+    order = props.get("order_by", {}).get("items", {}).get("properties", {}).get("field", {})
+    return {"name": tool["name"], "description": (tool.get("description") or "")[:300],
+            "columns": {c: types.get(c, "string") for c in columns}, "numeric_columns": sorted(numeric),
+            "date_columns": dates, "metric_ops": sorted(metric_ops), "filter_ops": sorted(filter_ops),
+            "max_limit": props.get("limit", {}).get("maximum"),
+            **({"order_by_fields": order["enum"]} if order.get("enum") else {})}
+
+
+def schema_problem(plan, tools: list[dict]) -> str | None:
+    """Why the plan's arguments don't fit the chosen tool's full schema, or None."""
+    import jsonschema
+    if plan.tool is None:
+        return None
+    tool = next((t for t in tools if t["name"] == plan.tool), None)
+    if tool is None:
+        return f"unknown tool {plan.tool}; choose one of the listed tools"
+    try:
+        for arguments in [plan.arguments, *(args for _, args in plan.variants)]:
+            jsonschema.validate(arguments, tool.get("inputSchema") or {"type": "object"})
+    except jsonschema.ValidationError as exc:
+        where = "/".join(str(part) for part in exc.absolute_path) or "arguments"
+        return f"{plan.tool} {where}: {exc.message[:300]}"
+    return None
+
+
 class ChainPlanner(AzurePlanner):
     """The same LLM planner over the free-tier key chain: Gemini key 1, Gemini key 2, Groq key 1, Groq key 2
     (agent/llm_chain.py). A rate-limited or failing key hands over to the next one."""
@@ -239,18 +304,30 @@ class ChainPlanner(AzurePlanner):
     def __init__(self, *, http_client=None):
         from agent.llm_chain import AsyncChainClient
         self.deployment = "chain"  # each key uses its own free-tier model
+        self.grammar = "\n" + CHAIN_GRAMMAR
         self.credential = None
         self.client = AsyncChainClient(timeout=float(os.environ.get("SYNAPSEIQ_LLM_TIMEOUT", "30")),
                                        http_client=http_client)
 
     async def plan(self, question, tools, glossary, history, failure):
-        # All four keys limited or down: answer with the deterministic planner rather than fail the question.
-        try:
+        if question.lower().startswith("/tool "):
             return await super().plan(question, tools, glossary, history, failure)
+        # Free tiers cap request size: send compact tools (about a tenth of the full schemas) and the argument format
+        # once, then check the answer against the full schema locally.
+        compact = [compact_tool(tool) for tool in tools]
+        problem = failure
+        try:
+            for _ in range(2):
+                plan = await super().plan(question, compact, glossary, history, problem)
+                problem = schema_problem(plan, tools)
+                if problem is None:
+                    return plan
+                log.info("chain planner arguments rejected locally: %s", problem)
         except ServiceError as exc:
             if exc.code != "planner_unavailable":
                 raise
-            return await DemoPlanner().plan(question, tools, glossary, history, failure)
+        # All keys limited or down, or arguments still invalid: the deterministic planner answers.
+        return await DemoPlanner().plan(question, tools, glossary, history, failure)
 
     async def close(self):
         await self.client.close()

@@ -5,6 +5,13 @@ Notable changes. The format follows [Keep a Changelog](https://keepachangelog.co
 ## [Unreleased]
 
 ### Added
+- Real-key results: Synapse Custom mode built `composed/governed_answer_server.py` on Gemini; `--smart-names` table; one tool vs four with real models (17/20 vs 9/20); golden set with the LLM planner 75/96.
+- Chain planner sends compact tool descriptions (≈2.4k instead of ≈21k tokens; free-tier Groq rejected the full ones with 413) plus the argument format once, checks the arguments against the full schema locally, retries once with the error, then uses the deterministic planner.
+- Default free-tier models: `gemini-3.5-flash-lite` and Groq `openai/gpt-oss-120b` (`llama-3.3-70b-versatile` was retired).
+
+### Fixed
+- Gemini reports an invalid key as 400: the chain now rests that key instead of retrying it on every call.
+- `composed.answer_pipeline.plan_question` no longer calls `asyncio.run` inside an MCP server's event loop; `is_action` is a function so Custom mode can compose the refusal.
 - `eval/one_vs_many.py --scripted`: measures calls and context per tool surface without an LLM key (`eval/results/one_vs_many_scripted.md`).
 - Re-recorded narrated walkthrough with the unlock, save-as-tool and activity scenes; new 30-second clip `docs/demo/media/for-synapse.{mp4,gif}` and stills.
 - **Free-tier LLM key chain** (`agent/llm_chain.py`): Gemini key 1 → Gemini key 2 → Groq key 1 → Groq key 2, through each provider's OpenAI-compatible endpoint (free-tier models by default). Rate limits, quota, auth and server errors fall through to the next key; limited keys rest for their Retry-After; the planner falls back to the deterministic one when all fail. Used by the planner (`ChainPlanner`), `eval/one_vs_many.py` and Synapse model builds (`automation/synapse_chain.py`; Gemini through Synapse's `custom` provider, Groq through `groq`).

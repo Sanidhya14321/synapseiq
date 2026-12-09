@@ -37,7 +37,7 @@ def fake(script, seen):
 def test_order_and_free_tier_defaults(keys):
     chain = providers()
     assert [p.name for p in chain] == ["gemini-1", "gemini-2", "groq-1", "groq-2"]
-    assert {p.model for p in chain} == {"gemini-2.5-flash", "llama-3.3-70b-versatile"}
+    assert {p.model for p in chain} == {"gemini-3.5-flash-lite", "openai/gpt-oss-120b"}
     assert [env["SYNAPSE_LLM_PROVIDER"] for _, env in synapse_envs()] == ["custom", "custom", "groq", "groq"]
 
 
@@ -95,3 +95,37 @@ def test_dotenv_keys_only_when_enabled(tmp_path, monkeypatch):
     assert "OTHER_SECRET" not in llm_chain._dotenv()
     monkeypatch.setenv("GROQ_API_KEY", "from-shell")
     assert llm_chain.providers()[1].key == "from-shell"
+
+
+def test_gemini_bad_key_400_rests_the_key():
+    import httpx
+    from openai import BadRequestError
+    from agent.llm_chain import _should_fall_through
+    request = httpx.Request("POST", "https://example.test")
+    bad_key = BadRequestError("API key not valid. Please pass a valid API key.",
+                              response=httpx.Response(400, request=request), body=None)
+    bad_param = BadRequestError("tool_choice is not supported", response=httpx.Response(400, request=request), body=None)
+    assert _should_fall_through(bad_key) == 600
+    assert _should_fall_through(bad_param) == 0
+
+
+def test_compact_tool_and_local_schema_check():
+    from agent.planner import Plan, compact_tool, schema_problem
+    col = lambda c, t: [{"type": "object", "properties": {"column": {"const": c}, "op": {"enum": ["eq", "gt"]},
+                                                          "value": {"type": t}}}]
+    tool = {"name": "query_orders", "description": "Orders.", "inputSchema": {"type": "object", "additionalProperties": False,
+            "properties": {
+                "columns": {"type": "array", "items": {"enum": ["region", "amount"]}},
+                "group_by": {"type": "array", "items": {"enum": ["region", "amount"]}},
+                "filters": {"type": "array", "items": {"oneOf": col("region", "string") + col("amount", "number")}},
+                "metrics": {"type": "array", "items": {"oneOf": [
+                    {"type": "object", "properties": {"op": {"enum": ["sum", "avg"]}, "column": {"const": "amount"}},
+                     "required": ["op", "column"], "additionalProperties": False}]}}}}}
+    small = compact_tool(tool)
+    assert small["columns"] == {"region": "string", "amount": "number"} and small["numeric_columns"] == ["amount"]
+    assert "inputSchema" not in small and compact_tool({"name": "run_readonly_sql", "inputSchema": {}})["name"]
+    good = Plan("query_orders", {"metrics": [{"op": "sum", "column": "amount"}], "group_by": ["region"]})
+    assert schema_problem(good, [tool]) is None
+    assert "group_by" in schema_problem(Plan("query_orders", {"group_by": ["country"]}), [tool])
+    assert "unknown tool" in schema_problem(Plan("query_nope", {}), [tool])
+    assert schema_problem(Plan(None, {}, "Which?"), [tool]) is None
