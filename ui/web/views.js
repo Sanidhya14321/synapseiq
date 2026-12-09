@@ -5,7 +5,7 @@ import {icon, esc, word, fmt, num, pct, short, prettyDate, badge, empty, button,
 export const views = {
   overview:["Overview","overview"], ask:["Ask Synapse","ask"], catalog:["Data catalog","catalog"],
   models:["Models","models"], jobs:["Pipelines & jobs","jobs"], approvals:["Approvals","approvals"],
-  knowledge:["Knowledge","catalog"], datasets:["Datasets","table"], curator:["Curator","curator"], activity:["Activity","activity"], evaluation:["Evaluation","check"], data:["Data & team","catalog"], integrations:["Integrations","integrations"],
+  knowledge:["Knowledge","catalog"], datasets:["Datasets","table"], guide:["How it works","help"], curator:["Curator","curator"], activity:["Activity","activity"], evaluation:["Evaluation","check"], data:["Data & team","catalog"], integrations:["Integrations","integrations"],
 };
 export const roles = (s, ...wanted) => wanted.some(role=>s.workspace?.roles?.includes(role));
 const packNames=["retail","bfsi"];
@@ -24,13 +24,18 @@ const canCurate = s => roles(s,"curator","reviewer","approver");
 const canReview = s => roles(s,"reviewer","approver");
 
 export function nav(s) {
-  const groups = [["Workspace",["overview","ask","catalog","knowledge","datasets","models"]],["Operations",["jobs","approvals","curator","activity","evaluation"]],["Settings",["data","integrations"]]];
+  const groups = [["Workspace",["overview","ask","catalog","knowledge","datasets","models"]],["Operations",["jobs","approvals","curator","activity","evaluation"]],["Settings",["data","integrations","guide"]]];
   return groups.map(([title,keys])=>`<section class="nav-section"><div>${title}</div>${keys.filter(key=>key!=="curator"||canCurate(s)).map(key=>{
     const [label,glyph]=views[key];
     return `<button type="button" class="nav-link ${s.view===key?"selected":""}" data-action="nav" data-view="${key}" ${s.view===key?'aria-current="page"':""}>${icon(glyph)}<span>${label}</span>${key==="approvals"&&pending(s).length?`<b aria-hidden="true">${pending(s).length}</b>`:""}</button>`;
   }).join("")}</section>`).join("");
 }
 
+// Tabs keep long pages short: one section at a time, remembered per page.
+export function tabs(s, id, list) {
+  const current=s.tabs?.[id]&&list.some(t=>t[0]===s.tabs[id])?s.tabs[id]:list[0][0];
+  return `<div class="tabs" role="tablist" aria-label="${esc(id)}">${list.map(([key,label,,count])=>`<button type="button" role="tab" aria-selected="${key===current}" data-action="tab" data-tabs="${esc(id)}" data-tab="${esc(key)}">${esc(label)}${count!=null?` <span class="kb-count">${num(count)}</span>`:""}</button>`).join("")}</div>${list.find(t=>t[0]===current)[2]}`;
+}
 function heading(title, subtitle, actions="") {
   return `<div class="page-heading"><div><h1>${esc(title)}</h1>${subtitle?`<p>${esc(subtitle)}</p>`:""}</div>${actions?`<div class="page-actions">${actions}</div>`:""}</div>`;
 }
@@ -268,16 +273,20 @@ function synapseActivity(s) {
   const when=t=>prettyDate(new Date(t*1000).toISOString());
   const rows=(src.synapse_activity||[]).map(a=>`<li><b>${a.status==="ready"?(a.rebuild?"Rebuilt with <code>--discover</code>":"Built"):"Build failed"}</b> · ${a.status==="ready"?`${a.tools} tools in ${a.seconds}s`:esc(a.error||"")}${a.added?.length?` · <span class="up">+ ${a.added.map(esc).join(", ")}</span>`:""}${a.removed?.length?` · <span class="down">− ${a.removed.map(esc).join(", ")}</span>`:""} <small class="muted">${esc(when(a.at))}</small></li>`).join("");
   const saved=(src.saved_tools||[]).map(t=>`<li><code>${esc(t.slug)}</code> ${esc(t.question)} ${roles(s,"reviewer")?button("Remove","remove-tool","x","text-btn",`data-slug="${esc(t.slug)}" aria-label="Remove saved tool ${esc(t.slug)}"`):""}</li>`).join("");
-  return panel("Synapse activity",`What the 2nd Brain Labs Synapse CLI built for ${esc(src.name)}.`,
+  return panel("Synapse activity",`What the 2nd Brain Labs Synapse CLI built for ${esc(src.name)}. Builds run locally (synapse build --local), so they don't appear on the 2nd Brain Labs dashboard; every question still goes through this generated server (see “Via 2nd Brain Labs Synapse” on each answer).`,
     `<div class="dialog-body"><ul class="activity-log">${rows||"<li class=\"muted\">No builds yet.</li>"}</ul>`
     +`<h3>Saved tools</h3>${saved?`<ul class="activity-log">${saved}</ul>`:`<p class="muted">On any answer, <b>Save as a tool</b> adds it to this server as a named tool for Claude or Cursor.</p>`}</div>`);
 }
 export function dataTeam(s) {
-  return heading("Data & team","Connect databases, see what's protected, and share access.")
-    + protectedPanel(s) + synapseActivity(s)
-    + panel("Connect a database","Each database becomes its own workspace that you own.",`<div class="dialog-body">${connectForm(false)}</div>`)
-    + panel("Your databases","Only you see this list.",sourceRows(s))
-    + team(s);
+  const mine=(s.sources?.sources||[]);
+  const here=mine.find(x=>x.workspace===s.workspace?.id);
+  return heading("Data & team","Connect databases, see what's protected, share access, and see the tools Synapse built.")
+    + tabs(s,"data",[
+      ["databases","Databases",panel("Your databases","Each database is its own workspace. Only you see this list.",sourceRows(s))+panel("Connect a database","Paste a read-only PostgreSQL URL.",`<div class="dialog-body">${connectForm(false)}</div>`),mine.length],
+      ["tools","Synapse server & saved tools",synapseActivity(s),here?(here.saved_tools||[]).length:null],
+      ["protected","What's protected",protectedPanel(s)],
+      ["team","Team",team(s)],
+    ]);
 }
 // First-run checklist on the overview for workspace owners.
 export function checklist(s) {
@@ -401,7 +410,7 @@ export function datasetPlanHtml(entry) {
     ${preview.key_issue?`<p class="form-error">${esc(preview.key_issue)}</p>`:""}
     <p class="muted">${num(preview.row_count)} rows${preview.sampled?" (estimated from the first 50,000 rows of each input)":""}. First rows:</p>
     ${preview.rows.length?dataTable(preview.rows,"Dataset preview"):"<p>No rows: check the join keys and filters.</p>"}
-    <details class="as-table"><summary>${icon("code",14)} The plan ${planner==="llm"?"the model":"keyword rules"} wrote (checked by the server; no SQL from the model)</summary><pre class="spec">${esc(JSON.stringify(spec,null,2))}</pre></details>
+    <details class="as-table"><summary>${icon("code",14)} ${planner==="builder"?"The plan you built (checked by the server, which writes the SQL)":`The plan ${planner==="llm"?"the model":"keyword rules"} wrote (checked by the server; no SQL from the model)`}</summary><pre class="spec">${esc(JSON.stringify(spec,null,2))}</pre></details>
     <div class="button-row">${button("Create dataset","dataset-create","plus","primary",`data-entry="${esc(entry.id)}"`)}${button("Cancel","cmd-cancel","x","secondary",`data-entry="${esc(entry.id)}"`)}</div>`;
 }
 export function datasetBuiltHtml(made){
@@ -424,17 +433,69 @@ export function prepDoneHtml(out, workspace){
     <details class="as-table"><summary>${icon("table",14)} Feature columns</summary><p>${out.features.map(f=>`<span class="definition-chip">${esc(f)}</span>`).join(" ")}</p></details>
     <div class="button-row">${button("Download ML-ready CSV","table-csv","download","primary",`data-workspace="${esc(workspace)}" data-table="${esc(out.table)}"`)}${button("Download recipe (Python)","recipe-download","code","secondary",`data-workspace="${esc(workspace)}" data-table="${esc(out.table)}"`)}${button("Open and ask about it","dataset-open","ask","secondary",`data-workspace="${esc(workspace)}"`)}</div>`;
 }
+// Visual merge builder: pick tables -> columns -> how to combine -> preview -> what next.
+export function builderHtml(s){
+  const b=s.builder||{step:1,picks:[]}, src=s.datasets?.sources||[];
+  const steps=["Pick tables","Pick columns","How to combine","Preview & create"];
+  const head=`<ol class="stepper">${steps.map((t,i)=>`<li class="${b.step===i+1?"current":b.step>i+1?"done":""}">${i+1}. ${esc(t)}</li>`).join("")}</ol>`;
+  const key=p=>`${p.workspace}|${p.table}`;
+  const nav=(back,next,label="Next")=>`<div class="button-row builder-nav">${back?button("Back","b-step","arrow","secondary",`data-step="${b.step-1}"`):""}${next?button(label,"b-step","arrow","primary",`data-step="${b.step+1}" ${next===true?"":"disabled"}`):""}</div>`;
+  if(!src.length) return head+empty("No databases yet","Connect a database (Data & team) or upload a CSV first.","catalog");
+  if(b.step===1){
+    const done=s.builderDone?`<div class="builder-done"><h3>${icon("check",16)} ${esc(s.builderDone.name)} is ready. What next?</h3>${datasetBuiltHtml(s.builderDone)}</div>`:"";
+    const groups=[...new Set(src.map(x=>x.workspace))];
+    return done+head+`<p class="muted">Choose 1–5 tables from databases you own. Pick two or more to merge them.</p><div class="pick-grid">${groups.map(ws=>{const rows=src.filter(x=>x.workspace===ws);return `<fieldset class="pick-db"><legend>${icon("catalog",15)} ${esc(rows[0].label)}</legend>${rows.map(x=>{const on=b.picks.some(p=>key(p)===key(x));return `<label class="pick${on?" on":""}"><input type="checkbox" data-action="b-pick" data-ws="${esc(x.workspace)}" data-table="${esc(x.table)}" ${on?"checked":""} ${!on&&b.picks.length>=5?"disabled":""}><span><code>${esc(x.table)}</code><small>${num(x.columns.length)} columns${x.withheld.length?` · ${num(x.withheld.length)} withheld`:""}</small></span></label>`;}).join("")}</fieldset>`;}).join("")}</div>`+nav(false,b.picks.length?true:"off");
+  }
+  if(b.step===2){
+    return head+`<p class="muted">Keep the columns you need. For a table with many rows per key (orders, invoices), summarise it per key so the result keeps one row per entity.</p>`+b.picks.map((p,i)=>{const meta=src.find(x=>key(x)===key(p))||{columns:[]};const nums=meta.columns.filter(c=>["integer","bigint","smallint","numeric","real","double precision"].includes(c.type));return `<section class="pick-cols"><h3>${esc(meta.label)} · <code>${esc(p.table)}</code> <small class="muted">as ${esc(p.alias)}</small></h3>
+      <label class="agg-toggle"><input type="checkbox" data-b="agg" data-i="${i}" ${p.agg?"checked":""}> Summarise per key instead of copying rows</label>
+      ${p.agg?`<div class="agg-row"><label>One row per<select data-b="agg_by" data-i="${i}">${meta.columns.map(c=>`<option ${p.agg.by===c.name?"selected":""}>${esc(c.name)}</option>`).join("")}</select></label><label>Calculate<select data-b="agg_op" data-i="${i}">${["sum","count","avg","min","max","count_distinct"].map(o=>`<option value="${o}" ${p.agg.op===o?"selected":""}>${o.replace("_"," ")}</option>`).join("")}</select></label><label>of<select data-b="agg_col" data-i="${i}">${(p.agg.op==="count"?[{name:""}]:[]).concat(p.agg.op==="count_distinct"?meta.columns:nums).map(c=>`<option value="${esc(c.name)}" ${p.agg.col===c.name?"selected":""}>${esc(c.name||"rows")}</option>`).join("")}</select></label><label>Name it<input data-b="agg_as" data-i="${i}" value="${esc(p.agg.as||"")}" maxlength="60"></label></div>`
+      :`<div class="col-chips">${meta.columns.map(c=>`<label class="chip-check"><input type="checkbox" data-b="col" data-i="${i}" value="${esc(c.name)}" ${p.columns.includes(c.name)?"checked":""}> ${esc(c.name)} <small>${esc(c.type.split(" ")[0])}</small></label>`).join("")}${meta.withheld.length?`<span class="muted small">Withheld, never copied: ${meta.withheld.map(esc).join(", ")}</span>`:""}</div>`}</section>`;}).join("")+nav(true,b.picks.every(p=>p.agg||p.columns.length)?true:"off");
+  }
+  const out=p=>p.agg?[p.agg.by,p.agg.as||`${p.agg.op}_${p.agg.col||"rows"}`]:p.columns;
+  if(b.step===3){
+    const multi=b.picks.length>1;
+    return head+(multi?`<div class="segmented big" role="radiogroup" aria-label="Combine">${[["join","Join side by side (match rows on a key)"],["union","Stack rows (same kind of table)"]].map(([v,l])=>`<button type="button" role="radio" aria-checked="${b.combine===v}" data-action="b-set" data-k="combine" data-v="${v}">${l}</button>`).join("")}</div>`:`<p class="muted">One table: it's copied into a new dataset you own, ready to export or prepare for ML.</p>`)
+      +(multi&&b.combine==="join"?b.picks.slice(1).map((p,j)=>{const i=j+1;const left=b.picks.slice(0,i).flatMap(q=>out(q).map(c=>`${q.alias}.${c}`));const right=out(p);const jn=p.join||{};return `<div class="join-row"><b>${esc(p.alias)}</b><select data-b="how" data-i="${i}">${[["left","keep all rows of the first table"],["inner","only rows that match"],["full","all rows of both"]].map(([v,l])=>`<option value="${v}" ${jn.how===v?"selected":""}>${l}</option>`).join("")}</select> where <select data-b="left" data-i="${i}">${left.map(c=>`<option ${jn.left===c?"selected":""}>${esc(c)}</option>`).join("")}</select> = <select data-b="right" data-i="${i}">${right.map(c=>`<option ${jn.right===c?"selected":""}>${esc(c)}</option>`).join("")}</select></div>`;}).join(""):"")
+      +(multi&&b.combine==="union"?`<p class="muted">Columns with the same name are stacked; a <code>source</code> column says where each row came from.</p>`:"")
+      +`<fieldset class="key-choice"><legend>Primary key</legend><label><input type="radio" name="bkey" data-b="key" value="surrogate" ${b.key!=="natural"?"checked":""}> A new id column (1, 2, 3…)</label><label><input type="radio" name="bkey" data-b="key" value="natural" ${b.key==="natural"?"checked":""}> An existing column <select data-b="key_col">${b.picks.flatMap(out).map(c=>`<option ${b.key_col===c?"selected":""}>${esc(c)}</option>`).join("")}</select></label></fieldset>`
+      +nav(true,true,"Preview");
+  }
+  return head+`<div class="builder-name">${button("Refresh preview","b-preview","refresh","secondary")}</div><div id="builder-preview">${b.preview?b.previewHtml:b.error?`<p class="form-error">${esc(b.error)}</p>`:'<p class="muted">Building the preview…</p>'}</div>`+nav(true,false);
+}
 export function datasetsView(s){
   const list=s.datasets?.datasets||[];
   const rows=list.map(d=>`<tr><td><b>${esc(d.name)}</b><br><small class="muted">${esc(d.kind==="csv"?"Uploaded CSV":(d.plan?.inputs||[]).map(i=>i.source).join(" + "))}</small></td><td>${num(d.rows)}</td><td>${(d.prepared||[]).map(p=>`<code>${esc(p.table.split(".").pop())}</code> <small class="muted">${num(p.features)} features</small>`).join("<br>")||'<span class="muted">–</span>'}</td><td>${esc(prettyDate((d.created_at||0)*1000))}</td><td class="row-actions">${button("Ask","dataset-open","ask","text-btn",`data-workspace="${esc(d.workspace)}"`)}${button("Prepare for ML","dataset-prepare","bolt","text-btn",`data-workspace="${esc(d.workspace)}"`)}${button("CSV","table-csv","download","text-btn",`data-workspace="${esc(d.workspace)}" data-table="${esc(d.schema)}.${esc(d.table)}"`)}${button("Delete","dataset-delete","x","text-btn danger",`data-workspace="${esc(d.workspace)}" data-name="${esc(d.name)}"`)}</td></tr>`).join("");
   const disabled=s.datasets&&!s.datasets.enabled;
   return heading("Datasets","Combine databases you own, upload spreadsheets, and prepare data for machine learning. Sources are only read; every dataset becomes its own workspace with a Synapse MCP server.")
     + (disabled?`<section class="panel"><p class="pad">Datasets need a database SynapseIQ can write to. Start the app with <code>make app</code> (it sets <code>SYNAPSEIQ_DERIVED_URL</code>).</p></section>`:"")
-    + panel("Build a dataset","Describe it in plain English. You'll see the plan and the first rows before anything is created.",
-      `<form id="dataset-form" class="dialog-form pad"><label>What should it contain?<textarea name="request" rows="2" maxlength="2000" required placeholder="Combine customer from Chinook with total invoice amount per customer and population from World Bank, called Customer 360"></textarea></label><div class="dialog-actions"><button class="btn primary">Plan it</button></div></form><div id="dataset-draft">${s.datasetDraft?(s.datasetDraft.local?.html||""):""}</div>`)
-    + panel("Upload a CSV","A spreadsheet becomes a dataset: columns named and typed, a primary key added, personal columns withheld.",
-      `<form id="csv-form" class="dialog-form pad inline-form"><label>File<input name="file" type="file" accept=".csv,text/csv" required></label><label>Dataset name<input name="name" maxlength="40" required placeholder="Regions"></label><label>Key column (optional)<input name="key" maxlength="60" placeholder="new id column"></label><div class="dialog-actions"><button class="btn primary">Upload</button></div></form>`)
-    + panel("Your datasets",`${num(list.length)} built`,list.length?`<div class="table-wrap"><table aria-label="Your datasets"><thead><tr><th>Dataset</th><th>Rows</th><th>Prepared for ML</th><th>Created</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`:empty("No datasets yet","Try: “combine customer from Chinook with population from World Bank”, here or in Ask Synapse.","table"));
+    + tabs(s,"datasets",[
+      ["build","Merge tables",`<section class="panel pad builder" id="builder">${builderHtml(s)}</section>`],
+      ["describe","Describe in words",panel("Describe the dataset","Plain English; you'll see the plan and the first rows before anything is created.",
+        `<form id="dataset-form" class="dialog-form pad"><label>What should it contain?<textarea name="request" rows="2" maxlength="2000" required placeholder="Combine customer from Chinook with total invoice amount per customer and population from World Bank, called Customer 360"></textarea></label><div class="dialog-actions"><button class="btn primary">Plan it</button></div></form><div id="dataset-draft">${s.datasetDraft?(s.datasetDraft.local?.html||""):""}</div>`)],
+      ["csv","Upload CSV",panel("Upload a CSV","A spreadsheet becomes a dataset: columns named and typed, a primary key added, personal columns withheld.",
+        `<form id="csv-form" class="dialog-form pad inline-form"><label>File<input name="file" type="file" accept=".csv,text/csv" required></label><label>Dataset name<input name="name" maxlength="40" required placeholder="Regions"></label><label>Key column (optional)<input name="key" maxlength="60" placeholder="new id column"></label><div class="dialog-actions"><button class="btn primary">Upload</button></div></form>`)],
+      ["mine","Your datasets",panel("Your datasets","Export as CSV, prepare for ML, ask about it, or delete.",list.length?`<div class="table-wrap"><table aria-label="Your datasets"><thead><tr><th>Dataset</th><th>Rows</th><th>Prepared for ML</th><th>Created</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`:empty("No datasets yet","Merge tables or upload a CSV to make one.","table")),list.length],
+    ]);
+}
+export function guideView(s) {
+  const items=[
+    ["ask","Ask Synapse","Everyone","Ask questions in plain English. Each answer is a sentence or a table, with the SQL and sources. You can export it, pin it, schedule it, or save it as a tool. Past conversations are on the left; type help to run the dashboard from the chat."],
+    ["catalog","Data catalog","Everyone","Every table you're allowed to read, its columns and where it came from. Run read-only SQL if your role allows."],
+    ["knowledge","Knowledge","Everyone","What this workspace knows in one place: tables, approved definitions, verified queries, saved tools and protected columns. The planner uses the same definitions."],
+    ["datasets","Datasets","Owners","Merge tables from databases you own (join or stack), upload a CSV, then export it as CSV or prepare it for machine learning. Your databases are only read."],
+    ["models","Models","Analysts, operators","Registered ML models: score inputs and check drift. Connected databases don't need models to answer questions."],
+    ["jobs","Pipelines & jobs","Operators","Jobs such as retraining. They run only after a human approves them."],
+    ["approvals","Approvals","Approvers, owners","Anything that changes data or costs compute waits here for a person to decide: jobs, unlocking a table, releasing a column."],
+    ["curator","Curator","Reviewers","Makes answers better over time. When someone marks an answer wrong (and opted in), the Curator proposes a fix: a definition, a verified query or a view. It tests the fix against the evaluation set, a reviewer approves it, and it rolls back automatically if accuracy drops."],
+    ["activity","Activity","Auditors, owners","Catalog changes and the audit trail: who asked or did what, when, with which outcome."],
+    ["evaluation","Evaluation","Everyone","Measured accuracy, safety and the real-world checks, from the result files."],
+    ["data","Data & team","Owners","Connect databases, see what's withheld, invite people, and see the Synapse MCP server and saved tools for each database."],
+    ["integrations","Integrations","Everyone","Tokens and the ready-made MCP configuration for Claude, Cursor and other assistants; Teams, Power BI, ServiceNow."],
+  ];
+  return heading("How SynapseIQ works","What each page is for and who uses it. Everything here can also be done from the chat: type help.")
+    + `<section class="panel"><div class="guide-grid">${items.map(([view,title,who,text])=>`<article class="guide-card"><header><h3>${icon(views[view]?.[1]||"info",16)} ${esc(title)}</h3><small>${esc(who)}</small></header><p>${esc(text)}</p>${button("Open","nav","arrow","text-btn",`data-view="${view}"`)}</article>`).join("")}</div></section>`
+    + panel("How a question becomes an answer","",`<ol class="guide-flow"><li><b>You ask</b> in the chat, or an AI assistant calls a tool.</li><li><b>The planner</b> picks a governed tool: rules first, then the free-tier model if needed.</li><li><b>2nd Brain Labs Synapse</b>: the call goes through the MCP server Synapse generated for this database.</li><li><b>The backend checks policy</b>: your role, row scope, withheld columns, row and cost limits, read-only SQL.</li><li><b>The answer</b> comes back with SQL, sources and an audit record. If something would change data, it waits in Approvals.</li></ol>`);
 }
 export function knowledgeView(s) {
   return heading("Knowledge","Everything this workspace knows, in one place. The planner uses the same definitions and verified queries.",button("Ask about it","nav","ask","primary",'data-view="ask"')+button("Refresh","refresh","refresh"))
@@ -486,18 +547,18 @@ function starterQuestions(s) {
 function conversationList(s) {
   const list=s.conversations||[];
   const when=t=>{const d=new Date(t*1000),now=new Date();return d.toDateString()===now.toDateString()?d.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}):d.toLocaleDateString([], {day:"numeric",month:"short"});};
-  const items=list.map(c=>`<li class="conv${c.thread_id===s.thread?" current":""}"><button class="conv-open" data-action="open-conversation" data-thread="${esc(c.thread_id)}" ${c.thread_id===s.thread?'aria-current="true"':""}><span class="conv-title">${c.pinned?`<span class="pin-dot" title="Pinned">●</span> `:""}${esc(c.title)}</span><small>${esc(when(c.updated))} · ${num(c.turns)} question${c.turns===1?"":"s"}</small></button><details class="conv-menu"><summary aria-label="Options for ${esc(c.title)}">⋯</summary><div class="more-menu">${button("Rename","rename-conversation","ask","text-btn",`data-thread="${esc(c.thread_id)}" data-title="${esc(c.title)}"`)}${button(c.pinned?"Unpin":"Pin to top","pin-conversation","plus","text-btn",`data-thread="${esc(c.thread_id)}" data-pinned="${c.pinned?"0":"1"}"`)}${button("Delete","delete-conversation","x","text-btn danger",`data-thread="${esc(c.thread_id)}" data-title="${esc(c.title)}"`)}</div></details></li>`).join("");
-  return `<aside class="conv-pane" aria-label="Conversations"><div class="conv-head"><strong>Conversations</strong>${button("New","new","plus","secondary small")}</div><label class="search-box conv-search">${icon("search",15)}<input id="conversation-search" type="search" placeholder="Search conversations" aria-label="Search conversations" value="${esc(s.conversationQuery||"")}"></label>${list.length?`<ul class="conv-list">${items}</ul>`:`<p class="muted conv-empty">${s.conversationQuery?"No conversations match.":"Your conversations appear here. Each one keeps its questions, answers and SQL."}</p>`}<div class="conv-foot">${button("Open by recovery code","recover","clock","text-btn")}</div></aside>`;
+  const items=list.map(c=>`<li class="conv${c.thread_id===s.thread?" current":""}"><button class="conv-open" data-action="open-conversation" data-thread="${esc(c.thread_id)}" ${c.thread_id===s.thread?'aria-current="true"':""}><span class="conv-title">${c.pinned?`<span class="pin-dot" title="Pinned">●</span> `:""}${esc(c.title)}</span><small>${esc(when(c.updated))} · ${num(c.turns)} question${c.turns===1?"":"s"}</small></button><details class="conv-menu"><summary aria-label="Options for ${esc(c.title)}">⋯</summary><div class="more-menu">${button("Summarize","summarize-conversation","ask","text-btn",`data-thread="${esc(c.thread_id)}" data-title="${esc(c.title)}"`)}${button("Rename","rename-conversation","ask","text-btn",`data-thread="${esc(c.thread_id)}" data-title="${esc(c.title)}"`)}${button(c.pinned?"Unpin":"Pin to top","pin-conversation","plus","text-btn",`data-thread="${esc(c.thread_id)}" data-pinned="${c.pinned?"0":"1"}"`)}${button("Delete","delete-conversation","x","text-btn danger",`data-thread="${esc(c.thread_id)}" data-title="${esc(c.title)}"`)}</div></details></li>`).join("");
+  return `<aside class="conv-pane" aria-label="Conversations"><div class="conv-head"><strong>Conversations</strong>${button("New","new","plus","secondary small")}</div><label class="search-box conv-search">${icon("search",15)}<input id="conversation-search" type="search" placeholder="Search conversations" aria-label="Search conversations" value="${esc(s.conversationQuery||"")}"></label>${list.length?`<ul class="conv-list">${items}</ul>`:`<p class="muted conv-empty">${s.conversationQuery?"No conversations match.":"Your conversations appear here. Each one keeps its questions, answers and SQL."}</p>`}<div class="conv-foot"><small class="muted">Click a conversation to open it. ⋯ to summarize, rename, pin or delete.</small></div></aside>`;
 }
-export function summaryHtml(s) {
-  const sum=summarize(s.turns);
+export function summaryHtml(s, turns=s.turns) {
+  const sum=summarize(turns);
   return `<p><strong>${esc(sum.headline)}</strong></p>${sum.findings.length?`<h3>What we found</h3><ul class="summary-list">${sum.findings.map(f=>`<li><b>${esc(f.question)}</b>: ${esc(f.text)}</li>`).join("")}</ul>`:""}${sum.notes.length?`<h3>Needs attention</h3><ul class="summary-list">${sum.notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul>`:""}${sum.tables.length?`<p class="muted">Sources: ${sum.tables.map(t=>`<code>${esc(t)}</code>`).join(", ")}</p>`:""}`;
 }
 export function askView(s) {
   const has=s.turns.some(e=>e.turn);
-  return heading("Ask Synapse","Ask in plain English. Answers come from your approved data, with the SQL and sources attached.",
-    (s.session.workspaces.length>1?button("Compare workspaces","compare","compare"):"")+(has?button("Summarize","summarize","ask")+button("Download","download-conversation","download"):"")+button("New conversation","new","plus","primary"))
-    + `<div class="ask-layout">${conversationList(s)}<section class="panel chat-pane"><div id="messages" class="messages" aria-live="polite">${s.turns.length?s.turns.map(e=>chatTurn(e,s)).join(""):`<div class="chat-welcome"><img src="/workspace/assets/mark.svg" alt=""><h2>What would you like to explore?</h2><p>Ask a question about a dataset, metric, or model. Pick one below or type your own.</p><ol class="how-steps"><li><b>Ask</b> in your own words, for example "revenue by country".</li><li><b>Read</b> the answer as text or a table; hover a number to see where it came from.</li><li><b>Share</b> it: export CSV, pin it, schedule it, or save it as a tool for Claude.</li></ol><p class="muted">The chat runs the workspace too: try <button class="link-btn" data-action="choose" data-question="help">help</button>, <button class="link-btn" data-action="choose" data-question="knowledge">knowledge</button> or <button class="link-btn" data-action="choose" data-question="show approvals">show approvals</button>.</p><div class="suggestions">${starterQuestions(s).map(([glyph,label,q])=>`<button data-action="suggest" data-question="${esc(q)}">${icon(glyph,18)}<span>${esc(label)}</span>${icon("diagonal",14)}</button>`).join("")}</div></div>`}</div>
+  return `<div class="ask-head">`+heading("Ask Synapse","",
+    (s.session.workspaces.length>1?button("Compare workspaces","compare","compare"):"")+(has?button("Summarize","summarize","ask")+button("Download","download-conversation","download"):"")+button("New conversation","new","plus","primary")+`<button type="button" class="btn secondary" data-action="toggle-conversations" aria-pressed="${s.hideConversations?"false":"true"}">${icon("menu",16)}<span>${s.hideConversations?"Show":"Hide"} history</span></button>`)+`</div>`
+    + `<div class="ask-layout${s.hideConversations?" no-history":""}">${conversationList(s)}<section class="panel chat-pane"><div id="messages" class="messages" aria-live="polite">${s.turns.length?s.turns.map(e=>chatTurn(e,s)).join(""):`<div class="chat-welcome"><img src="/workspace/assets/mark.svg" alt=""><h2>What would you like to explore?</h2><p>Ask a question about a dataset, metric, or model. Pick one below or type your own.</p><ol class="how-steps"><li><b>Ask</b> in your own words, for example "revenue by country".</li><li><b>Read</b> the answer as text or a table; hover a number to see where it came from.</li><li><b>Share</b> it: export CSV, pin it, schedule it, or save it as a tool for Claude.</li></ol><p class="muted">The chat runs the workspace too: try <button class="link-btn" data-action="choose" data-question="help">help</button>, <button class="link-btn" data-action="choose" data-question="knowledge">knowledge</button> or <button class="link-btn" data-action="choose" data-question="show approvals">show approvals</button>.</p><div class="suggestions">${starterQuestions(s).map(([glyph,label,q])=>`<button data-action="suggest" data-question="${esc(q)}">${icon(glyph,18)}<span>${esc(label)}</span>${icon("diagonal",14)}</button>`).join("")}</div></div>`}</div>
     <form id="ask-form" class="composer"><label class="sr-only" for="question">Ask a question</label><textarea id="question" name="question" rows="2" maxlength="4000" placeholder="Ask about your data…" ${s.askBusy?"disabled":""}>${esc(s.draft||"")}</textarea><div class="composer-row"><div><select name="mode" aria-label="How to answer" title="Automatic picks the safest tool. Typed tools only use reviewed tools; SQL writes one read-only query."><option value="auto" ${s.mode==="auto"?"selected":""}>Automatic (recommended)</option><option value="typed" ${s.mode==="typed"?"selected":""}>Reviewed tools only</option><option value="sql" ${s.mode==="sql"?"selected":""}>Read-only SQL</option></select><div class="segmented" role="radiogroup" aria-label="Answer as">${[["text","Text"],["table","Table"]].map(([v,l])=>`<button type="button" role="radio" aria-checked="${(s.answerStyle||"text")===v}" data-action="answer-style" data-style="${v}">${l}</button>`).join("")}</div><label class="opt-in"><input name="contribute" type="checkbox" ${s.optIn?"checked":""}> <span title="If an answer is wrong, the Curator can learn from this conversation. Off by default.">Help improve answers</span></label></div><div class="send-group">${(window.SpeechRecognition||window.webkitSpeechRecognition)?`<button type="button" class="mic${s.listening?" listening":""}" data-action="voice" aria-label="${s.listening?"Stop listening":"Ask by voice"}" aria-pressed="${s.listening?"true":"false"}" ${s.askBusy?"disabled":""}>${icon("mic",20)}</button>`:""}<button class="send" aria-label="Send question" ${s.askBusy?"disabled":""}>${icon("send",20)}</button></div></div><p class="composer-hint">Enter to send · Shift+Enter for a new line · Text answers keep the full table and CSV export one click away.</p></form></section></div>`;
 }
 
@@ -522,4 +583,4 @@ function evaluationView(s) {
     + panel("One composed tool vs four small ones","The same free-tier models given either one Synapse-built tool or the same functions as separate tools.",`<div class="dialog-body">${ovm(e.one_vs_many,"Real models")||'<p class="muted">Not run yet.</p>'}${ovm(e.one_vs_many_scripted,"Scripted, no model")}</div>`)
     + panel("Release safety","Protected metric views are rehearsed before a second reviewer approves them.",`<div class="dialog-body">${rel||'<p class="muted">No receipt.</p>'}</div>`);
 }
-export const viewBuilders={datasets:datasetsView,knowledge:knowledgeView,evaluation:evaluationView,overview,ask:askView,catalog,models:modelView,jobs,approvals,curator,activity:activityView,data:dataTeam,integrations};
+export const viewBuilders={guide:guideView,datasets:datasetsView,knowledge:knowledgeView,evaluation:evaluationView,overview,ask:askView,catalog,models:modelView,jobs,approvals,curator,activity:activityView,data:dataTeam,integrations};

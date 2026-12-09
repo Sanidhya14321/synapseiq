@@ -62,6 +62,7 @@ const contains = (answer, expected) => expected.every(e => numbers(answer).some(
   // 1. Priya signs up and connects the replica.
   await signUp(PRIYA); await shot("02-overview-empty");
   await nav("Data & team");
+  await page.getByRole("tab", { name: /^Databases/ }).click(); 
   await page.getByLabel("Data source name").fill("Chinook");
   await page.getByLabel("Connection URL").fill(reader);
   await shot("03-connect");
@@ -69,6 +70,7 @@ const contains = (answer, expected) => expected.every(e => numbers(answer).some(
   await box().waitFor({ timeout: 60000 });
   await nav("Data & team");
   await page.getByRole("table", { name: "Connected databases" }).getByText(/tools:/).waitFor({ timeout: 180000 });
+  await page.getByRole("tab", { name: /^What's protected/ }).click(); 
   await shot("04-protected-and-synapse", page.locator("main"));
   await nav("Ask Synapse");
 
@@ -112,8 +114,10 @@ const contains = (answer, expected) => expected.every(e => numbers(answer).some(
   await nav("Data & team");
   await page.getByText("amount_by_status").first().waitFor({ timeout: 1 }).catch(() => {});
   await page.getByText("query_artist_payouts").first().waitFor({ timeout: 180000 }).catch(() => {});
+  await page.getByRole("tab", { name: /^Synapse server/ }).click(); 
   await page.getByText("Synapse activity", { exact: true }).scrollIntoViewIfNeeded();
   await shot("09-synapse-activity");
+  await page.getByRole("tab", { name: /^Team/ }).click(); 
   await page.getByLabel("Invite email").fill(LEO.email);
   await page.getByRole("button", { name: "Invite", exact: true }).click();
   await page.getByRole("table", { name: "Members" }).getByText(LEO.email).waitFor();
@@ -126,6 +130,7 @@ const contains = (answer, expected) => expected.every(e => numbers(answer).some(
 
   // 4b. A second real database, combined with Chinook into a new dataset, then prepared for machine learning.
   await nav("Data & team");
+  await page.getByRole("tab", { name: /^Databases/ }).click(); 
   await page.getByLabel("Data source name").fill("World Bank");
   await page.getByLabel("Connection URL").fill("postgresql://worldbank_reader@127.0.0.1:55432/worldbank");
   await page.getByRole("button", { name: "Connect database" }).click();

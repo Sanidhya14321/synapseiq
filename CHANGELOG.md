@@ -4,6 +4,14 @@ Notable changes. The format follows [Keep a Changelog](https://keepachangelog.co
 
 
 
+
+## Unreleased: UX pass
+
+- Datasets page: a 4-step merge builder (pick tables from any owned databases → pick columns or summarise per key → join or stack, choose the key → preview), ending with next steps (ask, prepare for ML, download CSV). Tabs for builder, describe in words, CSV upload and your datasets.
+- Tabs on Data & team (Databases, Synapse server & saved tools, What's protected, Team) instead of one long page; the save-tool message says where the tool lives.
+- "How it works" page: what each page (Curator, Approvals, Models, …) is for and who uses it, and how a question becomes an answer.
+- Ask: compact header, collapsible history, Summarize in each conversation's menu, text answers by default.
+
 ## Unreleased: datasets (combine databases, CSV, ML preparation)
 
 - Combine tables from databases you own into a new dataset by asking in the chat. Inputs can be filtered or aggregated; they're joined on keys or stacked (union), and get a new surrogate key or a checked natural key. The model fills a spec; the server validates every name against your access, refuses personal columns, writes the SQL, and previews row counts and join match rates first. See `backend/datasets.py`, `agent/dataset_planner.py` and `docs/datasets.md`.

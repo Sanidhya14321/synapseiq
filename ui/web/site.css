@@ -590,3 +590,54 @@ pre.spec{max-height:280px;overflow:auto;background:color-mix(in srgb,var(--ink) 
 .row-actions{white-space:nowrap}
 #dataset-draft:not(:empty){border-top:1px solid var(--line);padding:16px 20px}
 .pad{padding:16px 20px}
+
+/* Tabs: one section at a time instead of long scrolling pages */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 0 0 16px; overflow-x: auto; }
+.tabs [role=tab] { background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 14px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.tabs [role=tab][aria-selected=true] { color: var(--ink, #111); border-bottom-color: currentColor; }
+/* Ask: compact header, collapsible history, answers get the height */
+.ask-head .page-head { margin-bottom: 8px; }
+.ask-head .page-head p:empty { display: none; }
+.ask-layout.no-history { grid-template-columns: 1fr !important; }
+.ask-layout.no-history .conversations { display: none; }
+/* Guide page */
+.guide-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; padding: 16px; }
+.guide-card { border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.guide-card header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.guide-card h3 { font-size: 14px; display: flex; align-items: center; gap: 6px; }
+.guide-card small { color: var(--muted); font-size: 11px; }
+.guide-card p { font-size: 13px; color: var(--muted); flex: 1; }
+.guide-flow { padding: 16px 20px 16px 40px; display: grid; gap: 6px; font-size: 14px; }
+/* Merge builder */
+.builder.pad { padding: 18px 20px; }
+.stepper { display: flex; gap: 8px; list-style: none; padding: 0; margin: 0 0 14px; flex-wrap: wrap; }
+.stepper li { padding: 6px 12px; border-radius: 999px; background: var(--soft, #f3f4f6); font-size: 13px; color: var(--muted); }
+.stepper li.current { background: var(--ink, #111); color: #fff; }
+.stepper li.done { color: var(--ink, #111); }
+.pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.pick-db { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; max-height: 320px; overflow: auto; }
+.pick-db legend { font-weight: 700; padding: 0 4px; display: flex; gap: 6px; align-items: center; }
+.pick { display: flex; gap: 8px; align-items: flex-start; padding: 6px; border-radius: 6px; cursor: pointer; }
+.pick.on { background: var(--soft, #f3f4f6); }
+.pick small { display: block; color: var(--muted); font-size: 12px; }
+.pick-cols { border-top: 1px solid var(--line); padding: 12px 0; }
+.pick-cols h3 { font-size: 14px; margin-bottom: 8px; }
+.col-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip-check { border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 13px; display: inline-flex; gap: 5px; align-items: center; }
+.chip-check small { color: var(--muted); }
+.agg-toggle { display: flex; gap: 6px; font-size: 13px; margin-bottom: 8px; }
+.agg-row, .join-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; font-size: 13px; margin: 6px 0; }
+.agg-row label { display: grid; gap: 3px; }
+.join-row select, .agg-row select, .agg-row input, .key-choice select { padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+.segmented.big [role=radio] { padding: 8px 14px; }
+.key-choice { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin: 12px 0; display: grid; gap: 6px; font-size: 13px; }
+.builder-nav { margin-top: 14px; }
+.builder-name { display: flex; gap: 12px; align-items: end; margin-bottom: 10px; }
+.join-row select, .agg-row select, .key-choice select { width: auto; min-width: 160px; }
+.key-choice label { display: flex; gap: 8px; align-items: center; }
+.key-choice input[type=radio], .agg-toggle input, .chip-check input, .pick input { width: auto; height: auto; margin: 0; }
+.builder-done { border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-bottom: 16px; background: var(--soft, #f8f9fa); }
+.builder-done h3 { font-size: 15px; display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+.pick-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.pick-db { min-width: 0; }
+.pick code { overflow-wrap: anywhere; word-break: break-all; }

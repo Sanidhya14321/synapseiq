@@ -77,6 +77,7 @@ async function scene(browser, name, body) {
     await signup("owner", "Maya Rao");
     await caption("Data owners: connect a database in the browser and stay in control of who sees what.", 3200);
     await go("Data & team");
+    await page.getByRole("tab", { name: /^Databases/ }).click(); 
     await type(page.getByLabel("Data source name"), "Billing");
     await type(page.getByLabel("Connection URL"), db);
     await page.getByRole("button", { name: "Connect database" }).click();
@@ -84,8 +85,10 @@ async function scene(browser, name, body) {
     await go("Data & team");
     await scroll(page.getByRole("table", { name: "Connected databases" }));
     await caption("Personal columns (names, emails) were found and withheld automatically. The URL is encrypted.", 3600);
+    await page.getByRole("tab", { name: /^Team/ }).click(); 
     await scroll(page.getByLabel("Invite email"));
     for (const [who, role] of [["sam", "analyst"], ["ana", "analyst"], ["dev", "analyst"]]) {
+      await page.getByRole("tab", { name: /^Team/ }).click(); 
       await type(page.getByLabel("Invite email"), email(who));
       await page.getByLabel("Invite role").selectOption(role);
       await page.getByRole("button", { name: "Invite", exact: true }).click();

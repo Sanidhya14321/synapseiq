@@ -1,7 +1,7 @@
 import {narrate, toMarkdown, summarize} from "./narrate.js";
 import {parseCommand} from "./commands.js";
 import {icon, esc, word, short, prettyDate, empty, button, badge, labelWorkspace, setWorkspaceLabels, toCsv, answerSnapshot, answerChange} from "./ui.js";
-import {summaryHtml, knowledgeHtml, commandsHtml, datasetPlanHtml, datasetBuiltHtml, prepPlanHtml, prepDoneHtml, views, viewBuilders, nav, roles, welcome, filterAssets, datasets, resultBody, approvalDetail, proposalDetail} from "./views.js";
+import {builderHtml, summaryHtml, knowledgeHtml, commandsHtml, datasetPlanHtml, datasetBuiltHtml, prepPlanHtml, prepDoneHtml, views, viewBuilders, nav, roles, welcome, filterAssets, datasets, resultBody, approvalDetail, proposalDetail} from "./views.js";
 import {toolForm, toolShape, schemaValues} from "./forms.js";
 
 const root=document.querySelector("#app"), modal=document.querySelector("#dialog"), toasts=document.querySelector("#toasts");
@@ -120,8 +120,9 @@ async function chooseWorkspace(route) {
   state.thread=memoryGet("thread")||uid();memoryPut("thread",state.thread);
   try{sessionStorage.setItem("synapseiq.lastWorkspace",selected.route_id);}catch{}
   try{state.checklistHidden=localStorage.getItem(storageKey("checklist"))==="hidden";state.asked=localStorage.getItem(storageKey("asked"))==="1";}catch{}
-  try{state.answerStyle=localStorage.getItem(storageKey("answerStyle"))||localStorage.getItem("synapseiq:answerStyle")||"text";}catch{state.answerStyle="text";}
+  try{state.answerStyle=localStorage.getItem(storageKey("answerStyle2"))||localStorage.getItem("synapseiq:answerStyle")||"text";}catch{state.answerStyle="text";}
   state.conversations=[];state.conversationQuery="";
+  try{state.hideConversations=localStorage.getItem("synapseiq:hideConversations")==="1";}catch{}
   render();await Promise.all([refresh(true),loadHistory(current),loadConversations(current)]);
 }
 // The workspace's shared knowledge, gathered from the governed endpoints the caller can already read.
@@ -219,6 +220,17 @@ async function runCommand(cmd,question){
       default: return fill(entry,{tone:"clarification",html:`<p>I don't know the command <code>${esc(cmd.text||question)}</code>.</p>`+commandsHtml()});
     }
   }catch(error){fill(entry,{tone:"error",html:`<p>${esc(error.message)}</p>`});}
+}
+function builderSpec(b){
+  const inputs=b.picks.map((p,i)=>{
+    const item={alias:p.alias,workspace:p.workspace,table:p.table};
+    if(p.agg){const as=p.agg.as||`${p.agg.op}_${p.agg.col||"rows"}`;item.aggregate={group_by:[p.agg.by],metrics:[{op:p.agg.op,...(p.agg.col?{column:p.agg.col}:{}),as}]};}
+    else item.columns=p.columns;
+    if(i&&b.combine!=="union"&&p.join)item.join={how:p.join.how||"left",on:[{left:p.join.left,right:p.join.right}]};
+    return item;
+  });
+  return {name:(b.name||"New dataset").trim(),combine:b.picks.length>1?b.combine||"join":"join",inputs,
+          key:b.key==="natural"&&b.key_col?{type:"natural",columns:[b.key_col]}:{type:"surrogate"}};
 }
 let conversationTimer=null;
 async function loadConversations(current=epoch) {
@@ -465,7 +477,7 @@ const actions={
     const name=prompt("Name this tool (for example: revenue by status). It appears in Claude and Cursor.",entry.question.slice(0,60));
     if(!name)return;
     const made=await api(`/${encode(state.workspace.route_id)}/saved-tools`,{name,question:entry.question,tool:turn.plan.tool,arguments:turn.plan.arguments||{}});
-    notify(`Saved as ${made.slug}. Synapse is rebuilding this database's MCP server with --discover.`);
+    notify(`Saved as ${made.slug}. Find it in Data & team → Synapse server & saved tools, and on the Knowledge page. Synapse is rebuilding the MCP server with --discover.`);
   },
   async "remove-tool"(el){await api(`/${encode(state.workspace.route_id)}/saved-tools/${encode(el.dataset.slug)}`,undefined,"DELETE");await refresh(false);notify("Saved tool removed; Synapse is rebuilding the server.");},
   async "remove-member"(el){await api(`/${encode(state.workspace.route_id)}/members/${encode(el.dataset.id)}`,undefined,"DELETE");await refresh(false);notify("Access removed.");},
@@ -514,14 +526,59 @@ const actions={
     state.subscriptions=state.subscriptions.filter(s=>s.id!==el.dataset.id);render();notify("Scheduled report removed.");
   },
   "close-dialog"(){closeDialog();},
+  tab(el){state.tabs={...(state.tabs||{}),[el.dataset.tabs]:el.dataset.tab};keepTyping(()=>render());},
+  "toggle-conversations"(){state.hideConversations=!state.hideConversations;try{localStorage.setItem("synapseiq:hideConversations",state.hideConversations?"1":"");}catch{}render();},
+  async "summarize-conversation"(el){
+    el.closest("details")?.removeAttribute("open");
+    const data=await get(`threads/${encode(el.dataset.thread)}`,state.workspace);
+    showDialog(`Summary: ${el.dataset.title}`,`<div class="dialog-body summary">${summaryHtml(state,data.turns)}<div class="dialog-actions">${button("Open conversation","open-conversation","ask","primary",`data-thread="${esc(el.dataset.thread)}"`)}</div></div>`);
+  },
+  "b-pick"(el){
+    const b=state.builder||(state.builder={step:1,picks:[]});
+    const k=`${el.dataset.ws}|${el.dataset.table}`, at=b.picks.findIndex(p=>`${p.workspace}|${p.table}`===k);
+    if(at>=0)b.picks.splice(at,1);
+    else{
+      const meta=(state.datasets?.sources||[]).find(x=>x.workspace===el.dataset.ws&&x.table===el.dataset.table);
+      let alias=el.dataset.table.split(".").pop().replace(/[^a-z0-9]/g,"").slice(0,12)||"t";
+      while(b.picks.some(p=>p.alias===alias))alias+=b.picks.length;
+      b.picks.push({workspace:el.dataset.ws,table:el.dataset.table,alias,columns:(meta?.columns||[]).map(c=>c.name)});
+    }
+    b.preview=null;render();
+  },
+  "b-set"(el){const b=state.builder;b[el.dataset.k]=el.dataset.v;b.preview=null;render();},
+  "b-step"(el){
+    const b=state.builder;b.step=Number(el.dataset.step);
+    if(b.step===3){
+      b.combine=b.combine||"join";
+      const outs=p=>p.agg?[p.agg.by,p.agg.as||`${p.agg.op}_${p.agg.col||"rows"}`]:p.columns;
+      b.picks.forEach((p,i)=>{if(!i||p.join)return;
+        const right=outs(p);const left=b.picks.slice(0,i).flatMap(q=>outs(q).map(c=>[q.alias,c]));
+        const pair=left.find(([,c])=>right.includes(c)&&/_id$/.test(c))||left.find(([,c])=>right.includes(c))||left.find(([,c])=>right.some(r=>r.startsWith(c)||c.startsWith(r)));
+        p.join={how:"left",left:pair?`${pair[0]}.${pair[1]}`:`${left[0][0]}.${left[0][1]}`,right:pair?(right.includes(pair[1])?pair[1]:right.find(r=>r.startsWith(pair[1])||pair[1].startsWith(r))):right[0]};});
+    }
+    if(b.step===4){b.name=b.name||b.picks.map(p=>p.table.split(".").pop()).join(" ").replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase()).slice(0,40);render();return actions["b-preview"]();}
+    render();
+  },
+  async "b-preview"(){
+    const b=state.builder;b.preview=null;b.error=null;render();
+    const spec=builderSpec(b);
+    try{
+      const preview=await api("/datasets/preview",{spec});
+      b.entry={id:"builder",data:{spec,preview,planner:"builder"},local:{}};
+      b.preview=preview;b.previewHtml=datasetPlanHtml(b.entry);
+    }catch(error){b.error=error.message;}
+    render();
+  },
   async "dataset-create"(el){
-    const e=state.turns.find(t=>t.id===el.dataset.entry)||(state.datasetDraft?.id===el.dataset.entry?state.datasetDraft:null);if(!e)return;
+    const e=state.turns.find(t=>t.id===el.dataset.entry)||(state.datasetDraft?.id===el.dataset.entry?state.datasetDraft:null)||(el.dataset.entry==="builder"?state.builder?.entry:null);if(!e)return;
+    if(el.dataset.entry==="builder")e.data.spec={...builderSpec(state.builder)};
     const name=document.querySelector(`.dataset-name[data-entry="${el.dataset.entry}"] input`)?.value?.trim()||e.data.spec.name;
     el.disabled=true;el.querySelector("span")&&(el.querySelector("span").textContent="Building…");
     try{
       const made=await api("/datasets",{spec:{...e.data.spec,name}});
       state.session=await api("/session");setWorkspaceLabels(state.session.workspaces);
-      fill(e,{title:`Built ${made.name}`,tone:"success",html:datasetBuiltHtml(made)});
+      if(el.dataset.entry==="builder"){state.builder={step:1,picks:[]};state.builderDone=made;render();}
+      else fill(e,{title:`Built ${made.name}`,tone:"success",html:datasetBuiltHtml(made)});
       notify(`Dataset ${made.name} created.`);if(state.view==="datasets")refresh(false);
     }catch(error){el.disabled=false;notify(error.message,"error");}
   },
@@ -575,7 +632,7 @@ const actions={
     if(e)fill(e,{title:"Invite sent",tone:"success",html:`<p><b>${esc(el.dataset.email)}</b> can sign up at <code>${esc(location.origin)}/</code> and lands here as ${esc(el.dataset.role)}.</p>`});
     notify("Invitation added.");
   },
-  "answer-style"(el){state.answerStyle=el.dataset.style;try{localStorage.setItem(storageKey("answerStyle"),state.answerStyle);localStorage.setItem("synapseiq:answerStyle",state.answerStyle);}catch{}state.turns.forEach(e=>delete e.style);keepTyping(()=>render());},
+  "answer-style"(el){state.answerStyle=el.dataset.style;try{localStorage.setItem(storageKey("answerStyle2"),state.answerStyle);localStorage.setItem("synapseiq:answerStyle",state.answerStyle);}catch{}state.turns.forEach(e=>delete e.style);keepTyping(()=>render());},
   "toggle-style"(el){const entry=getEntry(el.dataset.id);if(!entry)return;entry.style=(entry.style||state.answerStyle||"text")==="text"?"table":"text";keepTyping(()=>render());},
   async "copy-answer"(el){
     const entry=getEntry(el.dataset.id);if(!entry)return;
@@ -658,6 +715,19 @@ document.addEventListener("click",async event=>{
   if(target.tagName==="BUTTON") target.disabled=true;
   try{await actions[target.dataset.action](target);}catch(error){reportError(error);}
   finally{if(target.tagName==="BUTTON")target.disabled=false;}
+});
+document.addEventListener("change",event=>{
+  const el=event.target;if(!el.dataset?.b||!state.builder)return;
+  const b=state.builder,i=Number(el.dataset.i),p=b.picks[i];
+  const k=el.dataset.b;
+  if(k==="col"){p.columns=el.checked?[...new Set([...p.columns,el.value])]:p.columns.filter(c=>c!==el.value);}
+  else if(k==="agg"){const meta=(state.datasets?.sources||[]).find(x=>x.workspace===p.workspace&&x.table===p.table);const num=meta?.columns.find(c=>["numeric","integer","bigint","double precision","real"].includes(c.type)&&!/_id$/.test(c.name));const earlier=new Set(b.picks.slice(0,i).flatMap(q=>q.agg?[q.agg.by]:q.columns));p.agg=el.checked?{by:(meta?.columns.find(c=>/_id$/.test(c.name)&&earlier.has(c.name))||meta?.columns.find(c=>earlier.has(c.name))||meta?.columns.find(c=>/_id$/.test(c.name))||meta?.columns[0])?.name,op:"sum",col:num?.name||"",as:num?`total_${num.name}`:"row_count"}:null;}
+  else if(k.startsWith("agg_")){p.agg[k.slice(4)]=el.value;if(k==="agg_op"&&el.value==="count"){p.agg.col="";}if(k!=="agg_as")p.agg.as=`${p.agg.op==="sum"?"total":p.agg.op}_${p.agg.col||"rows"}`;}
+  else if(["how","left","right"].includes(k)){p.join={...(p.join||{}),[k]:el.value};}
+  else if(k==="key"){b.key=el.value;}
+  else if(k==="key_col"){b.key_col=el.value;b.key="natural";}
+  else if(k==="name"){b.name=el.value;return;}
+  b.preview=null;render();
 });
 document.addEventListener("input",event=>{
   if(event.target.id==="question")state.draft=event.target.value;

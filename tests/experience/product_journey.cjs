@@ -25,6 +25,7 @@ const base = process.env.SYNAPSEIQ_CHAT_URL || "http://127.0.0.1:8402/", out = p
   await page.getByRole("heading", { name: "Workspace overview" }).waitFor({ timeout: 30000 });
   await shot("1-sample");
   await page.getByRole("navigation").getByRole("button", { name: "Data & team" }).click();
+  await page.getByRole("tab", { name: /^Databases/ }).click(); 
   await page.getByLabel("Data source name").fill("Billing "+run.slice(-3));
   await page.getByLabel("Connection URL").fill(db);
   await shot("2-connect");
@@ -36,6 +37,7 @@ const base = process.env.SYNAPSEIQ_CHAT_URL || "http://127.0.0.1:8402/", out = p
   await page.locator(".turn").last().getByRole("table", { name: "Query results" }).waitFor({ timeout: 60000 });
   await shot("4-answer");
   await page.getByRole("navigation").getByRole("button", { name: "Data & team" }).click();
+  await page.getByRole("tab", { name: /^Team/ }).click();
   await page.getByLabel("Invite email").fill(`lee${run}@northwind.example`);
   await page.getByRole("button", { name: "Invite", exact: true }).click();
   await page.getByRole("table", { name: "Members" }).getByText(`lee${run}@northwind.example`).waitFor();

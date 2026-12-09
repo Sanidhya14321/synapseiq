@@ -70,6 +70,7 @@ const run = Date.now().toString(36).slice(-4);
 
   await go("Data & team");
   await caption("Now your own data. Paste a read-only PostgreSQL URL: Supabase, Neon, RDS or self-hosted.", 3200);
+  await page.getByRole("tab", { name: /^Databases/ }).click(); 
   await type(page.getByLabel("Data source name"), "Billing");
   await type(page.getByLabel("Connection URL"), db);
   await page.getByRole("button", { name: "Connect database" }).click();
@@ -102,6 +103,7 @@ const run = Date.now().toString(36).slice(-4);
   await total.getByRole("button", { name: "Save as a tool" }).click();
   await caption("Asked often? Save it as a tool. Claude and Cursor now see amount_by_status in this server.", 4000);
   await pause(3000); await go("Data & team");
+  await page.getByRole("tab", { name: /^Synapse server/ }).click(); 
   const activity = page.getByText("Synapse activity", { exact: true });
   await page.getByText("amount_by_status", { exact: false }).first().waitFor({ timeout: 60000 });
   await scroll(activity);
@@ -120,8 +122,10 @@ const run = Date.now().toString(36).slice(-4);
   await caption("Trends work too: daily, weekly, monthly, quarterly.", 3000);
 
   await go("Data & team");
+  await page.getByRole("tab", { name: /^Team/ }).click(); 
   await scroll(page.getByLabel("Invite email"));
   await caption("Bring the team: invite by email as an analyst or an owner.", 1800);
+  await page.getByRole("tab", { name: /^Team/ }).click(); 
   await type(page.getByLabel("Invite email"), `lee.${run}@northwind.example`);
   await page.getByRole("button", { name: "Invite", exact: true }).click();
   await page.getByRole("table", { name: "Members" }).waitFor();
