@@ -6,6 +6,15 @@ Notable changes. The format follows [Keep a Changelog](https://keepachangelog.co
 
 
 
+
+## Unreleased: datasets verified on real data
+
+- `make datasets-check`: 32 end-to-end checks on real data (Chinook, World Bank, Palmer Penguins) against SQL and pandas ground truth.
+- CSV import treats `NA`, `N/A`, `null`, `NaN`, `?` and `-` as missing. Before, R/pandas exports turned numeric columns into text.
+- ML-ready numbers are rounded to 6 decimals (they were 17-digit floats), in the table and in the pandas recipe.
+- Merge preview warns when the joined table repeats key values (for example one row per year), with the resulting row count.
+- Prepare card offers "What should the model predict?" choices. CSV upload on the Datasets page ends with next steps. Years and IDs show without thousands separators. Fixed a page error after uploading a file.
+
 ## Unreleased: closing the gaps
 
 - Follow-up questions: "only Brazil", "by year instead", "top 5" and "what about Canada" expand from the last answered question (`agent/followup.py`). Each answer shows "Understood as: …" and one-click follow-up chips.

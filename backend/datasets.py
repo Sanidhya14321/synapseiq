@@ -77,6 +77,10 @@ class DatasetError(Exception):
     pass
 
 
+# Spreadsheet exports and R/pandas write missing values in many ways; all of them load as NULL.
+MISSING = {"", "na", "n/a", "#n/a", "null", "none", "nan", "-", "?", "missing"}
+
+
 class Datasets:
     def __init__(self, sources, store, catalog, url: str | None = None, reader_url: str | None = None):
         self.sources, self.store, self.catalog = sources, store, catalog
@@ -378,8 +382,12 @@ class Datasets:
             total, matched = conn.execute(S.SQL(
                 "SELECT count(*), count(*) FILTER (WHERE EXISTS (SELECT 1 FROM {} r WHERE r.{} = l.{})) FROM {} l").format(
                 rt, S.Identifier(rc), S.Identifier(lc), lt)).fetchone()
+            repeats = conn.execute(S.SQL(
+                "SELECT count(*) FILTER (WHERE n > 1), coalesce(max(n), 0) FROM (SELECT count(*) n FROM {} GROUP BY {}) g").format(
+                rt, S.Identifier(rc))).fetchone()
             notes.append({"left": f"{left['label']} · {left['table']}", "right": f"{p['label']} · {p['table']}",
-                          "on": f"{la}.{lc} = {p['alias']}.{rc}", "matched": matched, "total": total})
+                          "on": f"{la}.{lc} = {p['alias']}.{rc}", "matched": matched, "total": total,
+                          "repeated_keys": repeats[0], "max_repeat": repeats[1]})
         return notes
 
     # Preview and create ---------------------------------------------------------------------------------------
@@ -515,7 +523,7 @@ class Datasets:
     @staticmethod
     def infer(rows: list[list[str]]) -> list[str]:
         def kind(values):
-            vals = [v.strip() for v in values if v is not None and v.strip() != ""]
+            vals = [v.strip() for v in values if v is not None and v.strip().lower() not in MISSING]
             if not vals:
                 return "text"
             if all(re.fullmatch(r"[-+]?\d{1,18}", v) for v in vals):
@@ -563,7 +571,7 @@ class Datasets:
         natural = kname in cols
         def cast(v, k):
             v = (v or "").strip()
-            if v == "":
+            if v.lower() in MISSING:
                 return None
             if k == "boolean":
                 return v.lower() in {"true", "yes", "t"}
@@ -748,7 +756,7 @@ class Datasets:
                 if c["action"] == "numeric":
                     lo, hi = c["clip"]
                     f = fitted[c["name"]]
-                    select.append(S.SQL("(LEAST(GREATEST(COALESCE({}::double precision, {}), {}), {}) - {}) / {} AS {}").format(
+                    select.append(S.SQL("round(((LEAST(GREATEST(COALESCE({}::double precision, {}), {}), {}) - {}) / {})::numeric, 6)::double precision AS {}").format(
                         n, S.Literal(c["impute"]), S.Literal(lo), S.Literal(hi), S.Literal(f["mean"]),
                         S.Literal(f["std"] if f["std"] else 1.0), a(c["name"])))
                     names.append(c["name"])
@@ -828,7 +836,7 @@ def python_recipe(recipe: dict) -> str:
         if c["action"] == "numeric":
             m = f.get(n, {})
             lines.append(f"    x = df[{n!r}].astype(float).fillna({c['impute']!r}).clip({c['clip'][0]!r}, {c['clip'][1]!r})")
-            lines.append(f"    out[{n!r}] = (x - {m.get('mean')!r}) / {m.get('std') or 1.0!r}")
+            lines.append(f"    out[{n!r}] = ((x - {m.get('mean')!r}) / {m.get('std') or 1.0!r}).round(6)")
             if c.get("flag_missing"):
                 lines.append(f"    out[{n + '_was_missing'!r}] = df[{n!r}].isna().astype(int)")
         elif c["action"] == "boolean":

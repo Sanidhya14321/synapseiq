@@ -49,6 +49,7 @@ Tests:
 - `tests/backend/test_datasets.py`: validation, the recipe, and a combine, prepare and CSV run against real Postgres.
 - `tests/experience/test_dataset_planner.py` and `commands.test.mjs`.
 - Real-world checks rw-15 to rw-17 in `automation/real_world_demo.cjs`.
+- `make datasets-check` (`tests/experience/datasets_journey.cjs`): 32 browser checks on Chinook, World Bank and the Palmer Penguins CSV. Every number is compared with SQL on the source or with pandas, and the downloaded pandas recipe is re-run to reproduce the ML table. Set `PANDAS_PYTHON` to an interpreter that has pandas.
 
 ## Limits, on purpose
 

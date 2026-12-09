@@ -259,7 +259,7 @@ async function loadHistory(current=epoch) {
 }
 // Background refreshes re-render the page: keep what someone is typing into a form, and their cursor.
 function keepTyping(draw) {
-  const fields=[...document.querySelectorAll("main form input:not([type=checkbox]), main form select, main form textarea")]
+  const fields=[...document.querySelectorAll("main form input:not([type=checkbox]):not([type=file]):not([type=radio]), main form select, main form textarea")]
     .filter(el=>el.form?.id&&el.name&&el.id!=="question").map(el=>[el.form.id,el.name,el.value]);
   const active=document.activeElement, focus=active?.form?.id&&active.name?[active.form.id,active.name,active.selectionStart]:null;
   draw();
@@ -722,7 +722,7 @@ document.addEventListener("change",event=>{
   const b=state.builder,i=Number(el.dataset.i),p=b.picks[i];
   const k=el.dataset.b;
   if(k==="col"){p.columns=el.checked?[...new Set([...p.columns,el.value])]:p.columns.filter(c=>c!==el.value);}
-  else if(k==="agg"){const meta=(state.datasets?.sources||[]).find(x=>x.workspace===p.workspace&&x.table===p.table);const num=meta?.columns.find(c=>["numeric","integer","bigint","double precision","real"].includes(c.type)&&!/_id$/.test(c.name));const earlier=new Set(b.picks.slice(0,i).flatMap(q=>q.agg?[q.agg.by]:q.columns));p.agg=el.checked?{by:(meta?.columns.find(c=>/_id$/.test(c.name)&&earlier.has(c.name))||meta?.columns.find(c=>earlier.has(c.name))||meta?.columns.find(c=>/_id$/.test(c.name))||meta?.columns[0])?.name,op:"sum",col:num?.name||"",as:num?`total_${num.name}`:"row_count"}:null;}
+  else if(k==="agg"){const meta=(state.datasets?.sources||[]).find(x=>x.workspace===p.workspace&&x.table===p.table);const num=meta?.columns.find(c=>["numeric","integer","bigint","double precision","real"].includes(c.type)&&!/_id$/.test(c.name));const earlier=new Set(b.picks.slice(0,i).flatMap(q=>q.agg?[q.agg.by]:q.columns));p.agg=el.checked?{by:(meta?.columns.find(c=>/_id$/.test(c.name)&&earlier.has(c.name))||meta?.columns.find(c=>earlier.has(c.name))||meta?.columns.find(c=>/_id$/.test(c.name))||meta?.columns[0])?.name,op:"sum",col:num?.name||"",as:num?(/^total/.test(num.name)?`${p.alias}_${num.name}`:`total_${num.name}`):"row_count"}:null;}
   else if(k.startsWith("agg_")){p.agg[k.slice(4)]=el.value;if(k==="agg_op"&&el.value==="count"){p.agg.col="";}if(k!=="agg_as")p.agg.as=`${p.agg.op==="sum"?"total":p.agg.op}_${p.agg.col||"rows"}`;}
   else if(["how","left","right"].includes(k)){p.join={...(p.join||{}),[k]:el.value};}
   else if(k==="key"){b.key=el.value;}
@@ -811,6 +811,7 @@ document.addEventListener("submit",async event=>{
       const host=form.closest(".local-answer");
       const e=host?state.turns.find(t=>t.local&&host.contains(form)&&t.local.html.includes('id="csv-form"')):null;
       if(e)fill(e,{title:`Uploaded ${made.name}`,tone:"success",html:datasetBuiltHtml(made)});
+      else{state.csvDone=made;form.reset();}
       notify(`Dataset ${made.name} created from the CSV.`);if(state.view==="datasets")refresh(false);
       return;
     }

@@ -99,3 +99,11 @@ real-world:  ## load the Chinook music store (pinned, checksummed) into local Po
 
 real-world-demo:  ## with `make app` running on fresh state: run the Chinook story end to end in Chrome
 	node automation/real_world_demo.cjs
+
+penguins:  ## fetch Palmer Penguins (pinned, checksum-verified) for the datasets journey
+	mkdir -p .synapseiq/external/penguins
+	curl -sfL https://raw.githubusercontent.com/allisonhorst/palmerpenguins/8957207b78d6ccd1b4654a9dd9c9041b657478ab/inst/extdata/penguins.csv -o .synapseiq/external/penguins/penguins.csv
+	echo "f204db2c753b0937caac3cb35258562c14f073e4bbc76be24b4c51ce22767a93  .synapseiq/external/penguins/penguins.csv" | shasum -a 256 -c -
+
+datasets-check: penguins  ## with `make app` running: merge, CSV, ML prep and exports on real data vs SQL/pandas ground truth (32 checks)
+	node tests/experience/datasets_journey.cjs

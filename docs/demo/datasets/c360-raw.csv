@@ -1,0 +1,60 @@
+customer_360_035b9_id,customer_id,company,city,state,country,support_rep_id,total_invoice_amount,invoice_count,population
+1,56,,Buenos Aires,,Argentina,4,37.62,7,45696159
+2,55,,Sidney,NSW,Australia,4,37.62,7,27194286
+3,7,,Vienne,,Austria,5,42.62,7,9177982
+4,8,,Brussels,,Belgium,4,37.62,7,11858610
+5,10,Woodstock Discos,São Paulo,SP,Brazil,4,37.62,7,211998573
+6,13,,Brasília,DF,Brazil,4,37.62,7,211998573
+7,11,Banco do Brasil S.A.,São Paulo,SP,Brazil,5,37.62,7,211998573
+8,12,Riotur,Rio de Janeiro,RJ,Brazil,3,37.62,7,211998573
+9,1,Embraer - Empresa Brasileira de Aeronáutica S.A.,São José dos Campos,SP,Brazil,3,39.62,7,211998573
+10,31,,Halifax,NS,Canada,5,37.62,7,41262329
+11,29,,Toronto,ON,Canada,3,37.62,7,41262329
+12,3,,Montréal,QC,Canada,3,39.62,7,41262329
+13,14,Telus,Edmonton,AB,Canada,5,37.62,7,41262329
+14,15,Rogers Canada,Vancouver,BC,Canada,3,38.62,7,41262329
+15,33,,Yellowknife,NT,Canada,3,37.62,7,41262329
+16,32,,Winnipeg,MB,Canada,4,37.62,7,41262329
+17,30,,Ottawa,ON,Canada,3,37.62,7,41262329
+18,57,,Santiago,,Chile,5,46.62,7,19764771
+19,5,JetBrains s.r.o.,Prague,,Czech Republic,4,40.62,7,
+20,6,,Prague,,Czech Republic,5,49.62,7,
+21,9,,Copenhagen,,Denmark,4,37.62,7,5976992
+22,44,,Helsinki,,Finland,3,41.62,7,5619911
+23,40,,Paris,,France,4,38.62,7,68551653
+24,39,,Paris,,France,4,38.62,7,68551653
+25,41,,Lyon,,France,5,37.62,7,68551653
+26,42,,Bordeaux,,France,3,39.62,7,68551653
+27,43,,Dijon,,France,3,40.62,7,68551653
+28,37,,Frankfurt,,Germany,3,43.62,7,83516593
+29,2,,Stuttgart,,Germany,5,37.62,7,83516593
+30,36,,Berlin,,Germany,5,37.62,7,83516593
+31,38,,Berlin,,Germany,3,37.62,7,83516593
+32,45,,Budapest,,Hungary,3,45.62,7,9562065
+33,59,,Bangalore,,India,3,36.64,6,1450935791
+34,58,,Delhi,,India,3,38.62,7,1450935791
+35,46,,Dublin,Dublin,Ireland,3,45.62,7,5395790
+36,47,,Rome,RM,Italy,5,37.62,7,58952704
+37,48,,Amsterdam,VV,Netherlands,5,40.62,7,17993485
+38,4,,Oslo,,Norway,4,39.62,7,5572279
+39,49,,Warsaw,,Poland,4,37.62,7,36559233
+40,34,,Lisbon,,Portugal,4,39.62,7,10694681
+41,35,,Porto,,Portugal,4,37.62,7,10694681
+42,50,,Madrid,,Spain,5,37.62,7,48848840
+43,51,,Stockholm,,Sweden,5,38.62,7,10569709
+44,53,,London,,United Kingdom,3,37.62,7,69281000
+45,52,,London,,United Kingdom,3,37.62,7,69281000
+46,54,,Edinburgh,,United Kingdom,5,37.62,7,69281000
+47,27,,Tucson,AZ,USA,4,37.62,7,
+48,25,,Madison,WI,USA,5,42.62,7,
+49,24,,Chicago,IL,USA,3,43.62,7,
+50,23,,Boston,MA,USA,4,37.62,7,
+51,22,,Orlando,FL,USA,4,39.62,7,
+52,21,,Reno,NV,USA,5,37.62,7,
+53,20,,Mountain View,CA,USA,4,39.62,7,
+54,19,Apple Inc.,Cupertino,CA,USA,3,38.62,7,
+55,18,,New York,NY,USA,3,37.62,7,
+56,17,Microsoft Corporation,Redmond,WA,USA,5,39.62,7,
+57,16,Google Inc.,Mountain View,CA,USA,4,37.62,7,
+58,28,,Salt Lake City,UT,USA,5,43.62,7,
+59,26,,Fort Worth,TX,USA,4,47.62,7,

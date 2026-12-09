@@ -1,0 +1,60 @@
+orders_035b9_id,customer_id,company,city,state,country,support_rep_id,invoice_total
+1,1,Embraer - Empresa Brasileira de Aeronáutica S.A.,São José dos Campos,SP,Brazil,3,39.62
+2,2,,Stuttgart,,Germany,5,37.62
+3,3,,Montréal,QC,Canada,3,39.62
+4,4,,Oslo,,Norway,4,39.62
+5,5,JetBrains s.r.o.,Prague,,Czech Republic,4,40.62
+6,6,,Prague,,Czech Republic,5,49.62
+7,7,,Vienne,,Austria,5,42.62
+8,8,,Brussels,,Belgium,4,37.62
+9,9,,Copenhagen,,Denmark,4,37.62
+10,10,Woodstock Discos,São Paulo,SP,Brazil,4,37.62
+11,11,Banco do Brasil S.A.,São Paulo,SP,Brazil,5,37.62
+12,12,Riotur,Rio de Janeiro,RJ,Brazil,3,37.62
+13,13,,Brasília,DF,Brazil,4,37.62
+14,14,Telus,Edmonton,AB,Canada,5,37.62
+15,15,Rogers Canada,Vancouver,BC,Canada,3,38.62
+16,16,Google Inc.,Mountain View,CA,USA,4,37.62
+17,17,Microsoft Corporation,Redmond,WA,USA,5,39.62
+18,18,,New York,NY,USA,3,37.62
+19,19,Apple Inc.,Cupertino,CA,USA,3,38.62
+20,20,,Mountain View,CA,USA,4,39.62
+21,21,,Reno,NV,USA,5,37.62
+22,22,,Orlando,FL,USA,4,39.62
+23,23,,Boston,MA,USA,4,37.62
+24,24,,Chicago,IL,USA,3,43.62
+25,25,,Madison,WI,USA,5,42.62
+26,26,,Fort Worth,TX,USA,4,47.62
+27,27,,Tucson,AZ,USA,4,37.62
+28,28,,Salt Lake City,UT,USA,5,43.62
+29,29,,Toronto,ON,Canada,3,37.62
+30,30,,Ottawa,ON,Canada,3,37.62
+31,31,,Halifax,NS,Canada,5,37.62
+32,32,,Winnipeg,MB,Canada,4,37.62
+33,33,,Yellowknife,NT,Canada,3,37.62
+34,34,,Lisbon,,Portugal,4,39.62
+35,35,,Porto,,Portugal,4,37.62
+36,36,,Berlin,,Germany,5,37.62
+37,37,,Frankfurt,,Germany,3,43.62
+38,38,,Berlin,,Germany,3,37.62
+39,39,,Paris,,France,4,38.62
+40,40,,Paris,,France,4,38.62
+41,41,,Lyon,,France,5,37.62
+42,42,,Bordeaux,,France,3,39.62
+43,43,,Dijon,,France,3,40.62
+44,44,,Helsinki,,Finland,3,41.62
+45,45,,Budapest,,Hungary,3,45.62
+46,46,,Dublin,Dublin,Ireland,3,45.62
+47,47,,Rome,RM,Italy,5,37.62
+48,48,,Amsterdam,VV,Netherlands,5,40.62
+49,49,,Warsaw,,Poland,4,37.62
+50,50,,Madrid,,Spain,5,37.62
+51,51,,Stockholm,,Sweden,5,38.62
+52,52,,London,,United Kingdom,3,37.62
+53,53,,London,,United Kingdom,3,37.62
+54,54,,Edinburgh,,United Kingdom,5,37.62
+55,55,,Sidney,NSW,Australia,4,37.62
+56,56,,Buenos Aires,,Argentina,4,37.62
+57,57,,Santiago,,Chile,5,46.62
+58,58,,Delhi,,India,3,38.62
+59,59,,Bangalore,,India,3,36.64

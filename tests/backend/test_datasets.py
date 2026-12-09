@@ -205,3 +205,8 @@ def test_combine_csv_and_prepare_end_to_end(databases):
     assert made["dataset"]["rows"] == 2
     with psycopg.connect(databases["derived"]) as c:
         assert c.execute("SELECT regions_id, country FROM ds_regions.regions ORDER BY 1").fetchall() == [(1, "USA"), (2, "Canada")]
+
+
+def test_infer_treats_missing_markers_as_empty():
+    rows = [["39.1", "male", "2007"], ["NA", "NA", "2008"], ["", "n/a", "2009"], ["40.3", "female", "2007"]]
+    assert Datasets.infer(rows) == ["numeric", "text", "bigint"]

@@ -46,7 +46,8 @@ export function icon(name, size=18) {
 export const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"})[char]);
 export const word = value => String(value || "").replaceAll("_", " ").replaceAll(".", " ").replace(/\b(id|sql|ml|mcp|api|utc)\b/g, c => c.toUpperCase()).replace(/^./, c => c.toUpperCase());
 export const fmt = value => typeof value === "number" ? new Intl.NumberFormat(undefined, {maximumFractionDigits: 4}).format(value) : value == null ? "—" : typeof value === "object" ? JSON.stringify(value) : String(value);
-export const formatCell = (key,value) => typeof value==="number" && value>=0 && value<=1 && /(?:^|_)(?:rate|probability)$/.test(key)
+export const formatCell = (key,value) => typeof value==="number" && Number.isInteger(value) && /(?:^|_)(?:year|yr|id)$/i.test(key) ? String(value)
+  : typeof value==="number" && value>=0 && value<=1 && /(?:^|_)(?:rate|probability)$/.test(key)
   ? new Intl.NumberFormat(undefined,{style:"percent",maximumFractionDigits:2}).format(value) : fmt(value);
 export const num = value => new Intl.NumberFormat().format(value);
 export const pct = value => value == null ? "—" : `${Math.round(value * 100)}%`;
