@@ -72,7 +72,7 @@ class Signup(BaseModel):
 RESULTS = Path(__file__).resolve().parents[1] / "eval/results"
 
 
-def _raw(name: str) -> dict | None:
+def _result_file(name: str) -> dict | None:
     try:
         return json.loads((RESULTS / name).read_text())
     except (OSError, ValueError):
@@ -113,7 +113,7 @@ async def evaluation_summary(user: User):
         release = None
     return {"golden": {"deterministic": _summary("golden_deterministic.json"), "llm_chain": _summary("golden_llm_chain.json"),
                        "llm_only": _summary("golden_llm_only.json")},
-            "one_vs_many": _summary("one_vs_many.json"), "one_vs_many_scripted": _summary("one_vs_many_scripted.json"), "real_world": _raw("real_world_chinook.json"),
+            "one_vs_many": _summary("one_vs_many.json"), "one_vs_many_scripted": _summary("one_vs_many_scripted.json"), "real_world": _result_file("real_world_chinook.json"),
             "release": release}
 
 
