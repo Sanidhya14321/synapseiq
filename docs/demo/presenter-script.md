@@ -33,6 +33,8 @@ postgresql://worldbank_reader@127.0.0.1:55432/worldbank
 
 ## 1. Sign up and connect (Data & team)
 
+> **Already done for this session:** Priya is signed up and Chinook and World Bank are connected. Say "I've already connected two databases", then show Data & team.
+
 1. Go to http://127.0.0.1:8002/, click **Create an account**, and sign up as `Priya Shah` / `priya@chinook.example` / any password.
 2. Go to **Data & team**, then **Databases**. Name it `Chinook`, paste the Chinook URL, then click **Connect database**.
 
@@ -46,6 +48,25 @@ postgresql://worldbank_reader@127.0.0.1:55432/worldbank
 **Why it helps:** one read-only URL turns a database into a governed, AI-ready workspace. SynapseIQ never writes to your database.
 
 > If asked why the 2nd Brain Labs dashboard shows no calls: builds run with `synapse build --local` on this machine, so nothing is sent to their service. Every answer still goes through the generated server (see the **Via 2nd Brain Labs Synapse** chip on answers).
+
+**Synapse in this step: generating a server per database.**
+- **Product:** the 2nd Brain Labs **Synapse CLI** (`@2ndbrainlabs-ai/synapse-cli@0.1.9`, run with `npm exec`), in **Local Auto mode**.
+- **How:**
+  1. On connect, SynapseIQ writes a small FastAPI description of the database: one route per table, with columns, measures and allowed operations in its docstring.
+  2. It runs `synapse build --local --auto --endpoints …` on that description (`backend/workspace_servers.py`).
+  3. Synapse reads the routes and generates an MCP server file with one typed tool per table: for Chinook, `query_album`, `query_customer`, `query_invoice` and the others, 13 tools; for World Bank, 3. The build takes about 1 second.
+- **Local Auto mode calls no model and sends nothing to 2nd Brain Labs**, which is why their dashboard shows no calls.
+- Each generated tool calls back into the governed backend, so the rules still apply: role, row scope, withheld columns, budgets.
+- **Where to show it:** Data & team → **Synapse server & saved tools** (build history and tools), and Integrations (the server file for Claude or Cursor).
+
+```mermaid
+flowchart LR
+  A[Owner pastes read-only URL] --> B[SynapseIQ inspects schema<br/>finds personal columns]
+  B --> C[Writes governed API stub<br/>one route per table]
+  C --> D[Synapse CLI<br/>build --local --auto]
+  D --> E[MCP server file<br/>query_invoice, query_customer, ...]
+  E --> F[Workspace ready<br/>chat + Claude/Cursor]
+```
 
 ---
 
@@ -70,6 +91,31 @@ On any answer, open **SQL statements** and **Sources, lineage & audit**. Hover a
 
 **Why it helps:** anyone can ask in plain English and get a checked answer with its SQL. Follow-ups work the way people actually talk.
 
+**Synapse in this step: every answer goes through a Synapse-generated server.**
+- **Product:** the same Synapse CLI, run once on SynapseIQ's own backend (`automation/build_synapse_connector.sh`). It generated `agent/synapse_auto_server.py`, an MCP server named `synapseiq_governed` with 7 tools: `workspaces`, `discover`, `call`, `glossary`, `list_approvals`, `get_approval`, `my_access`.
+- The file is **unedited Synapse output**; CI checks it still matches the CLI (`--check`). Approving was deliberately left out, so an AI can never approve its own action.
+- **How a question flows:**
+  1. The agent (LangGraph) opens an MCP client session to that server (`agent/synapse_connector.py`).
+  2. It calls `discover` (which tools you may use), then `glossary` (approved definitions).
+  3. The planner picks a tool and arguments, and the agent calls `call`, which runs, for example, `query_invoice` with a sum by `billing_country`.
+  4. The backend checks policy and runs read-only SQL.
+- That's the **"Via 2nd Brain Labs Synapse · 3 calls"** chip on each answer: hover it to see `discover`, `glossary`, `call → query_invoice`.
+- The generated code sends no credentials. SynapseIQ's connector adds *your* token to each call, so the backend always knows who is asking.
+- **Follow-ups** ("only USA") are expanded into a full question first (`agent/followup.py`), then follow the same path.
+
+```mermaid
+flowchart LR
+  Q[Question or follow-up] --> X[Expand follow-up<br/>Understood as ...]
+  X --> P[Planner<br/>rules first, then free-tier LLM]
+  P -->|MCP| S1[Synapse server<br/>discover]
+  S1 --> S2[glossary]
+  S2 --> S3[call query_invoice]
+  S3 --> B[Backend policy<br/>role, rows, PII, budget]
+  B --> SQL[(Read-only SQL<br/>on your database)]
+  SQL --> V[Verify result] --> A[Sentence + table + SQL + sources]
+  A --> J[(Chat journal<br/>conversation saved)]
+```
+
 ---
 
 ## 3. Act on an answer (save as a tool, export, pin, schedule)
@@ -85,6 +131,21 @@ Ask `Total revenue by billing country` again, then:
 
 **Why it helps:** a good question becomes a reusable asset: a file, a dashboard tile, a weekly report, or a tool Claude or Cursor can call.
 
+**Synapse in this step: a saved question becomes a new Synapse tool.**
+- `save as a tool` stores the question and its exact tool arguments (`_sources/saved_tools`).
+- SynapseIQ adds a route for it to the database's API description and reruns the Synapse CLI with **`--discover`**: Synapse rescans and generates a server with one more tool, `revenue_by_country`. The Synapse panel shows "+ revenue_by_country".
+- The tool takes no arguments and always reruns on current data, **with the caller's access**, so an analyst calling it gets their own row scope.
+- Export, pin and schedule don't touch Synapse. Exports and schedules go through the same governed tool call; pins live in your browser.
+
+```mermaid
+flowchart LR
+  A[Answer] --> T{Command}
+  T -->|save as a tool| S[(saved_tools)] --> R[Synapse build --discover] --> N[New MCP tool<br/>revenue_by_country]
+  T -->|export as csv| C[CSV download<br/>audited]
+  T -->|pin this| L[(Browser localStorage)] --> O[Overview tile]
+  T -->|schedule weekly| Sub[(Subscription)] --> Run[Re-runs as you] --> O
+```
+
 ---
 
 ## 4. Privacy and refusals (governance in the chat)
@@ -97,6 +158,20 @@ Ask `Total revenue by billing country` again, then:
 | `what can I see` | Your role, row scope and withheld columns. |
 
 **Why it helps:** safety comes from policy, not from a careful prompt. The model can't reach data the person isn't allowed to read.
+
+**Synapse in this step: refusals happen behind the generated tools, in the backend.**
+- The generated tools have no way to return a withheld column. Personal columns are left out of the API description Synapse sees, so no tool even accepts them.
+- If a model asks anyway, the backend refuses before any SQL runs.
+- Writes are impossible: every generated route is read-only, SQL runs in READ ONLY transactions, and there are no update or delete tools for Synapse to generate.
+
+```mermaid
+flowchart LR
+  Q[Asks for emails / delete] --> P[Planner]
+  P --> G{Policy}
+  G -->|personal column| W[Withheld for everyone<br/>suggest group by country]
+  G -->|change data| R[Read-only: refused]
+  G -->|allowed| OK[Governed tool call]
+```
 
 ---
 
@@ -114,6 +189,19 @@ The demo database has a `royalties.artist_payouts` table that isn't shared yet. 
 
 **Why it helps:** access grows only through a person's decision, and every decision is recorded.
 
+**Synapse in this step: a live rebuild.**
+- The payouts table exists in the database but isn't in the API description, so Synapse never generated a tool for it, and the agent can't reach it.
+- When the owner clicks **Add this table**, SynapseIQ adds it to the workspace and reruns `synapse build --local --auto --discover`. The server goes from 13 to 14 tools (`query_artist_payouts`) in about a second, and the Synapse panel records "+ query_artist_payouts".
+- An analyst can only *ask*: the request waits in **Approvals** until an owner decides.
+
+```mermaid
+flowchart LR
+  Q[Total payouts by artist] --> U{Table shared?}
+  U -->|no| Off[Offer: Add this table]
+  Off -->|owner| Add[(Workspace tables)] --> Re[Synapse build --discover] --> T14[query_artist_payouts<br/>14 tools] --> Ans[Answer]
+  Off -->|analyst| Req[(Access request)] --> Ap[Approvals page] --> Add
+```
+
 ---
 
 ## 6. Knowledge (what this workspace knows)
@@ -125,6 +213,16 @@ The demo database has a `royalties.artist_payouts` table that isn't shared yet. 
 **Saved:** nothing new. It's assembled from the glossary, examples, access and saved tools.
 
 **Why it helps:** the planner uses the same definitions, so what people read is exactly what answers use.
+
+**Synapse in this step:** Knowledge reads the same `glossary` and tool list that the Synapse server serves. Saved tools come from the latest Synapse build.
+
+```mermaid
+flowchart LR
+  G[(Glossary + verified queries)] --> K[Knowledge page]
+  ST[(Saved tools)] --> K
+  PII[(Withheld columns)] --> K
+  G --> P[Planner uses the same definitions]
+```
 
 ---
 
@@ -157,6 +255,22 @@ Connect the second database first: in **Data & team → Databases**, add `World 
 
 If the merge repeats rows (for example population without a year), the preview warns: "N key values repeat… summarise or filter it".
 
+**Synapse in this step: every new dataset gets its own Synapse server.**
+- **The model only fills in a plan.** It names inputs, filters, aggregates, joins and the key. The server validates the plan and writes the SQL itself, in a separate managed Postgres; your databases are only read.
+- **The new table is registered like a connected database**, so the Synapse CLI builds its server: `query_customer_360`. That's why you can ask it questions straight away, from the chat or from Claude.
+- **Prepare for ML rebuilds the server** with `--discover`, so `query_customer_360_ml` appears too.
+
+```mermaid
+flowchart LR
+  R[Combine ... called Customer 360] --> L[LLM fills JSON plan]
+  L --> V[Server validates<br/>owner, no PII, names]
+  V --> Pv[Preview: rows, match rate,<br/>repeat-key warning]
+  Pv -->|Create| B[(managed Postgres<br/>ds_customer_360)]
+  B --> S[Synapse build<br/>query_customer_360]
+  S --> Ask[Ask it / Prepare for ML / CSV]
+  Ask -->|Prepare| ML[(customer_360_ml)] --> S2[Synapse --discover<br/>+ query_customer_360_ml]
+```
+
 ---
 
 ## 8. Overview
@@ -167,6 +281,15 @@ Open **Overview**. It shows:
 - pinned answers and the getting-started checklist.
 
 **Why it helps:** one look tells a returning user what's there and where they stopped.
+
+**Synapse in this step:** the counts on Overview (tools for AI assistants, saved tools) come from the Synapse build record of this workspace.
+
+```mermaid
+flowchart LR
+  W[(Workspace: tables, PII,<br/>Synapse build, saved tools)] --> O[Overview]
+  J[(Chat journal)] --> O
+  Pins[(Browser pins)] --> O
+```
 
 ---
 
@@ -183,6 +306,15 @@ In the left panel, each conversation's **⋯** menu has **Summarize**, **Rename*
 
 **Saved:** `conversation_index` in the chat journal holds titles, pins and timestamps. Only you see your own conversations.
 
+**Synapse in this step:** none. Summaries are written in your browser from the stored answers (`ui/web/narrate.js`), with no model call, so they can't invent numbers.
+
+```mermaid
+flowchart LR
+  J[(conversation_turn)] --> S[Summary written in browser<br/>from stored rows]
+  J --> M[Markdown download]
+  I[(conversation_index)] --> L[Sidebar: open, rename, pin, delete]
+```
+
 ---
 
 ## 10. Team: invite an analyst (row and column policy for real)
@@ -197,6 +329,17 @@ Sign out, then sign up as `Leo Martins` / `leo@chinook.example`. Leo lands in Ch
 - `Top 5 genres by revenue` gives the same governed answer as Priya's.
 
 **Saved:** `_sources/members` (the invitation) and `_sources/memberships`. Access takes effect the moment Leo signs up with that address.
+
+**Synapse in this step:** Leo talks to the *same* generated server, but `discover` returns only the tools his role allows, and every `call` carries his token. One server serves every person safely.
+
+```mermaid
+flowchart LR
+  O[Owner: invite leo as analyst] --> M[(members)]
+  M --> S[Leo signs up with that email]
+  S --> R[Analyst role]
+  R -->|MCP discover| T[Only allowed tools]
+  T --> A[Same governed answers]
+```
 
 ---
 
@@ -215,6 +358,20 @@ Sign out, then sign up as `Leo Martins` / `leo@chinook.example`. Leo lands in Ch
 
 **Why it helps:** quality improves from real use, but nothing changes without a test and a human.
 
+**Synapse in this step: release rehearsals.**
+- Before a reviewed change to a *protected* view goes live, SynapseIQ rehearses it in a throwaway copy of the backend, **through the Synapse connector**, and grades the result against a fixed answer key (`mcp_server/release.py`).
+- Each Synapse call is recorded in the rehearsal's receipt.
+
+```mermaid
+flowchart LR
+  F[Answer marked wrong<br/>opt-in] --> FB[(feedback)]
+  FB --> C[Run Curator] --> P[Proposal:<br/>definition / query / view]
+  P --> E[Evaluate on golden set<br/>rehearse via Synapse]
+  E --> Rv{Reviewer}
+  Rv -->|approve| Live[Live] --> Mon{Accuracy drops?}
+  Mon -->|yes| RB[Automatic rollback]
+```
+
 ---
 
 ## 12. Activity and Evaluation (trust)
@@ -232,6 +389,14 @@ Prompt: `go to evaluation`.
 
 **Why it helps:** claims are backed by checks anyone can rerun (`make evaluate`, `make real-world-demo`, `make datasets-check`).
 
+**Synapse in this step:** Activity records every rebuild of the Synapse servers ("Catalog updated"). Evaluation's results run through the same Synapse-generated tools as the chat.
+
+```mermaid
+flowchart LR
+  Every[Every question, tool call,<br/>decision, rebuild] --> Au[(Audit + catalog events)] --> Act[Activity]
+  Runs[make evaluate / real-world-demo /<br/>datasets-check] --> Res[(eval/results/*.json)] --> Ev[Evaluation page]
+```
+
 ---
 
 ## 13. Integrations (use it from Claude or Cursor)
@@ -243,6 +408,23 @@ Prompt: `go to evaluation`.
 **Saved:** only a hash of the token is stored (`access_tokens`). Tokens can't approve anything or run jobs.
 
 **Why it helps:** the governed data goes wherever people already work with AI.
+
+**Synapse in this step: the same servers, from Claude or Cursor.** Paste the configuration from Integrations into the AI tool.
+- `python -m agent.synapse_stdio` serves a Synapse-generated server over stdio under your token: either the 7-tool `synapseiq_governed` server, or (with `--server`) the per-database server with `query_*` and saved tools.
+- Tokens are read-only, and only a hash is stored.
+- **Other Synapse modes used in this repo:**
+  - **Custom mode** composes small internal functions into one tool, `governed_answer` (`automation/build_composed_tool.sh`, measured in `eval/one_vs_many.py`).
+  - **`--smart-names`** has a model read each handler to name tools better (`automation/smart_names.sh`, results in `docs/demo/smart-names.md`).
+  - **Hosted build:** the config is saved to your Synapse account and served by the official `@2ndbrainlabs-ai/synapse-mcp` runner (`automation/hosted_build.sh`). It needs a Synapse API key and wasn't used for this local demo.
+
+```mermaid
+flowchart LR
+  T[Create token] --> H[(hash stored)]
+  T --> Cfg[MCP config snippet]
+  Cfg --> AI[Claude / Cursor]
+  AI -->|stdio| SS[agent.synapse_stdio<br/>Synapse-generated server]
+  SS -->|your token| B[Governed backend] --> D[(Your database, read-only)]
+```
 
 ---
 
@@ -257,6 +439,52 @@ Open **Docs** (the last item in the navigation). It has a guide to every page an
 **Models** and **Pipelines & jobs** only appear in workspaces that have registered models or jobs. In the **Retail** sample workspace (workspace switcher, top left), show:
 - **Models:** score inputs and check drift;
 - **Pipelines & jobs:** a retrain job that waits for approval before running.
+
+---
+
+## Synapse by 2nd Brain Labs: judge Q&A (read straight from here)
+
+**Which Synapse product?** The **Synapse CLI** from 2nd Brain Labs, npm package `@2ndbrainlabs-ai/synapse-cli`, pinned to **0.1.9** and run with `npm exec`. It turns an HTTP API (here, FastAPI routes) into an **MCP server**.
+
+**Which mode?** **Local Auto**: `synapse build --local --auto --endpoints <routes>`.
+- It is deterministic: it reads routes and docstrings and needs no model or account.
+- `--discover` rescans after a change, adding new tools.
+
+**Where is it used?**
+1. **Agent connector:** `agent/synapse_auto_server.py` was generated from SynapseIQ's own backend. It's the MCP server (`synapseiq_governed`, 7 tools) that every chat answer goes through. CI regenerates it and fails if the committed file differs.
+2. **One server per database:** connecting a database or creating a dataset runs the CLI on a generated API description. That gives one typed tool per table (`query_invoice`…), plus `run_readonly_sql` and `glossary`. Unlocking a table, saving a question as a tool, or preparing ML data reruns it with `--discover`.
+3. **For external AI tools:** `agent.synapse_stdio` serves either server to Claude, Cursor or MCP Inspector under a personal token.
+4. **Explored:** Custom mode (one composed `governed_answer` tool), `--smart-names`, and the hosted runner (`@2ndbrainlabs-ai/synapse-mcp`). Scripts are in `automation/`.
+
+**Why don't calls show on the 2nd Brain Labs dashboard?** Local mode runs entirely on this laptop: we set `SYNAPSE_TELEMETRY=0`, and no model is called. A hosted build (`automation/hosted_build.sh`, which needs a Synapse API key) would register the server with their service.
+
+**Is the generated code trusted with data?** No. The generated tools are thin passthroughs with no credentials and no SQL. SynapseIQ's connector adds the caller's token, correlation and idempotency headers. The backend enforces role, row scope, withheld columns, budgets and read-only SQL on every call. Approval decisions were deliberately not generated as tools.
+
+**How fast?** A build takes about 0.4–1.5 s; Data & team → Synapse server shows each build's time and the tools it added.
+
+**What does Synapse save us?** Hand-writing and maintaining an MCP server per database: tool names, JSON schemas and descriptions. When a schema changes, `--discover` updates the server automatically instead of someone editing code.
+
+**Proof on screen:**
+- the **"Via 2nd Brain Labs Synapse · N calls"** chip on every answer (hover it: `discover → glossary → call query_…`);
+- the Synapse build history on Data & team;
+- the server files under `.synapseiq/app/synapse_servers/`.
+
+```mermaid
+flowchart TB
+  subgraph Build["Build time - Synapse CLI, Local Auto"]
+    API[SynapseIQ backend routes] -->|synapse build| G1[synapseiq_governed<br/>7 tools - agent connector]
+    DB[Each connected database / dataset] -->|API stub + synapse build| G2[Per-database server<br/>query_* tools]
+    Change[Unlock / saved tool / ML prep] -->|--discover| G2
+  end
+  subgraph Run["Run time"]
+    Chat[Ask Synapse chat] -->|MCP| G1
+    AI[Claude / Cursor] -->|stdio + token| G1
+    AI -->|stdio + token| G2
+    G1 --> BE[Governed backend<br/>policy + read-only SQL]
+    G2 --> BE
+    BE --> PG[(Your databases)]
+  end
+```
 
 ---
 
