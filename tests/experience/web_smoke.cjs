@@ -70,6 +70,7 @@ async function main() {
     await answer.getByRole("table",{name:"Answer sources"}).waitFor();
     await screenshot(page,"workspace-query.png");
     const filePromise=page.waitForEvent("download");
+    await answer.locator(".more-actions:not([open]) summary").last().click().catch(()=>{});
     await answer.getByRole("button",{name:"Power BI project"}).click();
     const file=await filePromise;assert.match(file.suggestedFilename(),/\.zip$/);
     const csvPromise=page.waitForEvent("download");
@@ -77,9 +78,11 @@ async function main() {
     const csv=await csvPromise;assert.match(csv.suggestedFilename(),/\.csv$/);
     assert.match(require("fs").readFileSync(await csv.path(),"utf8"),/^[^\r\n]*,[^\r\n]*\r\n/);
     await answer.locator(".sql-explanation").filter({hasText:/^\s*Reads /}).waitFor();
+    await answer.locator(".more-actions:not([open]) summary").last().click().catch(()=>{});
     await answer.getByRole("button",{name:"Pin",exact:true}).click();
     await page.getByText("Pinned to the overview.",{exact:true}).waitFor();
     assert.ok((await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith("synapseiq:pins:")).map(k=>localStorage.getItem(k)).join(""))).includes("eturn rate"));
+    await answer.locator(".more-actions:not([open]) summary").last().click().catch(()=>{});
     await answer.getByRole("button",{name:"Schedule",exact:true}).click();
     const scheduleForm=page.locator("#schedule-form");
     await scheduleForm.locator('select[name="column"]').selectOption({index:1});

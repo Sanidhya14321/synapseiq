@@ -106,8 +106,10 @@ async function scene(browser, name, body) {
     const answer = await ask("Monthly total amount");
     await caption("A chart, the table and one sentence saying exactly what was read.", 3400);
     await shot("business.png");
+    await answer.locator(".more-actions:not([open]) summary").last().click().catch(()=>{});
     await answer.getByRole("button", { name: "Pin" }).click();
     await caption("Pin it to the overview to re-run any time.", 2200);
+    await answer.locator(".more-actions:not([open]) summary").last().click().catch(()=>{});
     await answer.getByRole("button", { name: "Schedule" }).click();
     await page.locator("#schedule-form select[name=frequency]").selectOption("weekly");
     await caption("Or schedule it weekly, with an alert when a value crosses a threshold.", 2800);
@@ -126,6 +128,7 @@ async function scene(browser, name, body) {
     await caption("Analysts: every answer shows the exact SQL that ran, under your access.", 3200);
     const sql = await ask("SELECT status, AVG(amount) AS avg_amount FROM public.invoices GROUP BY status", "sql");
     await caption("Write SQL directly. It is checked, read-only and limited to what you may see.", 3200);
+    await sql.locator(".more-actions:not([open]) summary").last().click().catch(()=>{});
     await sql.getByRole("button", { name: "Save as verified query" }).click();
     await caption("Save a good query for the team. An owner reviews it before the assistant reuses it.", 3200);
     await ask("SELECT full_name, email FROM public.customers", "sql");

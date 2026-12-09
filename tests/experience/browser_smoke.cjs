@@ -28,6 +28,7 @@ async function main() {
     await page.getByRole("columnheader", { name: "order_count" }).waitFor();
     await page.getByRole("button", { name: "Helpful" }).last().click();
     await page.getByText("Feedback recorded.", { exact: true }).waitFor();
+    await page.locator(".more-actions:not([open]) summary").last().click().catch(()=>{});
     await page.getByRole("button", { name: "Power BI project" }).last().click();
     await page.getByText("Open the project in Power BI Desktop and select Refresh.", { exact: true }).waitFor();
 
