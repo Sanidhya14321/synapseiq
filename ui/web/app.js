@@ -240,7 +240,7 @@ async function loadConversations(current=epoch) {
     const data=await get(`conversations${q}`,state.workspace);
     if(current!==epoch)return;
     state.conversations=data.conversations;
-    if(state.view==="ask")keepTyping(()=>render());
+    if(state.view==="ask"||state.view==="overview")keepTyping(()=>render());
   }catch(error){if(current===epoch&&error.status!==404)reportError(error);}
 }
 function pickThread(thread){
@@ -487,6 +487,7 @@ const actions={
   async "copy-config"(){const text=document.querySelector('[aria-label="MCP client configuration"]')?.textContent||"";try{await navigator.clipboard.writeText(text);notify("Configuration copied.");}catch{notify("Select the configuration and copy it.","error");}},
   choose(el){return submit(el.dataset.question,"auto");},
   suggest(el){state.draft=el.dataset.question;render();document.querySelector("#question")?.focus();},
+  followup(el){if(!state.askBusy)submit(el.dataset.question,"auto");},
   new(){
     if(state.askBusy){notify("Wait for the current query to finish.","error");return;}
     state.thread=uid();memoryPut("thread",state.thread);state.turns=[];state.request=null;state.draft="";

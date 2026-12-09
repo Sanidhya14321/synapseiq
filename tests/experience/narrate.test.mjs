@@ -41,3 +41,8 @@ test("summary counts answered, declined and pending turns; markdown escapes pipe
   assert.match(s.findings[0].text, /^A\|B has the highest revenue/);
   assert.match(toMarkdown(turns), /\| A\\\|B \| 2 \|/);
 });
+
+test("identifier columns are labels, not the measure", () => {
+  const text = narrate({result:{rows:[{employee_id:3,title:"Agent",revenue:833.04},{employee_id:4,title:"Agent",revenue:775.4}]}});
+  assert.match(text, /^Agent #3 has the highest revenue at 833.04/);
+});

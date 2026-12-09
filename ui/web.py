@@ -363,6 +363,46 @@ async def list_datasets(request: Request, user: User):
     return await gateway.request("GET", f"{base}/v1/datasets", user.token)
 
 
+async def _better_keys(gateway, base, token, spec: dict, preview: dict, sources: list[dict]) -> tuple[dict, dict]:
+    """A model can pick a valid but weak join key (country_code instead of country_name). For each join that matches
+    under 90% of rows, preview the right table's other text columns as the key and keep whichever matches most."""
+    import copy
+    for index, item in enumerate(spec.get("inputs") or []):
+        on = ((item.get("join") or {}).get("on") or [None])[0]
+        if not index or not on:
+            continue
+        note = next((n for n in preview.get("joins") or [] if n["on"].endswith(f"{item['alias']}.{on['right']}")), None)
+        if not note or not note["total"] or note["matched"] >= 0.9 * note["total"]:
+            continue
+        meta = next((x for x in sources if x["workspace"] == item.get("workspace") and x["table"] == item.get("table")), None)
+        if not meta:
+            continue
+        best = (note["matched"], None, None)
+        for column in [c["name"] for c in meta["columns"] if c["type"] in {"text", "character varying", "varchar", "character"}]:
+            if column == on["right"]:
+                continue
+            trial = copy.deepcopy(spec)
+            t = trial["inputs"][index]
+            t["join"]["on"][0]["right"] = column
+            agg = t.get("aggregate")
+            if agg:
+                agg["group_by"] = [column if g == on["right"] else g for g in agg.get("group_by") or []]
+            elif t.get("columns"):
+                t["columns"] = [column if c == on["right"] else c for c in t["columns"]]
+            try:
+                tried = await gateway.request("POST", f"{base}/v1/datasets/preview", token, json={"spec": trial})
+            except ServiceError:
+                continue
+            got = next((n["matched"] for n in tried.get("joins") or [] if n["on"].endswith(f"{item['alias']}.{column}")), 0)
+            if got > best[0]:
+                best = (got, trial, tried)
+        if best[1]:
+            best[2]["key_switch"] = {"from": on["right"], "to": best[1]["inputs"][index]["join"]["on"][0]["right"],
+                                     "before": note["matched"], "after": best[0], "total": note["total"]}
+            spec, preview = best[1], best[2]
+    return spec, preview
+
+
 @router.post("/datasets/plan")
 async def plan_dataset(body: DatasetPlan, request: Request, user: User):
     """Plain-language request -> validated spec + preview. The model only fills the spec; the backend checks it."""
@@ -381,6 +421,7 @@ async def plan_dataset(body: DatasetPlan, request: Request, user: User):
         spec = tidy_name(spec, body.request)
         try:
             preview = await gateway.request("POST", f"{base}/v1/datasets/preview", user.token, json={"spec": spec})
+            spec, preview = await _better_keys(gateway, base, user.token, spec, preview, sources)
             return {"spec": spec, "preview": preview, "planner": planner}
         except ServiceError as error:
             if error.status not in (403, 422):

@@ -23,9 +23,13 @@ const pending = s => s.approvals.filter(a=>a.status==="pending");
 const canCurate = s => roles(s,"curator","reviewer","approver");
 const canReview = s => roles(s,"reviewer","approver");
 
+// A connected database has no models or jobs: those pages only appear where there is something on them.
+export function dbOnly(s) {
+  return !models(s).length&&!(s.jobs||[]).length&&!pending(s).length&&!(s.tools||[]).some(t=>/submit|retrain|score|drift|pipeline/i.test(t.name));
+}
 export function nav(s) {
   const groups = [["Workspace",["overview","ask","catalog","knowledge","datasets","models"]],["Operations",["jobs","approvals","curator","activity","evaluation"]],["Settings",["data","integrations","guide"]]];
-  return groups.map(([title,keys])=>`<section class="nav-section"><div>${title}</div>${keys.filter(key=>key!=="curator"||canCurate(s)).map(key=>{
+  return groups.map(([title,keys])=>`<section class="nav-section"><div>${title}</div>${keys.filter(key=>(key!=="curator"||canCurate(s))&&!(dbOnly(s)&&["models","jobs"].includes(key)&&s.view!==key)).map(key=>{
     const [label,glyph]=views[key];
     return `<button type="button" class="nav-link ${s.view===key?"selected":""}" data-action="nav" data-view="${key}" ${s.view===key?'aria-current="page"':""}>${icon(glyph)}<span>${label}</span>${key==="approvals"&&pending(s).length?`<b aria-hidden="true">${pending(s).length}</b>`:""}</button>`;
   }).join("")}</section>`).join("");
@@ -82,9 +86,9 @@ export function overview(s) {
   const items=datasets(s);
   const entries=models(s);
   const counts=Object.entries(items.reduce((acc,row)=>(acc[row.schema]=(acc[row.schema]||0)+1,acc),{}));
-  const dbOnly=!entries.length&&!s.jobs.length&&!pending(s).length&&!s.tools.some(t=>/submit|retrain|score|drift|pipeline/i.test(t.name));
+  const dbonly=dbOnly(s);
   const withheld=Object.values(s.access?.withheld_personal_columns||{}).reduce((a,c)=>a+c.length,0);
-  const metrics=dbOnly?[
+  const metrics=dbonly?[
     ["Datasets",items.length,"catalog","Browse the catalog","catalog"],
     ["Conversations",(s.conversations||[]).length,"ask","Ask a question","ask"],
     ["Personal columns withheld",withheld,"approvals","What's protected","data"],
@@ -95,8 +99,13 @@ export function overview(s) {
     ["Pending approvals",pending(s).length,"approvals","Approval queue","approvals"],
     ["Jobs recorded",s.jobs.length,"jobs","Job history","jobs"],
   ];
-  return heading("Workspace overview", "Explore your data and manage governed operations from one workspace.", button("Refresh","refresh","refresh"))
-    + checklist(s)
+  const src=(s.sources?.sources||[]).find(x=>x.workspace===s.workspace?.id);
+  const recent=(s.conversations||[]).slice(0,4);
+  const glance=(src||recent.length)?`<div class="overview-grid glance">${src?panel(src.dataset?"This dataset":"This database",src.dataset?"Built by you from other databases; only you can see it until you share it.":"Read-only. Personal columns are withheld for everyone.",
+      `<dl class="detail-list pad">${[["Tables shared",items.length],["Personal columns withheld",withheld],["Synapse MCP tools",s.tools.length],["Saved tools",(src.saved_tools||[]).length]].map(([k,v])=>`<div><dt>${k}</dt><dd>${num(v)}</dd></div>`).join("")}</dl><div class="button-row pad">${go("Ask about it","ask","ask","primary")}${go("Knowledge","knowledge","catalog","secondary")}${go("Merge or prepare for ML","datasets","table","secondary")}</div>`):""}${recent.length?panel("Pick up where you left off","Your recent conversations here.",
+      `<ul class="recent-convs">${recent.map(c=>`<li><button type="button" class="link-row" data-action="open-conversation" data-thread="${esc(c.thread_id)}">${icon("ask",15)}<span>${esc(c.title)}</span><small>${num(c.questions||c.turns||0)} questions</small></button></li>`).join("")}</ul>`):""}</div>`:"";
+  return heading("Workspace overview", "What this workspace holds, and where to go next.", button("Refresh","refresh","refresh"))
+    + checklist(s) + glance
     + `<section class="hero"><div class="hero-copy"><h2>Ask your data.</h2><p>Plain-language questions, answered from approved datasets with the SQL, sources and policy checks attached.</p></div><div class="hero-cta">${go("Start a query","ask","arrow","primary")}<small>Served through 2nd Brain Labs Synapse</small></div></section>`
     + `<div class="stats">${metrics.map(([title,value,glyph,link,target],idx)=>`<button class="stat" data-action="nav" data-view="${target}"><div class="stat-top"><span class="metric-icon tone-${idx}">${icon(glyph,17)}</span>${icon("diagonal",15)}</div><div class="stat-value">${idx===3&&!dbOnly&&!roles(s,"operator","auditor")?"—":num(value)}</div><div class="stat-label">${title}</div><small>${link}</small></button>`).join("")}</div>`
     + `<div class="overview-grid">${panel("Available datasets","Review schemas and source metadata.",assets(items.slice(0,5)),go("View catalog","catalog","arrow","text-btn"))}<div class="side-panels">${s.subscriptions?.length?panel("Scheduled reports","Run as you, with your current access.",`<ul class="report-list">${s.subscriptions.map(reportItem).join("")}</ul>`):""}${s.pins?.length?panel("Pinned answers","Re-run under your current access.",`<ul class="pin-list">${s.pins.map(p=>`<li><button class="text-link" data-action="run-pin" data-question="${esc(p.question)}">${icon("refresh",14)} ${esc(p.question)}</button><button class="icon-btn subtle" aria-label="Unpin ${esc(p.question)}" data-action="unpin" data-question="${esc(p.question)}">${icon("x",14)}</button></li>`).join("")}</ul>`):""}${panel("Catalog by schema","Authorized datasets only.",counts.length?`<div class="schema-chart">${counts.map(([schema,n],i)=>`<div class="schema-row"><span class="schema-label"><i class="tone-${i%4}"></i>${esc(schema)}</span><strong>${n}</strong><div class="bar-track"><i class="tone-${i%4}" style="--fill:${n/Math.max(items.length,1)*100}%"></i></div></div>`).join("")}</div>`:empty("Catalog is empty","New assets will appear here.","catalog"))}${panel("Recent activity","Workspace changes and alerts.",events(s,4),go("Activity","activity","arrow","text-btn"))}</div></div>`;
@@ -172,6 +181,7 @@ export function curator(s) {
   if (tab==="automation") content=`<div class="list-stack">${[["digest","Insight digest","Summarize workspace activity and the latest recorded evaluation."],["anomaly","Anomaly check","Run configured warehouse rules and publish any findings to activity."]].map(([id,title,description])=>`<div class="list-card"><div><h3>${title}</h3><p>${description}</p></div>${button("Run now","schedule","bolt","secondary",`data-workflow="${id}"`)}</div>`).join("")}</div>`;
   return heading("Curator","Review semantic changes, check evaluation results, and manage workspace automation.",
       canCurate(s)?button("Run Curator","curator-run","bolt","primary"):"")
+    + `<ol class="curator-flow" aria-label="How the Curator works"><li><b>1. Feedback</b><span>Someone marks an answer wrong with “Help improve answers” ticked.</span></li><li><b>2. Proposal</b><span>Run Curator turns those failures into a fix: a definition, a verified query or a view.</span></li><li><b>3. Test</b><span>The fix is scored against the evaluation set before anyone sees it.</span></li><li><b>4. Review</b><span>A reviewer approves; it goes live and rolls back by itself if accuracy drops.</span></li></ol>`
     + (canCurate(s)?`<section class="panel"><div class="tabs" aria-label="Curator sections">${Object.entries(names).map(([id,label])=>`<button data-action="curator-tab" data-tab="${id}" class="${id===tab?"active":""}" aria-pressed="${id===tab}">${label}</button>`).join("")}</div>${content}</section>`:empty("Curator access required","This workspace role does not have review access.","approvals"));
 }
 const money=c=>c==null?"—":(c/100).toFixed(2);
@@ -348,7 +358,13 @@ function trace(turn, result) {
     policy.limit_reached?`<span class="definition-chip policy-chip" title="More rows may exist. Narrow the question or export.">Capped at ${num(policy.row_limit)} rows</span>`:"",
   ].filter(Boolean):[];
   const policyRow=policy?`<div class="definitions-used" aria-label="Access applied"><small>Access applied</small>${policyChips.length?policyChips.join(""):`<span class="definition-chip">Full workspace access</span>`}</div>`:"";
-  return `<div class="trace">${policyRow}${releaseChip||transportChip?`<div class="definitions-used"><small>Served by</small>${releaseChip}${transportChip}</div>`:""}${turn.definitions_used?.length?`<div class="definitions-used"><small>Definitions used</small>${turn.definitions_used.map(d=>`<span class="definition-chip" title="${esc(d.definition)}">${esc(d.term)}${d.version?` <b>v${esc(d.version)}</b>`:""}</span>`).join("")}</div>`:""}${turn.sql_explanation?.length?`<p class="sql-explanation">${icon("ask",14)} ${turn.sql_explanation.map(esc).join(" ")}</p>`:""}${sql.length?`<details><summary>${icon("code",15)} SQL statements</summary><pre>${esc(sql.join("\n\n"))}</pre></details>`:""}${details.length||sources.length||result.lineage?`<details><summary>${icon("links",15)} Sources, lineage & audit</summary>${details.length?`<dl class="detail-list">${details.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`:""}${sources.length?dataTable(sourceRows,"Answer sources"):""}${result.lineage?`<pre>${esc(JSON.stringify(result.lineage,null,2))}</pre>`:""}</details>`:""}</div>`;
+  const understood=turn.interpreted?`<p class="understood">${icon("ask",14)} Understood as: <b>${esc(turn.interpreted)}</b></p>`:"";
+  const rows=result.rows||[];
+  const firstLabel=rows.length>1?Object.entries(rows[0]).find(([k,v])=>typeof v==="string"&&!/^\d{4}-/.test(v)&&!k.startsWith("_")):null;
+  const follow=turn.status==="success"&&rows.length>1&&!turn.local?[
+    rows.length>5?"Top 5":null, firstLabel?`Only ${firstLabel[1]}`:null, "By year instead","By month instead"].filter(q=>q&&!(turn.interpreted||turn.question||"").toLowerCase().includes(q.toLowerCase().replace(/ instead$/,"").replace(/^only /,"for "))):[];
+  const followRow=follow.length?`<div class="followups" aria-label="Follow-up questions"><small>Follow up</small>${follow.map(q=>`<button type="button" class="chip" data-action="followup" data-question="${esc(q)}">${esc(q)}</button>`).join("")}</div>`:"";
+  return `<div class="trace">${understood}${followRow}${policyRow}${releaseChip||transportChip?`<div class="definitions-used"><small>Served by</small>${releaseChip}${transportChip}</div>`:""}${turn.definitions_used?.length?`<div class="definitions-used"><small>Definitions used</small>${turn.definitions_used.map(d=>`<span class="definition-chip" title="${esc(d.definition)}">${esc(d.term)}${d.version?` <b>v${esc(d.version)}</b>`:""}</span>`).join("")}</div>`:""}${turn.sql_explanation?.length?`<p class="sql-explanation">${icon("ask",14)} ${turn.sql_explanation.map(esc).join(" ")}</p>`:""}${sql.length?`<details><summary>${icon("code",15)} SQL statements</summary><pre>${esc(sql.join("\n\n"))}</pre></details>`:""}${details.length||sources.length||result.lineage?`<details><summary>${icon("links",15)} Sources, lineage & audit</summary>${details.length?`<dl class="detail-list">${details.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`:""}${sources.length?dataTable(sourceRows,"Answer sources"):""}${result.lineage?`<pre>${esc(JSON.stringify(result.lineage,null,2))}</pre>`:""}</details>`:""}</div>`;
 }
 // Where one number came from: the measure, the tool and its source, the Synapse call, scope and policy.
 function provenance(turn) {
@@ -406,6 +422,7 @@ export function datasetPlanHtml(entry) {
     <div class="dataset-name" data-entry="${esc(entry.id)}"><label>Dataset name <input name="name" value="${esc(p.name)}" maxlength="40" required></label></div>
     <ol class="ds-steps">${p.inputs.map(i=>`<li><b>${esc(i.source)}</b> <span class="muted">as ${esc(i.alias)}</span><br><small>${esc(i.detail)}</small></li>`).join("")}</ol>
     <p><b>Columns</b> ${[p.key.type==="surrogate"?`<span class="definition-chip">${esc(p.key.name)} · new primary key</span>`:""].concat(p.columns.map(c=>`<span class="definition-chip">${esc(c)}${p.key.type==="natural"&&p.key.columns.includes(c)?" · primary key":""}</span>`)).join(" ")}</p>
+    ${preview.key_switch?`<p class="key-switch">${icon("check",14)} Matched on <code>${esc(preview.key_switch.to)}</code> instead of <code>${esc(preview.key_switch.from)}</code>: ${num(preview.key_switch.after)} of ${num(preview.key_switch.total)} rows match, not ${num(preview.key_switch.before)}.</p>`:""}
     ${joins?`<ul class="kb-list ds-joins">${joins}</ul>${(preview.joins||[]).some(j=>j.matched<j.total)?'<p class="muted">Rows without a match are kept with empty values (it\'s a left join). Preparing the dataset for ML fills them and flags them.</p>':""}`:""}
     ${preview.key_issue?`<p class="form-error">${esc(preview.key_issue)}</p>`:""}
     <p class="muted">${num(preview.row_count)} rows${preview.sampled?" (estimated from the first 50,000 rows of each input)":""}. First rows:</p>

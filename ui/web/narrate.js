@@ -24,9 +24,16 @@ export function shape(rows) {
   const numeric = keys.filter(k => rows.every(r => r[k] == null || isNum(r[k])) && rows.some(r => isNum(r[k])));
   const text = keys.filter(k => !numeric.includes(k));
   // An id-like numeric column with a text column beside it is still a label (e.g. support_rep_id + title).
+  const idLike = k => /(^|_)(id|year|month|code|number|no)$/i.test(k);
   let labels = text;
-  if (!labels.length && numeric.length > 1 && /(^|_)(id|year|month|code)$/.test(numeric[0])) labels = [numeric[0]];
-  return {keys, labels, metrics: numeric.filter(k => !labels.includes(k))};
+  if (!labels.length && numeric.length > 1 && idLike(numeric[0])) labels = [numeric[0]];
+  // Identifiers are never measurements; with text beside them they only tell same-named rows apart.
+  const ids = numeric.filter(k => idLike(k) && !labels.includes(k) && numeric.some(n => !idLike(n)));
+  if (labels.length && ids.length) {
+    const named = rows.map(r => labels.map(k => r[k]).join("|"));
+    if (new Set(named).size < named.length) labels = [...labels, ...ids];
+  }
+  return {keys, labels, metrics: numeric.filter(k => !labels.includes(k) && !ids.includes(k))};
 }
 
 /** One short paragraph describing the result rows. */
@@ -37,7 +44,7 @@ export function narrate(turn) {
   const total = r.row_count ?? rows.length;
   if (!rows.length) return "No rows matched this question with your access.";
   const {labels, metrics} = shape(rows);
-  const name = (row) => labels.length ? labels.map(k => label(row[k])).join(" · ") : "";
+  const name = (row) => labels.length ? labels.map((k, i) => i && isNum(row[k]) ? `#${row[k]}` : label(row[k])).join(" ").replace(/ #/g, " #") : "";
   if (!metrics.length) {
     const sample = rows.slice(0, 3).map(name).filter(Boolean);
     return `${fmtNum(total)} row${total === 1 ? "" : "s"} matched${sample.length ? `, for example ${list(sample)}` : ""}.`;

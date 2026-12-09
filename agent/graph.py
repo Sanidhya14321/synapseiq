@@ -8,6 +8,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import interrupt
 
+from agent.followup import expand
 from agent.gateway import Actor, Gateway, ServiceError
 from agent.analytics import phrase
 from agent.planner import choose_tools
@@ -40,6 +41,7 @@ class State(TypedDict, total=False):
     definitions: list[dict]
     choices: list[str]
     unlock: dict | None
+    interpreted: str
 
 
 def definitions_used(question: str, glossary: dict) -> list[dict]:
@@ -179,12 +181,14 @@ async def planner(state: State, runtime: Runtime[Context]) -> dict:
         askable = choose_tools(catalog, state["mode"])
         glossary = {**glossary, "_discovered_tools": catalog}
         # Approval credentials come only from the human interrupt.
-        plan = await ctx.planner.plan(state["question"], askable, glossary, state["history"], state.get("planner_failure"))
+        question = expand(state["question"], state["history"]) or state["question"]
+        plan = await ctx.planner.plan(question, askable, glossary, state["history"], state.get("planner_failure"))
     except ServiceError as exc:
         return {"status": "error", "answer": exc.message, "attempts": 0, "failure_code": exc.code}
     attempts = state.get("attempts", 0) + 1
     base = {"attempts": attempts, "result": None, "approval": None, "approval_id": None,
-            "definitions": definitions_used(state["question"], glossary)}
+            "definitions": definitions_used(question, glossary),
+            **({"interpreted": question} if question != state["question"] else {})}
     if ACTION_REQUEST.search(state["question"]):  # data changes are never planned, with or without a model
         return {**base, "tool": None, "status": "clarification", "choices": [],
                 "answer": "SynapseIQ only reads data: it can't delete, update or insert rows. Ask the database owner "
