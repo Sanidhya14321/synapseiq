@@ -5,6 +5,15 @@ Notable changes. The format follows [Keep a Changelog](https://keepachangelog.co
 
 
 
+
+## Unreleased: closing the gaps
+
+- Follow-up questions: "only Brazil", "by year instead", "top 5" and "what about Canada" expand from the last answered question (`agent/followup.py`). Each answer shows "Understood as: …" and one-click follow-up chips.
+- Readable answers no longer treat ID columns as measurements (fixes "Sales Support Agent has the highest employee id"). Rows that share a name get "#id".
+- Overview: a "This database" or "This dataset" panel (tables, withheld columns, Synapse tools, saved tools) and recent conversations to pick up.
+- Models and Pipelines & jobs are hidden in database-only workspaces, where they'd be empty.
+- Curator page opens with its four-step flow: feedback, proposal, test, review.
+
 ## Unreleased: UX pass
 
 - Datasets page: a 4-step merge builder (pick tables from any owned databases → pick columns or summarise per key → join or stack, choose the key → preview), ending with next steps (ask, prepare for ML, download CSV). Tabs for builder, describe in words, CSV upload and your datasets.

@@ -82,7 +82,8 @@ class Experience:
         ) as cursor:
             rows = await cursor.fetchall()
         return [
-            {"question": json.loads(row["input"])["question"], "tool": json.loads(row["response"])["tool"],
+            {"question": json.loads(row["response"]).get("interpreted") or json.loads(row["input"])["question"],
+             "tool": json.loads(row["response"])["tool"],
              "status": json.loads(row["response"])["status"]}
             for row in reversed(rows)
         ]
@@ -181,6 +182,8 @@ class Experience:
             response["choices"] = values["choices"][:4]
         if status == "clarification" and values.get("unlock"):
             response["unlock"] = values["unlock"]
+        if values.get("interpreted"):
+            response["interpreted"] = values["interpreted"]
         if status == "success" and values.get("definitions"):
             response["definitions_used"] = values["definitions"]
         approval_id = values.get("approval", {}).get("approval_id") if values.get("approval") else None
