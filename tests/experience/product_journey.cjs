@@ -9,6 +9,7 @@ const base = process.env.SYNAPSEIQ_CHAT_URL || "http://127.0.0.1:8402/", out = p
 (async () => {
   const b = await chromium.launch({ channel: "chrome", headless: true });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+  await ctx.addInitScript(() => localStorage.setItem("synapseiq:answerStyle", "table"));  // checks read the table
   await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
   const page = await ctx.newPage();
   page.on("pageerror", e => console.log("pageerror:", e.message));

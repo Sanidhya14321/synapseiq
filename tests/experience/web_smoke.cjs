@@ -33,6 +33,7 @@ async function main() {
   const browser = await chromium.launch({channel:"chrome",headless:true});
   try {
     const desktop = await browser.newContext({viewport:{width:1440,height:1000},acceptDownloads:true});
+    await desktop.addInitScript(() => localStorage.setItem("synapseiq:answerStyle", "table"));  // checks read the table
     const page = await desktop.newPage();
     const errors=[];page.on("pageerror", error=>errors.push(error.message));
     assert.equal((await page.request.get(base+"/workspace/api/retail/catalog")).status(),401);
@@ -238,6 +239,9 @@ async function main() {
     await choice.waitFor(); await choice.click();
     await mobile.locator(".turn").last().locator(".answer:not(.waiting)").getByLabel("Access applied").waitFor();
     const south=await ask(mobile,"Count orders");
+    // A new browser defaults to readable answers: the sentence states the number, the table is one click away.
+    assert.match(await south.locator(".narrative").innerText(),/\b6\b/);
+    await south.getByText(/Show the table/).click();
     await south.getByRole("cell",{name:"6",exact:true}).waitFor();
     await south.getByLabel("Access applied").getByText("Only Region = South",{exact:true}).waitFor();
     const denied=await ask(mobile,"Show all customer emails");

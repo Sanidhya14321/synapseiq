@@ -1,4 +1,4 @@
-.PHONY: app test-product setup check dev connect test-mcp-client container-up container-down test test-curator test-e2e test-metadata-e2e test-web evaluate fixture-acceptance judge-proof real-data real-data-postgres real-data-dev real-data-check
+.PHONY: app test-product setup check dev connect test-mcp-client container-up container-down test test-curator test-e2e test-metadata-e2e test-web evaluate fixture-acceptance judge-proof real-data real-data-postgres real-data-dev real-data-check real-world real-world-demo
 
 setup:
 	uv venv --allow-existing --python 3.12 .venv/backend
@@ -48,7 +48,7 @@ test-metadata-e2e:
 	.venv/curator/bin/python -m pytest -q tests/e2e/test_fixture_stack.py -k test_semantic_pack_metadata_and_rejection
 
 test-web:
-	node --test tests/experience/csv_export.test.mjs tests/experience/answer_change.test.mjs
+	node --test tests/experience/narrate.test.mjs tests/experience/csv_export.test.mjs tests/experience/answer_change.test.mjs
 	node tests/experience/web_smoke.cjs
 
 evaluate:
@@ -92,3 +92,9 @@ real-data-check:
 	.venv/chat/bin/python -m automation.real_data_check --catalog $(REAL)/catalog.json \
 	  --backend http://127.0.0.1:$(REAL_PORT_BASE) --chat http://127.0.0.1:$$(($(REAL_PORT_BASE)+2)) \
 	  --log $(REAL)/state/chat.log --report $(REAL)/report.json
+
+real-world:  ## load the Chinook music store (pinned, checksummed) into local Postgres as a read-only replica
+	automation/real_world.sh
+
+real-world-demo:  ## with `make app` running on fresh state: run the Chinook story end to end in Chrome
+	node automation/real_world_demo.cjs

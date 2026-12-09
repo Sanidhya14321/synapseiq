@@ -129,13 +129,36 @@ def access_rows(policy: dict) -> list[dict]:
             {"setting": "Needs approval", "value": ", ".join(policy.get("needs_approval") or []) or "Nothing"}]
 
 
+ACTION_REQUEST = re.compile(r"^\s*(please\s+)?(delete|drop|truncate|update|insert|remove|alter)\b", re.I)
+
+
+async def withheld_named(ctx, state) -> str | None:
+    """The question asks for a column withheld as personal data (e.g. "emails"): name it instead of a vague reply."""
+    try:
+        access = await ctx.gateway.access(ctx.actor, state["correlation_id"])
+    except Exception:  # access is explanatory only; never fail the question on it
+        return None
+    words = set(re.findall(r"[a-z_]+", state["question"].lower()))
+    hidden = [(t, c) for t, cols in (access.get("withheld_personal_columns") or {}).items() for c in cols]
+    tokens = re.findall(r"[a-z_]+", state["question"].lower())
+    first = lambda c: min((i for i, w in enumerate(tokens) if w in {c, c + "s", c + "es"}), default=len(tokens))
+    exact = sorted(((t, c) for t, c in hidden if {c, c + "s", c + "es"} & words), key=lambda tc: first(tc[1]))
+    # the column named first wins: "email addresses" asks for email
+    loose = [(t, c) for t, c in hidden if words & ({c.replace("_", " "), *c.split("_")} - {"id", "name", "first", "last"})]
+    for table, column in exact + loose:
+        return f"{column.replace('_', ' ').capitalize()} ({table}.{column})"
+    return None
+
+
 def unlock_match(question: str, tables: list[str]) -> str | None:
     """A not-yet-shared table the question names (plural or singular), e.g. "payouts" -> archive.payouts."""
-    words = set(re.findall(r"[a-z0-9_]+", question.lower()))
+    words = set(re.findall(r"[a-z0-9]+", question.lower()))
+    stem = lambda w: w[:-1] if w.endswith("s") and len(w) > 3 else w
+    stems = {stem(w) for w in words}
     for table in tables:
         name = table.split(".", 1)[-1].lower()
-        forms = {name, name.rstrip("s"), name + "s", name.replace("_", " ")}
-        if words & forms or name.replace("_", " ") in question.lower():
+        parts = [p for p in re.split(r"[_\W]+", name) if p]
+        if parts and all(stem(p) in stems for p in parts):  # "payouts by artist" names artist_payouts
             return table
     return None
 
@@ -162,6 +185,10 @@ async def planner(state: State, runtime: Runtime[Context]) -> dict:
     attempts = state.get("attempts", 0) + 1
     base = {"attempts": attempts, "result": None, "approval": None, "approval_id": None,
             "definitions": definitions_used(state["question"], glossary)}
+    if ACTION_REQUEST.search(state["question"]):  # data changes are never planned, with or without a model
+        return {**base, "tool": None, "status": "clarification", "choices": [],
+                "answer": "SynapseIQ only reads data: it can't delete, update or insert rows. Ask the database owner "
+                          "to make that change in their own tools. I can show you the rows it would affect."}
     # The question names a table that exists in the database but isn't shared: offer to unlock it rather than
     # answer from a different table that happens to share a column name.
     if not state.get("planner_failure"):
@@ -174,8 +201,13 @@ async def planner(state: State, runtime: Runtime[Context]) -> dict:
                     "answer": f"Your database has a table {short} ({unlock}), but it isn't shared with SynapseIQ yet. "
                               "Ask the owner to add it. Once it's added, Synapse rebuilds this workspace's MCP server "
                               f"and query_{short} is available straight away."}
+    if plan.tool is None and (hidden := await withheld_named(ctx, state)):
+        return {**base, "tool": None, "status": "clarification", "choices": [],
+                "answer": f"{hidden} is personal data, so SynapseIQ withholds it from every answer, for everyone. "
+                          "You can still count or group those rows by other columns (for example by country or city)."}
     if plan.tool is None:
-        choices = await clarify_choices(getattr(ctx.planner, "dry_planner", ctx.planner), state["question"], askable, glossary, state["history"])
+        refused = bool(ACTION_REQUEST.search(state["question"]))  # a declined change needs no "did you mean"
+        choices = [] if refused else await clarify_choices(getattr(ctx.planner, "dry_planner", ctx.planner), state["question"], askable, glossary, state["history"])
         return {**base, "tool": None, "status": "clarification", "answer": plan.clarify, "choices": choices}
     tool = next((candidate for candidate in askable if candidate["name"] == plan.tool), None)
     variant_args = [arguments for _, arguments in plan.variants]

@@ -1,3 +1,4 @@
+import {narrate, summarize} from "./narrate.js";
 import {icon, esc, word, fmt, num, pct, short, prettyDate, badge, empty, button, dataTable, chartFor, toolMeta, recordData, labelWorkspace, formatCell} from "./ui.js";
 
 export const views = {
@@ -75,7 +76,14 @@ export function overview(s) {
   const items=datasets(s);
   const entries=models(s);
   const counts=Object.entries(items.reduce((acc,row)=>(acc[row.schema]=(acc[row.schema]||0)+1,acc),{}));
-  const metrics=[
+  const dbOnly=!entries.length&&!s.jobs.length&&!pending(s).length&&!s.tools.some(t=>/submit|retrain|score|drift|pipeline/i.test(t.name));
+  const withheld=Object.values(s.access?.withheld_personal_columns||{}).reduce((a,c)=>a+c.length,0);
+  const metrics=dbOnly?[
+    ["Datasets",items.length,"catalog","Browse the catalog","catalog"],
+    ["Conversations",(s.conversations||[]).length,"ask","Ask a question","ask"],
+    ["Personal columns withheld",withheld,"approvals","What's protected","data"],
+    ["Tools for AI assistants",s.tools.length,"integrations","Use from Claude or Cursor","integrations"],
+  ]:[
     ["Datasets",items.length,"catalog","Catalog","catalog"],
     ["Registered models",entries.length,"models","Model registry","models"],
     ["Pending approvals",pending(s).length,"approvals","Approval queue","approvals"],
@@ -84,7 +92,7 @@ export function overview(s) {
   return heading("Workspace overview", "Explore your data and manage governed operations from one workspace.", button("Refresh","refresh","refresh"))
     + checklist(s)
     + `<section class="hero"><div class="hero-copy"><h2>Ask your data.</h2><p>Plain-language questions, answered from approved datasets with the SQL, sources and policy checks attached.</p></div><div class="hero-cta">${go("Start a query","ask","arrow","primary")}<small>Served through 2nd Brain Labs Synapse</small></div></section>`
-    + `<div class="stats">${metrics.map(([title,value,glyph,link,target],idx)=>`<button class="stat" data-action="nav" data-view="${target}"><div class="stat-top"><span class="metric-icon tone-${idx}">${icon(glyph,17)}</span>${icon("diagonal",15)}</div><div class="stat-value">${idx===3&&!roles(s,"operator","auditor")?"—":num(value)}</div><div class="stat-label">${title}</div><small>${link}</small></button>`).join("")}</div>`
+    + `<div class="stats">${metrics.map(([title,value,glyph,link,target],idx)=>`<button class="stat" data-action="nav" data-view="${target}"><div class="stat-top"><span class="metric-icon tone-${idx}">${icon(glyph,17)}</span>${icon("diagonal",15)}</div><div class="stat-value">${idx===3&&!dbOnly&&!roles(s,"operator","auditor")?"—":num(value)}</div><div class="stat-label">${title}</div><small>${link}</small></button>`).join("")}</div>`
     + `<div class="overview-grid">${panel("Available datasets","Review schemas and source metadata.",assets(items.slice(0,5)),go("View catalog","catalog","arrow","text-btn"))}<div class="side-panels">${s.subscriptions?.length?panel("Scheduled reports","Run as you, with your current access.",`<ul class="report-list">${s.subscriptions.map(reportItem).join("")}</ul>`):""}${s.pins?.length?panel("Pinned answers","Re-run under your current access.",`<ul class="pin-list">${s.pins.map(p=>`<li><button class="text-link" data-action="run-pin" data-question="${esc(p.question)}">${icon("refresh",14)} ${esc(p.question)}</button><button class="icon-btn subtle" aria-label="Unpin ${esc(p.question)}" data-action="unpin" data-question="${esc(p.question)}">${icon("x",14)}</button></li>`).join("")}</ul>`):""}${panel("Catalog by schema","Authorized datasets only.",counts.length?`<div class="schema-chart">${counts.map(([schema,n],i)=>`<div class="schema-row"><span class="schema-label"><i class="tone-${i%4}"></i>${esc(schema)}</span><strong>${n}</strong><div class="bar-track"><i class="tone-${i%4}" style="--fill:${n/Math.max(items.length,1)*100}%"></i></div></div>`).join("")}</div>`:empty("Catalog is empty","New assets will appear here.","catalog"))}${panel("Recent activity","Workspace changes and alerts.",events(s,4),go("Activity","activity","arrow","text-btn"))}</div></div>`;
 }
 
@@ -110,7 +118,7 @@ export function modelView(s) {
       const drift=s.tools.find(t=>t.name.startsWith("check_drift_")&&toolMeta(t).model_id===item.meta.model_id);
       const modes=item.inputSchema.properties||{};
       return `<section class="panel model"><div class="model-top"><span class="metric-icon tone-1">${icon("models",25)}</span>${badge("registered")}</div><h2>${esc(word(item.meta.model_id))}</h2><p>${esc(item.description)}</p><dl><div><dt>Version</dt><dd><code>${esc(item.meta.model_version)}</code></dd></div><div><dt>Input modes</dt><dd>${modes.table_ref?"Inline and batch":"Inline rows"}</dd></div></dl><div class="button-row">${button("Run prediction","tool","bolt","primary",`data-tool="${esc(item.name)}"`)}${drift?button("Check drift","tool","activity","secondary",`data-tool="${esc(drift.name)}"`):""}</div></section>`;
-    }).join("")}</div>`:empty("No registered models","Models appear when your workspace publishes an accessible model.","models"));
+    }).join("")}</div>`:empty("No models in this workspace","Connected databases answer questions without models. When your team registers a model (for example a churn or return-risk score), it appears here and you can score it from Ask Synapse.","models"));
 }
 
 export function jobs(s) {
@@ -121,8 +129,8 @@ export function jobs(s) {
     return `<tr><td>${esc(word(d.operation))}</td><td>${badge(d.status)}</td><td><code title="${esc(id)}">${esc(short(id))}</code></td><td>${esc(prettyDate(r.created_at))}</td><td>${button("Check status","job-status","refresh","text-btn",`data-job="${esc(id)}"`)}</td></tr>`;
   }).join("");
   return heading("Pipelines & jobs","Run approved workloads and track their execution and output.",button("Refresh","refresh","refresh"))
-    + panel("Workload actions","The approval queue records decisions before execution.",actionable.length?`<div class="action-grid">${actionable.map(t=>`<button class="action-tile" data-action="tool" data-tool="${esc(t.name)}">${icon("jobs",22)}<strong>${names[t.name]}</strong><small>${esc(t.description)}</small>${icon("arrow",16)}</button>`).join("")}</div>`:empty("No operations available","Workload actions appear when your role and workspace allow them.","jobs"))
-    + panel("Job history","Jobs visible to your current workspace role.",rows?`<div class="table-wrap"><table aria-label="Job history"><thead><tr><th scope="col">Operation</th><th scope="col">Status</th><th scope="col">Job ID</th><th scope="col">Updated</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`:empty("No jobs to show","Approved submissions appear here after they start running.","jobs"));
+    + panel("Workload actions","The approval queue records decisions before execution.",actionable.length?`<div class="action-grid">${actionable.map(t=>`<button class="action-tile" data-action="tool" data-tool="${esc(t.name)}">${icon("jobs",22)}<strong>${names[t.name]}</strong><small>${esc(t.description)}</small>${icon("arrow",16)}</button>`).join("")}</div>`:empty("No workloads to run here","Jobs such as model retraining or drift checks appear when this workspace has them and your role is Operator. Read-only questions never need a job: use Ask Synapse.","jobs"))
+    + panel("Job history","Jobs visible to your current workspace role.",rows?`<div class="table-wrap"><table aria-label="Job history"><thead><tr><th scope="col">Operation</th><th scope="col">Status</th><th scope="col">Job ID</th><th scope="col">Updated</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`:empty("No jobs yet","When someone requests a job, it waits in Approvals for a reviewer. Once approved, it runs and its status and output appear here.","jobs"));
 }
 
 export function approvals(s) {
@@ -131,7 +139,7 @@ export function approvals(s) {
     ${["approved","declined","pending"].includes(a.status)&&a.actor===s.session.actor?button("Open conversation","resume-approval","ask","text-btn",`data-id="${esc(a.approval_id)}"`):""}
   </div></td></tr>`).join("");
   return heading("Approvals","Review pending requests and track recorded decisions.",button("Refresh queue","refresh","refresh"))
-    + panel("Approval queue",`${num(pending(s).length)} pending`,rows?`<div class="table-wrap"><table aria-label="Approval queue"><thead><tr><th scope="col">Request</th><th scope="col">Status</th><th scope="col">Estimate</th><th scope="col">Expires</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`:empty("No requests to review","Approval requests appear when a governed operation is proposed.","approvals"));
+    + panel("Approval queue",`${num(pending(s).length)} pending`,rows?`<div class="table-wrap"><table aria-label="Approval queue"><thead><tr><th scope="col">Request</th><th scope="col">Status</th><th scope="col">Estimate</th><th scope="col">Expires</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>`:empty("Nothing waiting for you","Anything that changes data or costs compute (retraining, scoring jobs, unlocking a table, releasing a column) lands here for a human decision before it runs.","approvals"));
 }
 
 function proposalRows(s) {
@@ -180,14 +188,16 @@ export function proposalDetail(s, item) {
   </div>`;
 }
 export function activityView(s) {
+  const people=Object.fromEntries((s.members?.members||[]).map(m=>[m.id,m.email]));
+  const who=id=>id===s.session.actor?"You":people[id]||(String(id||"").startsWith("svc-")||String(id||"").startsWith("dev-")?word(String(id).replace(/^(svc|dev)-/,""))+" (service)":id);
   const audit=roles(s,"auditor");
   const auditRows=s.audit.slice().reverse().map(row=>{
-    const d=recordData(row); return {action:word(d.action||d.operation),actor:row.actor,outcome:d.outcome,correlation:row.correlation_id,time:prettyDate(row.created_at)};
+    const d=recordData(row); return {action:word(d.action||d.operation),actor:who(row.actor),outcome:d.outcome,correlation:row.correlation_id,time:prettyDate(row.created_at)};
   });
   return heading("Activity","Follow ingestion, model drift, Curator changes, and audit records.",button("Refresh","refresh","refresh"))
     + panel("Workspace activity","Catalog and automation events from your authorized workspace.",events(s,100))
     + (audit?panel("Audit trail","Actors, outcomes, and correlation identifiers.",
-      auditRows.length?dataTable(auditRows,"Audit trail"):empty("No audit records","Actions and decisions will be recorded here.","activity")):"");
+      auditRows.length?dataTable(auditRows,"Audit trail"):empty("No audit records yet","Every question, tool call and decision is recorded here with who did it and when. Ask a question to see your first record.","activity")):"");
 }
 function mcpConfig(client, token) {
   return JSON.stringify({mcpServers:{synapseiq:{command:client.command,args:client.args,
@@ -273,7 +283,7 @@ export function checklist(s) {
   if(!s.accountsMode||!roles(s,"reviewer")||s.checklistHidden) return "";
   const steps=[
     ["Connect your data",(s.sources?.sources||[]).length>0,"data","Connect a database"],
-    ["Ask your first question",!!s.asked,"ask","Ask a question"],
+    ["Ask your first question",!!s.asked||(s.conversations||[]).length>0,"ask","Ask a question"],
     ["Invite a teammate",(s.members?.members||[]).some(m=>m.id!==s.session.actor),"data","Invite"],
     ["Use it from Claude or Cursor",(s.tokens?.tokens||[]).length>0,"integrations","Create a token"],
   ];
@@ -346,9 +356,12 @@ function provenance(turn) {
       turn.correlation_id?`Correlation ${turn.correlation_id}`:""].filter(Boolean).join("\n");
   };
 }
-export function resultBody(turn) {
+export function resultBody(turn, style="table") {
   const r=turn.result||{};
   const rows=r.rows||r.predictions;
+  if (Array.isArray(rows) && style==="text" && turn.status==="success") {
+    return `<p class="answer-text narrative">${esc(narrate(turn))}</p><details class="as-table"><summary>${icon("table",15)} Show the table${rows.length>1?" and chart":""} (${num(rows.length)} row${rows.length===1?"":"s"})</summary>${resultBody(turn,"table")}</details>`;
+  }
   if (Array.isArray(rows)) {
     return (chartFor(rows)||"")+dataTable(rows,"Query results",turn.tool?provenance(turn):null,`origin-${esc(turn.question_id||"x")}`)
       +(turn.tool&&rows.some(r=>Object.values(r).some(v=>typeof v==="number"))?`<p id="origin-${esc(turn.question_id||"x")}" class="${turn._origin?"origin-box":"muted"} inset" aria-live="polite">${turn._origin?esc(turn._origin):"<small>Hover or focus a number to see where it came from.</small>"}</p>`:"");
@@ -367,12 +380,14 @@ function chatTurn(entry, s) {
   const r=turn.result||{};
   const a=turn.approval;
   const data=Array.isArray(r.rows||r.predictions);
+  const style=entry.style||s.answerStyle||"text";
+  const canSwitch=data&&turn.status==="success"&&(r.rows||r.predictions).length>0;
   return `<div class="turn"><div class="user-line"><p>${esc(question||"Recovered request")}</p></div><article class="answer">
     <div class="answer-head"><img src="/workspace/assets/mark.svg" alt=""><div><strong>SynapseIQ</strong><small>${esc(labelWorkspace(turn.workspace_id))}${turn.latency_ms!==undefined?` · ${num(turn.latency_ms)} ms`:""}</small></div>${badge(turn.status)}</div>
-    ${a?`<div class="approval-card"><h3>Approval required</h3><p>${esc(word(a.operation||a.action||turn.tool))}</p><p>${a.estimate?.cost_usd!==undefined?`$${esc(fmt(a.estimate.cost_usd))} estimated`:""}${a.estimate?.seconds!==undefined?` · ${esc(a.estimate.seconds)} s`:""}</p><div class="button-row">${roles(s,"approver")?button("Approve","chat-decision","check","primary",`data-id="${esc(a.approval_id)}" data-decision="approved"`)+button("Decline","chat-decision","x","secondary",`data-id="${esc(a.approval_id)}" data-decision="declined"`):""}${button("Check decision & resume","chat-decision","refresh","secondary",`data-id="${esc(a.approval_id)}" data-decision="resume"`)}</div></div>`:resultBody(turn)}
+    ${a?`<div class="approval-card"><h3>Approval required</h3><p>${esc(word(a.operation||a.action||turn.tool))}</p><p>${a.estimate?.cost_usd!==undefined?`$${esc(fmt(a.estimate.cost_usd))} estimated`:""}${a.estimate?.seconds!==undefined?` · ${esc(a.estimate.seconds)} s`:""}</p><div class="button-row">${roles(s,"approver")?button("Approve","chat-decision","check","primary",`data-id="${esc(a.approval_id)}" data-decision="approved"`)+button("Decline","chat-decision","x","secondary",`data-id="${esc(a.approval_id)}" data-decision="declined"`):""}${button("Check decision & resume","chat-decision","refresh","secondary",`data-id="${esc(a.approval_id)}" data-decision="resume"`)}</div></div>`:resultBody(turn,style)}
     ${turn.status==="clarification"&&turn.unlock?`<div class="unlock-card" role="group" aria-label="Unlock a table"><p>${icon("key",16)} <code>${esc(turn.unlock.table)}</code> is in your database but not shared yet.</p>${turn.unlocked?`<span class="definition-chip">${esc(turn.unlocked)}</span>`:button(roles(s,"reviewer")?"Add this table":"Ask the owner to add it","unlock-table","plus","primary",`data-table="${esc(turn.unlock.table)}" data-question="${esc(entry.question||"")}"`)}</div>`:""}
     ${turn.status==="clarification"&&turn.choices?.length?`<div class="follow-ups clarify-choices" role="group" aria-label="Did you mean"><small>Did you mean</small>${turn.choices.map(c=>`<button data-action="choose" data-question="${esc(c)}">${esc(c)}</button>`).join("")}</div>`:""}${changePanel(turn.change)}${trace(turn,r)}
-    ${turn.tool&&!a?`<div class="answer-actions">${button("Helpful","feedback","check","text-btn",`data-id="${esc(turn.question_id)}" data-rating="1"`)}${button("Correct answer","feedback","ask","text-btn",`data-id="${esc(turn.question_id)}" data-rating="-1"`)}${data&&(r.rows||r.predictions).length?button("Export CSV","export-csv","download","text-btn",`data-id="${esc(turn.question_id)}"`):""}${turn.status==="success"&&turn.plan&&roles(s,"reviewer")&&(s.session?.workspaces||[]).some(w=>w.label&&(w.id===s.workspace?.id||w.route_id===s.workspace?.route_id))?button("Save as a tool","save-tool","plus","text-btn",`data-id="${esc(turn.question_id)}" title="Adds a named tool to this database's Synapse MCP server"`):""}<details class="more-actions"><summary>${icon("plus",14)} More</summary><div class="more-menu">${data&&r.rows?.length&&turn.status==="success"?button("Power BI project","report","download","text-btn",`data-id="${esc(turn.question_id)}"`):""}${turn.status==="success"&&entry.question&&!entry.question.startsWith("/")&&!(s.pins||[]).some(p=>p.question===entry.question)?button("Pin","pin","plus","text-btn",`data-id="${esc(turn.question_id)}"`):""}${turn.plan&&turn.status==="success"?button("Schedule","schedule-report","clock","text-btn",`data-id="${esc(turn.question_id)}"`):""}${turn.status==="success"&&singleSql(r)&&!entry.question?.startsWith("/")?button("Save as verified query","save-example","check","text-btn",`data-id="${esc(turn.question_id)}"`):""}</div></details></div>`:""}
+    ${turn.tool&&!a?`<div class="answer-actions">${canSwitch?button(style==="text"?"Show as table":"Show as text","toggle-style",style==="text"?"table":"ask","text-btn",`data-id="${esc(turn.question_id)}"`):""}${button("Copy","copy-answer","copy","text-btn",`data-id="${esc(turn.question_id)}" title="Copy this answer as text"`)}${button("Helpful","feedback","check","text-btn",`data-id="${esc(turn.question_id)}" data-rating="1"`)}${button("Correct answer","feedback","ask","text-btn",`data-id="${esc(turn.question_id)}" data-rating="-1"`)}${data&&(r.rows||r.predictions).length?button("Export CSV","export-csv","download","text-btn",`data-id="${esc(turn.question_id)}"`):""}${turn.status==="success"&&turn.plan&&roles(s,"reviewer")&&(s.session?.workspaces||[]).some(w=>w.label&&(w.id===s.workspace?.id||w.route_id===s.workspace?.route_id))?button("Save as a tool","save-tool","plus","text-btn",`data-id="${esc(turn.question_id)}" title="Adds a named tool to this database's Synapse MCP server"`):""}<details class="more-actions"><summary>${icon("plus",14)} More</summary><div class="more-menu">${data&&r.rows?.length&&turn.status==="success"?button("Power BI project","report","download","text-btn",`data-id="${esc(turn.question_id)}"`):""}${turn.status==="success"&&entry.question&&!entry.question.startsWith("/")&&!(s.pins||[]).some(p=>p.question===entry.question)?button("Pin","pin","plus","text-btn",`data-id="${esc(turn.question_id)}"`):""}${turn.plan&&turn.status==="success"?button("Schedule","schedule-report","clock","text-btn",`data-id="${esc(turn.question_id)}"`):""}${turn.status==="success"&&singleSql(r)&&!entry.question?.startsWith("/")?button("Save as verified query","save-example","check","text-btn",`data-id="${esc(turn.question_id)}"`):""}</div></details></div>`:""}
   </article>${followUps(entry,s)}</div>`;
 }
 // Follow-up chips after the latest successful answer, from the caller's planner-checked recommendations.
@@ -394,11 +409,22 @@ function starterQuestions(s) {
   const glyphs={verified:"check",catalog:"table"};
   return s.recommendations?.length?s.recommendations.map(r=>[glyphs[r.source]||"chart",r.label,r.question]):suggestions;
 }
+function conversationList(s) {
+  const list=s.conversations||[];
+  const when=t=>{const d=new Date(t*1000),now=new Date();return d.toDateString()===now.toDateString()?d.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}):d.toLocaleDateString([], {day:"numeric",month:"short"});};
+  const items=list.map(c=>`<li class="conv${c.thread_id===s.thread?" current":""}"><button class="conv-open" data-action="open-conversation" data-thread="${esc(c.thread_id)}" ${c.thread_id===s.thread?'aria-current="true"':""}><span class="conv-title">${c.pinned?`<span class="pin-dot" title="Pinned">●</span> `:""}${esc(c.title)}</span><small>${esc(when(c.updated))} · ${num(c.turns)} question${c.turns===1?"":"s"}</small></button><details class="conv-menu"><summary aria-label="Options for ${esc(c.title)}">⋯</summary><div class="more-menu">${button("Rename","rename-conversation","ask","text-btn",`data-thread="${esc(c.thread_id)}" data-title="${esc(c.title)}"`)}${button(c.pinned?"Unpin":"Pin to top","pin-conversation","plus","text-btn",`data-thread="${esc(c.thread_id)}" data-pinned="${c.pinned?"0":"1"}"`)}${button("Delete","delete-conversation","x","text-btn danger",`data-thread="${esc(c.thread_id)}" data-title="${esc(c.title)}"`)}</div></details></li>`).join("");
+  return `<aside class="conv-pane" aria-label="Conversations"><div class="conv-head"><strong>Conversations</strong>${button("New","new","plus","secondary small")}</div><label class="search-box conv-search">${icon("search",15)}<input id="conversation-search" type="search" placeholder="Search conversations" aria-label="Search conversations" value="${esc(s.conversationQuery||"")}"></label>${list.length?`<ul class="conv-list">${items}</ul>`:`<p class="muted conv-empty">${s.conversationQuery?"No conversations match.":"Your conversations appear here. Each one keeps its questions, answers and SQL."}</p>`}<div class="conv-foot">${button("Open by recovery code","recover","clock","text-btn")}</div></aside>`;
+}
+export function summaryHtml(s) {
+  const sum=summarize(s.turns);
+  return `<p><strong>${esc(sum.headline)}</strong></p>${sum.findings.length?`<h3>What we found</h3><ul class="summary-list">${sum.findings.map(f=>`<li><b>${esc(f.question)}</b>: ${esc(f.text)}</li>`).join("")}</ul>`:""}${sum.notes.length?`<h3>Needs attention</h3><ul class="summary-list">${sum.notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul>`:""}${sum.tables.length?`<p class="muted">Sources: ${sum.tables.map(t=>`<code>${esc(t)}</code>`).join(", ")}</p>`:""}`;
+}
 export function askView(s) {
-  return heading("Ask Synapse","Analyze data, request a model operation, or compare authorized workspaces.",
-    (s.session.workspaces.length>1?button("Compare workspaces","compare","compare"):"")+button("Recover","recover","clock")+button("New conversation","new","plus"))
-    + `<section class="panel chat-pane"><div id="messages" class="messages" aria-live="polite">${s.turns.length?s.turns.map(e=>chatTurn(e,s)).join(""):`<div class="chat-welcome"><img src="/workspace/assets/mark.svg" alt=""><h2>What would you like to explore?</h2><p>Ask a question about a dataset, metric, or model.</p><div class="suggestions">${starterQuestions(s).map(([glyph,label,q])=>`<button data-action="suggest" data-question="${esc(q)}">${icon(glyph,18)}<span>${esc(label)}</span>${icon("diagonal",14)}</button>`).join("")}</div></div>`}</div>
-    <form id="ask-form" class="composer"><label class="sr-only" for="question">Ask a question</label><textarea id="question" name="question" rows="2" maxlength="4000" placeholder="Ask about your data…" ${s.askBusy?"disabled":""}>${esc(s.draft||"")}</textarea><div class="composer-row"><div><select name="mode" aria-label="Query mode"><option value="auto" ${s.mode==="auto"?"selected":""}>Automatic</option><option value="typed" ${s.mode==="typed"?"selected":""}>Typed tools</option><option value="sql" ${s.mode==="sql"?"selected":""}>SQL fallback</option></select><label class="opt-in"><input name="contribute" type="checkbox" ${s.optIn?"checked":""}> Share with Curator</label></div><div class="send-group">${(window.SpeechRecognition||window.webkitSpeechRecognition)?`<button type="button" class="mic${s.listening?" listening":""}" data-action="voice" aria-label="${s.listening?"Stop listening":"Ask by voice"}" aria-pressed="${s.listening?"true":"false"}" ${s.askBusy?"disabled":""}>${icon("mic",20)}</button>`:""}<button class="send" aria-label="Send question" ${s.askBusy?"disabled":""}>${icon("send",20)}</button></div></div></form></section>`;
+  const has=s.turns.some(e=>e.turn);
+  return heading("Ask Synapse","Ask in plain English. Answers come from your approved data, with the SQL and sources attached.",
+    (s.session.workspaces.length>1?button("Compare workspaces","compare","compare"):"")+(has?button("Summarize","summarize","ask")+button("Download","download-conversation","download"):"")+button("New conversation","new","plus","primary"))
+    + `<div class="ask-layout">${conversationList(s)}<section class="panel chat-pane"><div id="messages" class="messages" aria-live="polite">${s.turns.length?s.turns.map(e=>chatTurn(e,s)).join(""):`<div class="chat-welcome"><img src="/workspace/assets/mark.svg" alt=""><h2>What would you like to explore?</h2><p>Ask a question about a dataset, metric, or model. Pick one below or type your own.</p><ol class="how-steps"><li><b>Ask</b> in your own words, for example "revenue by country".</li><li><b>Read</b> the answer as text or a table; hover a number to see where it came from.</li><li><b>Share</b> it: export CSV, pin it, schedule it, or save it as a tool for Claude.</li></ol><div class="suggestions">${starterQuestions(s).map(([glyph,label,q])=>`<button data-action="suggest" data-question="${esc(q)}">${icon(glyph,18)}<span>${esc(label)}</span>${icon("diagonal",14)}</button>`).join("")}</div></div>`}</div>
+    <form id="ask-form" class="composer"><label class="sr-only" for="question">Ask a question</label><textarea id="question" name="question" rows="2" maxlength="4000" placeholder="Ask about your data…" ${s.askBusy?"disabled":""}>${esc(s.draft||"")}</textarea><div class="composer-row"><div><select name="mode" aria-label="How to answer" title="Automatic picks the safest tool. Typed tools only use reviewed tools; SQL writes one read-only query."><option value="auto" ${s.mode==="auto"?"selected":""}>Automatic (recommended)</option><option value="typed" ${s.mode==="typed"?"selected":""}>Reviewed tools only</option><option value="sql" ${s.mode==="sql"?"selected":""}>Read-only SQL</option></select><div class="segmented" role="radiogroup" aria-label="Answer as">${[["text","Text"],["table","Table"]].map(([v,l])=>`<button type="button" role="radio" aria-checked="${(s.answerStyle||"text")===v}" data-action="answer-style" data-style="${v}">${l}</button>`).join("")}</div><label class="opt-in"><input name="contribute" type="checkbox" ${s.optIn?"checked":""}> <span title="If an answer is wrong, the Curator can learn from this conversation. Off by default.">Help improve answers</span></label></div><div class="send-group">${(window.SpeechRecognition||window.webkitSpeechRecognition)?`<button type="button" class="mic${s.listening?" listening":""}" data-action="voice" aria-label="${s.listening?"Stop listening":"Ask by voice"}" aria-pressed="${s.listening?"true":"false"}" ${s.askBusy?"disabled":""}>${icon("mic",20)}</button>`:""}<button class="send" aria-label="Send question" ${s.askBusy?"disabled":""}>${icon("send",20)}</button></div></div><p class="composer-hint">Enter to send · Shift+Enter for a new line · Text answers keep the full table and CSV export one click away.</p></form></section></div>`;
 }
 
 function evaluationView(s) {
@@ -418,6 +444,7 @@ function evaluationView(s) {
   const rel=e.release?`<p>Protected release story: <b>${e.release.passed?"passed":"failed"}</b>, ${e.release.steps} steps, receipt verified offline (<code>python -m eval.check_receipt</code>).</p>`:"";
   return heading("Evaluation","Measured accuracy, safety and token use, from the result files in eval/results.")
     + panel("Answer accuracy","Each question's answer is compared with the expected rows.",`<div class="dialog-body">${goldenTable}${tierTable}${fails}${src}</div>`)
+    + (e.real_world ? panel("Real-world case: Chinook music store",`${esc(e.real_world.dataset||"")}. Each answer is checked against SQL run directly on the database.`,`<div class="dialog-body"><p><strong>${e.real_world.correct}/${e.real_world.total}</strong> checks passed</p><table class="data-table"><thead><tr><th>Step</th><th>Question</th><th>Result</th></tr></thead><tbody>${(e.real_world.cases||[]).map(c=>`<tr><td>${esc(c.step)}</td><td>${esc(c.question)}</td><td>${c.correct?"Correct":"Wrong"}</td></tr>`).join("")}</tbody></table></div>`) : "")
     + panel("One composed tool vs four small ones","The same free-tier models given either one Synapse-built tool or the same functions as separate tools.",`<div class="dialog-body">${ovm(e.one_vs_many,"Real models")||'<p class="muted">Not run yet.</p>'}${ovm(e.one_vs_many_scripted,"Scripted, no model")}</div>`)
     + panel("Release safety","Protected metric views are rehearsed before a second reviewer approves them.",`<div class="dialog-body">${rel||'<p class="muted">No receipt.</p>'}</div>`);
 }

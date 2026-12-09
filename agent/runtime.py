@@ -47,6 +47,20 @@ class Experience:
             columns = {row["name"] for row in await cursor.fetchall()}
         if "telemetry_pending" not in columns:
             await self.journal.execute("ALTER TABLE conversation_turn ADD COLUMN telemetry_pending INTEGER NOT NULL DEFAULT 0")
+        await self.journal.execute("""
+            CREATE TABLE IF NOT EXISTS conversation_index (
+                conversation TEXT NOT NULL PRIMARY KEY,
+                owner TEXT NOT NULL,
+                workspace TEXT NOT NULL,
+                thread_id TEXT NOT NULL,
+                title TEXT NOT NULL,
+                created REAL NOT NULL,
+                updated REAL NOT NULL,
+                turns INTEGER NOT NULL DEFAULT 0,
+                pinned INTEGER NOT NULL DEFAULT 0
+            )
+        """)
+        await self.journal.execute("CREATE INDEX IF NOT EXISTS conversation_index_owner ON conversation_index(owner, workspace, updated)")
         await self.journal.execute("CREATE INDEX IF NOT EXISTS conversation_turn_lookup ON conversation_turn(conversation, started)")
         await self.journal.commit()
 
@@ -106,6 +120,13 @@ class Experience:
                     "INSERT INTO conversation_turn (conversation, question_id, input, started, status) "
                     "VALUES (?, ?, ?, ?, 'running')",
                     (conversation, question_id, json.dumps(request), time.time()),
+                )
+                now = time.time()
+                await self.journal.execute(
+                    "INSERT INTO conversation_index (conversation, owner, workspace, thread_id, title, created, updated, turns) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, 1) ON CONFLICT(conversation) DO UPDATE SET updated=excluded.updated, "
+                    "turns=turns+1",
+                    (conversation, actor.id, actor.workspace_id, thread_id, " ".join(question.split())[:80], now, now),
                 )
                 await self.journal.commit()
                 row = await self.row("SELECT * FROM conversation_turn WHERE question_id=?", (question_id,))
@@ -304,6 +325,44 @@ class Experience:
                 "arguments": plan["arguments"], "frequency": frequency, "alert": alert}
         return await self.gateway.request("POST", self.gateway.route(actor, "subscriptions"), actor.token,
                                           correlation_id=str(uuid4()), json=body)
+
+    async def conversations(self, actor: Actor, query: str = "") -> list[dict]:
+        """The caller's own conversations in this workspace, pinned first, newest first."""
+        sql = ("SELECT thread_id, title, created, updated, turns, pinned FROM conversation_index "
+               "WHERE owner=? AND workspace=?")
+        args: list = [actor.id, actor.workspace_id]
+        if query.strip():
+            sql += (" AND (title LIKE ? ESCAPE '\\' OR conversation IN (SELECT conversation FROM conversation_turn "
+                    "WHERE input LIKE ? ESCAPE '\\'))")
+            like = "%" + query.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+            args += [like, like]
+        async with self.journal.execute(sql + " ORDER BY pinned DESC, updated DESC LIMIT 200", args) as cursor:
+            return [dict(row) | {"pinned": bool(row["pinned"])} for row in await cursor.fetchall()]
+
+    async def update_conversation(self, actor: Actor, thread_id: str, title: str | None = None,
+                                  pinned: bool | None = None) -> dict:
+        conversation = self.conversation(actor, thread_id)
+        if not await self.row("SELECT 1 FROM conversation_index WHERE conversation=?", (conversation,)):
+            raise ServiceError(404, "conversation_not_found", "That conversation doesn't exist.")
+        if title is not None:
+            await self.journal.execute("UPDATE conversation_index SET title=? WHERE conversation=?",
+                                       (" ".join(title.split())[:80] or "Untitled", conversation))
+        if pinned is not None:
+            await self.journal.execute("UPDATE conversation_index SET pinned=? WHERE conversation=?",
+                                       (int(pinned), conversation))
+        await self.journal.commit()
+        return dict(await self.row("SELECT thread_id, title, created, updated, turns, pinned FROM conversation_index "
+                                   "WHERE conversation=?", (conversation,)))
+
+    async def delete_conversation(self, actor: Actor, thread_id: str) -> None:
+        """Removes the caller's view of a conversation. Audit events in the backend are kept."""
+        conversation = self.conversation(actor, thread_id)
+        if await self.row("SELECT 1 FROM conversation_turn WHERE conversation=? AND status IN ('running','approval_required')",
+                          (conversation,)):
+            raise ServiceError(409, "conversation_active", "Resolve the pending request before deleting this conversation.")
+        await self.journal.execute("DELETE FROM conversation_index WHERE conversation=?", (conversation,))
+        await self.journal.execute("DELETE FROM conversation_turn WHERE conversation=?", (conversation,))
+        await self.journal.commit()
 
     async def timeline(self, actor: Actor, thread_id: str) -> list[dict]:
         async with self.journal.execute(

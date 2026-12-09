@@ -23,6 +23,7 @@ make real-data && make real-data-dev   # real UCI Online Retail II records in lo
 make app                # the product: sign-up, sample workspace, connect databases from the browser (.synapseiq/app)
 make test-product       # Chrome journey against make app: sign up, connect, ask, invite (needs local Postgres)
 make connect URL=postgresql://reader@host/db  # any Postgres: discover, PII, manifest+grants, start on 8260-8262
+make real-world && make real-world-demo  # Chinook music store story, 14 checks vs SQL ground truth (needs make app)
 make real-data-check    # with real-data-dev running: answers vs independent ground truth (10 checks)
 make container-up       # same stack in Apple `container` (automation/container.sh); container-down stops it
                         # PORT_BASE=8100 make container-up if 8000-8002 are taken; it prints the test URL exports
@@ -55,3 +56,5 @@ Protected views (workspace `protected_views`; fixture `copilot_views.v_net_by_re
 Fixture mode uses synthetic in-memory data, stub scoring/job adapters, and a deterministic planner, but still exercises services over HTTP and MCP. Run `automation/*` tools as modules (`python -m automation.x`): running them as scripts lets `automation/queue.py` shadow the stdlib `queue`.
 
 Service contracts are authoritative for interfaces: `agent/CONTRACT.md`, `backend/CONTRACT.md`, `curator/CONTRACT.md`. More docs: `docs/README.md` (codebase map), `docs/architecture.md`, `docs/deployment.md`, `docs/operations.md`.
+
+Ask UX: answers default to text (`ui/web/narrate.js` builds the sentence from result rows; no model call). The preference is stored per browser in `localStorage["synapseiq:answerStyle"]`; browser checks that read table cells set it to `table` via `addInitScript`, and comparisons always render as tables. Conversations are listed from `conversation_index` in the chat journal (`agent/runtime.py` `conversations`/`update_conversation`/`delete_conversation`), owner- and workspace-scoped.

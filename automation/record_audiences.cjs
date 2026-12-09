@@ -20,6 +20,7 @@ async function scene(browser, name, body) {
   if (only.length && !only.includes(name)) return;
   const dir = join(out, name); fs.mkdirSync(dir, { recursive: true });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, recordVideo: { dir, size: { width: 1440, height: 900 } }, acceptDownloads: true });
+  await ctx.addInitScript(() => localStorage.setItem("synapseiq:answerStyle", "table"));  // checks read the table
   await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
   const page = await ctx.newPage();
   page.on("dialog", d => d.accept());
@@ -44,7 +45,7 @@ async function scene(browser, name, body) {
     scroll: async locator => { for (let i = 0; i < 5; i++) { try { await pause(400); await locator.scrollIntoViewIfNeeded({ timeout: 2000 }); return; } catch {} } },
   };
   h.ask = async (q, mode) => {
-    if (mode) await page.getByLabel("Query mode").selectOption(mode);
+    if (mode) await page.getByLabel("How to answer").selectOption(mode);
     await h.type(page.getByRole("textbox", { name: "Ask a question", exact: true }), q);
     await page.getByRole("button", { name: "Send question" }).click();
     const answer = page.locator(".turn").last().locator(".answer:not(.waiting)");

@@ -17,6 +17,7 @@ const run = Date.now().toString(36).slice(-4);
   fs.mkdirSync(out, { recursive: true });
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, recordVideo: { dir: out, size: { width: 1440, height: 900 } } });
+  await ctx.addInitScript(() => localStorage.setItem("synapseiq:answerStyle", "table"));  // checks read the table
   await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
   const page = await ctx.newPage();
   page.on("dialog", d => d.accept(d.type() === "prompt" ? "Amount by status" : undefined));

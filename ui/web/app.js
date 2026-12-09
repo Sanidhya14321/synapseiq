@@ -1,5 +1,6 @@
+import {narrate, toMarkdown} from "./narrate.js";
 import {icon, esc, word, short, prettyDate, empty, button, labelWorkspace, setWorkspaceLabels, toCsv, answerSnapshot, answerChange} from "./ui.js";
-import {views, viewBuilders, nav, roles, welcome, filterAssets, datasets, resultBody, approvalDetail, proposalDetail} from "./views.js";
+import {summaryHtml, views, viewBuilders, nav, roles, welcome, filterAssets, datasets, resultBody, approvalDetail, proposalDetail} from "./views.js";
 import {toolForm, toolShape, schemaValues} from "./forms.js";
 
 const root=document.querySelector("#app"), modal=document.querySelector("#dialog"), toasts=document.querySelector("#toasts");
@@ -118,7 +119,24 @@ async function chooseWorkspace(route) {
   state.thread=memoryGet("thread")||uid();memoryPut("thread",state.thread);
   try{sessionStorage.setItem("synapseiq.lastWorkspace",selected.route_id);}catch{}
   try{state.checklistHidden=localStorage.getItem(storageKey("checklist"))==="hidden";state.asked=localStorage.getItem(storageKey("asked"))==="1";}catch{}
-  render();await Promise.all([refresh(true),loadHistory(current)]);
+  try{state.answerStyle=localStorage.getItem(storageKey("answerStyle"))||localStorage.getItem("synapseiq:answerStyle")||"text";}catch{state.answerStyle="text";}
+  state.conversations=[];state.conversationQuery="";
+  render();await Promise.all([refresh(true),loadHistory(current),loadConversations(current)]);
+}
+let conversationTimer=null;
+async function loadConversations(current=epoch) {
+  if(!state.workspace)return;
+  try{
+    const q=state.conversationQuery?`?q=${encodeURIComponent(state.conversationQuery)}`:"";
+    const data=await get(`conversations${q}`,state.workspace);
+    if(current!==epoch)return;
+    state.conversations=data.conversations;
+    if(state.view==="ask")keepTyping(()=>render());
+  }catch(error){if(current===epoch&&error.status!==404)reportError(error);}
+}
+function pickThread(thread){
+  state.thread=thread;memoryPut("thread",thread);state.turns=[];state.request=null;state.draft="";
+  render();return loadHistory();
 }
 async function loadHistory(current=epoch) {
   const workspace=state.workspace, thread=state.thread;
@@ -153,8 +171,8 @@ async function refresh(full=true) {
   if(roles(state,"auditor")&&view==="activity")requests.audit=get("audit",workspace);
   if(view==="integrations"||(view==="overview"&&roles(state,"reviewer")))requests.tokens=api("/tokens");
   if(accounts&&(view==="data"||(view==="overview"&&roles(state,"reviewer"))))requests.sources=api("/sources");
-  if(roles(state,"reviewer")&&["data","overview"].includes(view))requests.members=get("members",workspace);
-  if(view==="data")requests.access=get("access",workspace);
+  if(roles(state,"reviewer")&&["data","overview","activity"].includes(view))requests.members=get("members",workspace);
+  if(["data","overview"].includes(view))requests.access=get("access",workspace);
   if(roles(state,"reviewer","approver","curator")&&view==="curator"){
     requests.proposals=get("curator/proposals",workspace);requests.evaluations=get("curator/evaluations",workspace);
   }
@@ -202,7 +220,7 @@ async function submit(question,mode=state.mode,existing=null) {
     if(current!==epoch||request.thread_id!==state.thread)return;
     state.turns.pop();integrateTurn(turn,request.question);state.request=null;
   }catch(error){if(current===epoch){state.turns.at(-1).error=error.message;reportError(error);}}
-  finally{if(current===epoch){state.askBusy=false;render({scroll:true});document.querySelector("#question")?.focus({preventScroll:true});if(!state.request)refresh(false);}}
+  finally{if(current===epoch){state.askBusy=false;render({scroll:true});document.querySelector("#question")?.focus({preventScroll:true});if(!state.request)refresh(false);loadConversations(current);}}
 }
 const getEntry=id=>state.turns.find(e=>e.turn?.question_id===id);
 
@@ -395,6 +413,49 @@ const actions={
     await api(path(`subscriptions/${encode(el.dataset.id)}`),undefined,"DELETE");
     state.subscriptions=state.subscriptions.filter(s=>s.id!==el.dataset.id);render();notify("Scheduled report removed.");
   },
+  "close-dialog"(){closeDialog();},
+  "answer-style"(el){state.answerStyle=el.dataset.style;try{localStorage.setItem(storageKey("answerStyle"),state.answerStyle);localStorage.setItem("synapseiq:answerStyle",state.answerStyle);}catch{}state.turns.forEach(e=>delete e.style);keepTyping(()=>render());},
+  "toggle-style"(el){const entry=getEntry(el.dataset.id);if(!entry)return;entry.style=(entry.style||state.answerStyle||"text")==="text"?"table":"text";keepTyping(()=>render());},
+  async "copy-answer"(el){
+    const entry=getEntry(el.dataset.id);if(!entry)return;
+    const text=`${entry.question}\n${Array.isArray(entry.turn?.result?.rows||entry.turn?.result?.predictions)?narrate(entry.turn):(entry.turn?.answer||"")}`;
+    try{await navigator.clipboard.writeText(text);notify("Answer copied.");}catch{notify("Couldn't reach the clipboard. Select the text and copy it.","error");}
+  },
+  summarize(){
+    showDialog("Conversation summary",`<div class="dialog-body summary">${summaryHtml(state)}<div class="dialog-actions">${button("Copy summary","copy-summary","copy")}${button("Download conversation","download-conversation","download","primary")}</div></div>`);
+  },
+  async "copy-summary"(){
+    const text=document.querySelector(".summary")?.innerText.replace(/Copy summary[\s\S]*$/,"").trim()||"";
+    try{await navigator.clipboard.writeText(text);notify("Summary copied.");}catch{notify("Select the summary and copy it.","error");}
+  },
+  "download-conversation"(){
+    const title=(state.conversations||[]).find(c=>c.thread_id===state.thread)?.title||"SynapseIQ conversation";
+    const blob=new Blob([toMarkdown(state.turns,title)],{type:"text/markdown;charset=utf-8"});
+    const link=Object.assign(document.createElement("a"),{href:URL.createObjectURL(blob),download:`${title.replace(/[^a-z0-9]+/gi,"-").replace(/^-|-$/g,"").toLowerCase()||"conversation"}.md`});
+    link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);notify("Conversation downloaded as Markdown.");
+  },
+  "open-conversation"(el){
+    if(state.askBusy){notify("Wait for the current query to finish.","error");return;}
+    if(el.dataset.thread!==state.thread)return pickThread(el.dataset.thread);
+  },
+  "rename-conversation"(el){
+    showDialog("Rename conversation",`<form id="rename-form" class="dialog-form"><input type="hidden" name="thread" value="${esc(el.dataset.thread)}"><label>Name<input name="title" required maxlength="80" value="${esc(el.dataset.title)}"></label><div class="dialog-actions"><button class="btn primary">Save name</button></div></form>`);
+    requestAnimationFrame(()=>document.querySelector('#rename-form input[name="title"]')?.select());
+  },
+  async "pin-conversation"(el){
+    await post(`conversations/${encode(el.dataset.thread)}`,{pinned:el.dataset.pinned==="1"});
+    notify(el.dataset.pinned==="1"?"Pinned to the top.":"Unpinned.");loadConversations();
+  },
+  "delete-conversation"(el){
+    showDialog("Delete conversation?",`<p>“${esc(el.dataset.title)}” and its answers will be removed from your list. Audit records are kept for compliance.</p><div class="dialog-actions">${button("Cancel","close-dialog","x")}${button("Delete conversation","confirm-delete-conversation","x","danger",`data-thread="${esc(el.dataset.thread)}"`)}</div>`);
+  },
+  async "confirm-delete-conversation"(el){
+    const thread=el.dataset.thread;
+    await api(path(`conversations/${encode(thread)}`,state.workspace),undefined,"DELETE");
+    closeDialog();notify("Conversation deleted.");
+    if(thread===state.thread){state.thread=uid();memoryPut("thread",state.thread);state.turns=[];}
+    await loadConversations();render();
+  },
   "export-csv"(el){
     const entry=getEntry(el.dataset.id);const rows=entry?.turn?.result?.rows||entry?.turn?.result?.predictions;
     if(!Array.isArray(rows)||!rows.length)return;
@@ -440,6 +501,7 @@ document.addEventListener("click",async event=>{
 document.addEventListener("input",event=>{
   if(event.target.id==="question")state.draft=event.target.value;
   if(event.target.id==="asset-search")applyFilters();
+  if(event.target.id==="conversation-search"){state.conversationQuery=event.target.value;clearTimeout(conversationTimer);conversationTimer=setTimeout(()=>loadConversations(),250);}
 });
 document.addEventListener("change",event=>{
   const field=event.target;
@@ -463,7 +525,7 @@ document.addEventListener("keydown",event=>{
 });
 document.addEventListener("submit",async event=>{
   const form=event.target;
-  if(!["ask-form","login-form","signup-form","tool-form","recover-form","compare-form","feedback-form","servicenow-form","schedule-form","token-form","source-form","invite-form"].includes(form.id))return;
+  if(!["ask-form","login-form","signup-form","tool-form","recover-form","compare-form","feedback-form","servicenow-form","schedule-form","token-form","source-form","invite-form","rename-form"].includes(form.id))return;
   event.preventDefault();
   const data=new FormData(form), submitter=event.submitter;
   if(submitter) submitter.disabled=true;
@@ -502,6 +564,10 @@ document.addEventListener("submit",async event=>{
       const {tool,index}=toolControl;
       await executeTool(tool.name,schemaValues(toolShape(tool,index),data));return;
     }
+    if(form.id==="rename-form"){
+      await post(`conversations/${encode(String(data.get("thread")))}`,{title:String(data.get("title")||"").trim()});
+      closeDialog();notify("Conversation renamed.");await loadConversations();return;
+    }
     if(form.id==="recover-form"){
       if(state.askBusy)throw new Error("Wait for the current query to finish.");
       const thread=String(data.get("thread")).trim();
@@ -519,7 +585,7 @@ document.addEventListener("submit",async event=>{
       const out=await api("/compare",{workspaces,question,thread_id:uid(),request_id:uid()});
       if(current!==epoch)return;
       closeDialog();
-      out.turns.forEach(turn=>integrateTurn(turn,question));
+      out.turns.forEach(turn=>{integrateTurn(turn,question);const e=getEntry(turn.question_id);if(e)e.style="table";});  // side by side reads best as tables
       navigate("ask");return;
     }
     if(form.id==="schedule-form"){

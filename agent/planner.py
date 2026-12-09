@@ -237,14 +237,26 @@ class OpenAICompatiblePlanner(AzurePlanner):
 
 CHAIN_GRAMMAR = """Arguments for query_ tools (the compact tool list gives each tool's columns, numeric columns, date columns,
 metric ops and order_by keys):
-{"columns": [col, ...]}  plain rows; or aggregate with
+{"columns": [col, ...]}  plain rows, only when the question asks to list or show rows; otherwise aggregate. Questions
+with total, sum, average, count, how many, top or "by <column>" always use metrics (+ group_by for each "by"), e.g.
+"total payout by artist" = {"metrics": [{"op": "sum", "column": "payout", "alias": "total_payout"}],
+"group_by": ["artist"], "order_by": [{"column": "total_payout", "direction": "desc"}]}. Aggregate with
 {"metrics": [{"op": "count"} | {"op": sum|avg|min|max|count_distinct, "column": numeric_col, "alias": "name"}],
  "group_by": [col, ...],
  "time_grain": {"column": date_col, "grain": day|week|month|quarter|year},   output column <date_col>_<grain>
  "filters": [{"column": col, "op": eq|ne|gt|gte|lt|lte, "value": v} | {"column": col, "op": "in", "value": [v, ...]}
              | {"column": col, "op": is_null|is_not_null}],   dates as "YYYY-MM-DD"
  "order_by": [{"column": output column or metric alias, "direction": asc|desc}], "limit": n}
-Use only listed column names. Other tools: follow their inputSchema exactly."""
+Use only listed column names. Other tools: follow their inputSchema exactly.
+A query_ tool reads one table. In SQL, write each table in FROM/JOIN schema-qualified exactly as its "table" value
+with a short alias (FROM public.invoice i JOIN public.customer c ON ...) and refer to columns only as alias.column
+(never schema.table.column). Columns not listed for a table are personal data and withheld (names, emails, phones,
+addresses): identify people by their id and title instead, never by name. Use only plain SELECT, JOIN, WHERE, GROUP BY, ORDER BY, LIMIT, aggregates and
+EXTRACT/DATE_TRUNC; no CTEs, window functions, string concatenation or casts with ::. When the question needs columns from several tables (for example revenue by genre
+or by artist), call run_readonly_sql with {"sql": "SELECT ..."} joining the listed tables on their id columns,
+with GROUP BY, ORDER BY and LIMIT as asked, in PostgreSQL syntax. Never answer a narrower question than the one asked.
+When one reading is clearly the natural one (revenue = sum of unit price x quantity on invoice lines, or of invoice
+totals), answer it rather than asking; ask only when readings would give materially different answers."""
 
 
 def compact_tool(tool: dict) -> dict:
@@ -274,11 +286,24 @@ def compact_tool(tool: dict) -> dict:
             numeric.add(column)
     dates = props.get("time_grain", {}).get("properties", {}).get("column", {}).get("enum", [])
     order = props.get("order_by", {}).get("items", {}).get("properties", {}).get("field", {})
-    return {"name": tool["name"], "description": (tool.get("description") or "")[:300],
+    meta = tool.get("_meta") or tool.get("meta") or {}
+    return {"name": tool["name"], **({"table": meta["source"]} if meta.get("source") else {}),
+            "description": (tool.get("description") or "")[:300],
             "columns": {c: types.get(c, "string") for c in columns}, "numeric_columns": sorted(numeric),
             "date_columns": dates, "metric_ops": sorted(metric_ops), "filter_ops": sorted(filter_ops),
             "max_limit": props.get("limit", {}).get("maximum"),
             **({"order_by_fields": order["enum"]} if order.get("enum") else {})}
+
+
+def tidy_sql(plan):
+    """Models often end SQL with ';' or add comments; the guard allows neither. Strip them (the guard still checks
+    everything else) instead of failing a correct query."""
+    if plan.tool != "run_readonly_sql" or not isinstance(plan.arguments.get("sql"), str):
+        return plan
+    sql = re.sub(r"/\*.*?\*/", " ", plan.arguments["sql"], flags=re.S)
+    sql = re.sub(r"--[^\n]*", " ", sql)
+    sql = " ".join(sql.split()).rstrip("; ").strip()
+    return Plan(plan.tool, {**plan.arguments, "sql": sql}, plan.clarify, plan.variants)
 
 
 def schema_problem(plan, tools: list[dict]) -> str | None:
@@ -345,12 +370,15 @@ class ChainPlanner(AzurePlanner):
             for _ in range(2):
                 self.stats["llm"] += 1
                 log.info("chain plan source=llm")
-                plan = await super().plan(question, compact, glossary, history[-4:], problem)
+                plan = tidy_sql(await super().plan(question, compact, glossary, history[-4:], problem))
                 problem = schema_problem(plan, tools)
+                log.info("chain plan tool=%s clarify=%s problem=%s sql=%s", plan.tool, (plan.clarify or "")[:80], problem,
+                         str(plan.arguments.get("sql") or json.dumps(plan.arguments))[:900])
                 if problem is None and plan.tool is None and use_rules:
-                    # The model asks for clarification: a grounded rule (any domain) may still answer it.
-                    fallback = await rules.plan(question, tools, glossary, history, failure)
-                    if fallback.tool and schema_problem(fallback, tools) is None:
+                    # The model asks for clarification: only a grounded phrase rule may answer instead (a looser
+                    # schema match could answer a narrower question, which is worse than asking).
+                    fallback = await rules.confident(question, tools, glossary, history, failure)
+                    if fallback and schema_problem(fallback, tools) is None:
                         plan = fallback
                 if problem is None:
                     self.cache[key] = (time.monotonic(), plan)

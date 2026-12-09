@@ -35,6 +35,7 @@ async function ask(page, q) {
 }
 async function session(browser, role, fn) {
   const ctx = await browser.newContext({viewport:{width:1440,height:900},recordVideo:{dir:out,size:{width:1440,height:900}}});
+  await ctx.addInitScript(() => localStorage.setItem("synapseiq:answerStyle", "table"));  // checks read the table
   const page = await ctx.newPage(); await page.route("**/*", r => r.continue());
   try { await signIn(page, role); await fn(page); } finally { await ctx.close(); }
   return await page.video().path();

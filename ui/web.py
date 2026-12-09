@@ -70,6 +70,13 @@ class Signup(BaseModel):
 RESULTS = Path(__file__).resolve().parents[1] / "eval/results"
 
 
+def _raw(name: str) -> dict | None:
+    try:
+        return json.loads((RESULTS / name).read_text())
+    except (OSError, ValueError):
+        return None
+
+
 def _summary(name: str) -> dict | None:
     try:
         data = json.loads((RESULTS / name).read_text())
@@ -104,7 +111,7 @@ async def evaluation_summary(user: User):
         release = None
     return {"golden": {"deterministic": _summary("golden_deterministic.json"), "llm_chain": _summary("golden_llm_chain.json"),
                        "llm_only": _summary("golden_llm_only.json")},
-            "one_vs_many": _summary("one_vs_many.json"), "one_vs_many_scripted": _summary("one_vs_many_scripted.json"),
+            "one_vs_many": _summary("one_vs_many.json"), "one_vs_many_scripted": _summary("one_vs_many_scripted.json"), "real_world": _raw("real_world_chinook.json"),
             "release": release}
 
 
@@ -190,6 +197,32 @@ async def ask(workspace: str, body: Ask, request: Request, user: User):
 async def history(workspace: str, thread_id: Id, request: Request, user: User):
     experience, actor = await scoped(workspace, request, user)
     return {"turns": await experience.timeline(actor, thread_id)}
+
+
+class ConversationEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    title: Annotated[str, Field(min_length=1, max_length=80)] | None = None
+    pinned: bool | None = None
+
+
+@router.get("/{workspace}/conversations")
+async def conversations(workspace: str, request: Request, user: User,
+                        q: Annotated[str, Query(max_length=100)] = ""):
+    experience, actor = await scoped(workspace, request, user)
+    return {"conversations": await experience.conversations(actor, q)}
+
+
+@router.post("/{workspace}/conversations/{thread_id}")
+async def edit_conversation(workspace: str, thread_id: Id, body: ConversationEdit, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    return await experience.update_conversation(actor, thread_id, body.title, body.pinned)
+
+
+@router.delete("/{workspace}/conversations/{thread_id}")
+async def delete_conversation(workspace: str, thread_id: Id, request: Request, user: User):
+    experience, actor = await scoped(workspace, request, user)
+    await experience.delete_conversation(actor, thread_id)
+    return {"deleted": thread_id}
 
 
 @router.post("/{workspace}/threads/{thread_id}/recover")

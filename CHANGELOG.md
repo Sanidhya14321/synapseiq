@@ -2,6 +2,21 @@
 
 Notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+
+## Unreleased: user-friendly Ask and a real-world case
+
+- Answers default to a readable paragraph (`ui/web/narrate.js`: ranking, trend, share and total from the rows, no model call). A **Text / Table** switch in the composer is remembered per browser, and each answer has **Show as table / Show as text**. CSV export, the chart and provenance stay available.
+- Conversations sidebar: list, search across every question, rename, pin and delete (`conversation_index` in the chat journal; `/workspace/api/{ws}/conversations`). A pending approval blocks delete.
+- **Summarize** (what was found, what needs attention, sources), **Download** as Markdown, and **Copy** on any answer.
+- Guidance:
+  - The overview shows database-relevant counts (conversations, withheld columns, AI tools) when a workspace has no models or jobs.
+  - Empty states say what to do next.
+  - The audit trail shows names instead of IDs.
+  - Composer labels are in plain words.
+  - The checklist counts questions from any device.
+- Real-world case: the Chinook music store (`make real-world`, `make real-world-demo`), 14/14 checks against SQL ground truth, shown on the Evaluation page.
+- Planner: join guidance, SQL tidying, named refusals for withheld columns and write requests, and an hour's rest for keys that hit a daily quota.
+
 ## [Unreleased]
 
 ### Added

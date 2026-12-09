@@ -115,6 +115,8 @@ def _extra(p: Provider) -> dict:
 
 def _should_fall_through(exc) -> float | None:
     """Seconds to rest this key before reuse, or None if the error is the request's fault (don't retry)."""
+    if isinstance(exc, RateLimitError) and re.search(r"exceeded your current quota|per day|RPD|daily", str(exc), re.I):
+        return 3600  # a daily free-tier quota: rest the key for an hour, not a minute
     if isinstance(exc, RateLimitError):
         retry = exc.response.headers.get("retry-after") if exc.response is not None else None
         try:
