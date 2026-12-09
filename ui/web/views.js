@@ -1,10 +1,11 @@
 import {narrate, summarize} from "./narrate.js";
+import {COMMANDS} from "./commands.js";
 import {icon, esc, word, fmt, num, pct, short, prettyDate, badge, empty, button, dataTable, chartFor, toolMeta, recordData, labelWorkspace, formatCell} from "./ui.js";
 
 export const views = {
   overview:["Overview","overview"], ask:["Ask Synapse","ask"], catalog:["Data catalog","catalog"],
   models:["Models","models"], jobs:["Pipelines & jobs","jobs"], approvals:["Approvals","approvals"],
-  curator:["Curator","curator"], activity:["Activity","activity"], evaluation:["Evaluation","check"], data:["Data & team","catalog"], integrations:["Integrations","integrations"],
+  knowledge:["Knowledge","catalog"], curator:["Curator","curator"], activity:["Activity","activity"], evaluation:["Evaluation","check"], data:["Data & team","catalog"], integrations:["Integrations","integrations"],
 };
 export const roles = (s, ...wanted) => wanted.some(role=>s.workspace?.roles?.includes(role));
 const packNames=["retail","bfsi"];
@@ -23,7 +24,7 @@ const canCurate = s => roles(s,"curator","reviewer","approver");
 const canReview = s => roles(s,"reviewer","approver");
 
 export function nav(s) {
-  const groups = [["Workspace",["overview","ask","catalog","models"]],["Operations",["jobs","approvals","curator","activity","evaluation"]],["Settings",["data","integrations"]]];
+  const groups = [["Workspace",["overview","ask","catalog","knowledge","models"]],["Operations",["jobs","approvals","curator","activity","evaluation"]],["Settings",["data","integrations"]]];
   return groups.map(([title,keys])=>`<section class="nav-section"><div>${title}</div>${keys.filter(key=>key!=="curator"||canCurate(s)).map(key=>{
     const [label,glyph]=views[key];
     return `<button type="button" class="nav-link ${s.view===key?"selected":""}" data-action="nav" data-view="${key}" ${s.view===key?'aria-current="page"':""}>${icon(glyph)}<span>${label}</span>${key==="approvals"&&pending(s).length?`<b aria-hidden="true">${pending(s).length}</b>`:""}</button>`;
@@ -373,7 +374,33 @@ export function resultBody(turn, style="table") {
   }
   return `<p class="answer-text">${esc(turn.answer||word(turn.status))}</p>`;
 }
+// One place for what this workspace knows: tables, definitions, verified queries, saved tools, protections.
+export function knowledgeHtml(k, s) {
+  if(!k) return '<div class="loading">Gathering what this workspace knows…</div>';
+  const items=datasets(s);
+  const withheld=Object.entries(k.access?.withheld_personal_columns||{});
+  const section=(title,count,body,hint)=>`<section class="kb-section"><h3>${esc(title)} <span class="kb-count">${num(count)}</span></h3>${count?body:`<p class="muted">${hint}</p>`}</section>`;
+  return `<div class="kb">${k.access?.summary?`<p class="kb-summary">${esc(k.access.summary)}</p>`:""}`
+    + section("Tables",items.length,`<ul class="kb-chips">${items.map(d=>`<li><button data-action="choose" data-question="Describe ${esc(d.meta.source)}" title="${esc(d.description||"")}"><code>${esc(d.meta.source)}</code></button></li>`).join("")}</ul>`,"No tables are shared with you yet.")
+    + section("Business definitions",(k.glossary||[]).length,`<dl class="kb-defs">${(k.glossary||[]).slice(0,30).map(g=>`<div><dt>${esc(g.term)}</dt><dd>${esc(g.definition||"")}${g.object_name?` <code>${esc(g.object_name)}</code>`:""}</dd></div>`).join("")}</dl>`,"No approved definitions yet. Correct an answer or stage a semantic pack and a reviewer can approve one.")
+    + section("Verified queries",(k.examples||[]).length,`<ul class="kb-list">${(k.examples||[]).slice(0,20).map(e=>`<li><button class="link-btn" data-action="choose" data-question="${esc(e.question)}">${esc(e.question)}</button> <small class="muted">${esc((e.tables||[]).join(", "))}</small></li>`).join("")}</ul>`,"None yet. On any good answer choose More → Save as verified query; once approved, the planner reuses it.")
+    + section("Saved tools",(k.saved||[]).length,`<ul class="kb-list">${(k.saved||[]).map(t=>`<li><code>${esc(t.slug)}</code> <span class="muted">${esc(t.question||"")}</span></li>`).join("")}</ul>`,"None yet. Save as a tool on an answer adds it to this database's MCP server.")
+    + section("Personal data withheld",withheld.reduce((a,[,c])=>a+c.length,0),`<ul class="kb-list">${withheld.map(([t,c])=>`<li><code>${esc(t)}</code>: ${c.map(esc).join(", ")}</li>`).join("")}</ul>`,"No personal columns detected.")
+    + (k.access?.needs_approval?.length?section("Needs a human approval",k.access.needs_approval.length,`<p>${k.access.needs_approval.map(x=>`<span class="definition-chip">${esc(word(x))}</span>`).join(" ")}</p>`,""):"")
+    + `</div>`;
+}
+export function knowledgeView(s) {
+  return heading("Knowledge","Everything this workspace knows, in one place. The planner uses the same definitions and verified queries.",button("Ask about it","nav","ask","primary",'data-view="ask"')+button("Refresh","refresh","refresh"))
+    + `<section class="panel">${knowledgeHtml(s.knowledge,s)}</section>`;
+}
+export function commandsHtml() {
+  return `<p>Type any of these, or just ask a question about your data.</p>${COMMANDS.map(([group,list])=>`<h3 class="cmd-group">${esc(group)}</h3><div class="follow-ups cmd-chips">${list.map(([c,d])=>`<button data-action="${c.includes("@")?"suggest":"choose"}" data-question="${esc(c)}" title="${esc(d)}">${esc(c)}</button>`).join("")}</div>`).join("")}`;
+}
+function localTurn(entry){
+  return `<div class="turn"><div class="user-line"><p>${esc(entry.question)}</p></div><article class="answer local-answer"><div class="answer-head"><img src="/workspace/assets/mark.svg" alt=""><div><strong>SynapseIQ</strong><small>Workspace command</small></div>${entry.local.tone?badge(entry.local.tone):""}</div>${entry.local.title?`<h3 class="local-title">${esc(entry.local.title)}</h3>`:""}${entry.local.html}</article></div>`;
+}
 function chatTurn(entry, s) {
+  if (entry.local) return localTurn(entry);
   const turn=entry.turn;
   const question=entry.question?.startsWith("/tool ")?`Run ${word(turn?.tool||entry.question.split(" ")[1])}`:entry.question;
   if (!turn) return `<div class="turn"><div class="user-line"><p>${esc(question)}</p></div><div class="answer waiting"><i></i> ${esc(entry.error||"Running the governed query…")}${entry.error?button("Retry","retry-ask","refresh","text-btn"):""}</div></div>`;
@@ -423,7 +450,7 @@ export function askView(s) {
   const has=s.turns.some(e=>e.turn);
   return heading("Ask Synapse","Ask in plain English. Answers come from your approved data, with the SQL and sources attached.",
     (s.session.workspaces.length>1?button("Compare workspaces","compare","compare"):"")+(has?button("Summarize","summarize","ask")+button("Download","download-conversation","download"):"")+button("New conversation","new","plus","primary"))
-    + `<div class="ask-layout">${conversationList(s)}<section class="panel chat-pane"><div id="messages" class="messages" aria-live="polite">${s.turns.length?s.turns.map(e=>chatTurn(e,s)).join(""):`<div class="chat-welcome"><img src="/workspace/assets/mark.svg" alt=""><h2>What would you like to explore?</h2><p>Ask a question about a dataset, metric, or model. Pick one below or type your own.</p><ol class="how-steps"><li><b>Ask</b> in your own words, for example "revenue by country".</li><li><b>Read</b> the answer as text or a table; hover a number to see where it came from.</li><li><b>Share</b> it: export CSV, pin it, schedule it, or save it as a tool for Claude.</li></ol><div class="suggestions">${starterQuestions(s).map(([glyph,label,q])=>`<button data-action="suggest" data-question="${esc(q)}">${icon(glyph,18)}<span>${esc(label)}</span>${icon("diagonal",14)}</button>`).join("")}</div></div>`}</div>
+    + `<div class="ask-layout">${conversationList(s)}<section class="panel chat-pane"><div id="messages" class="messages" aria-live="polite">${s.turns.length?s.turns.map(e=>chatTurn(e,s)).join(""):`<div class="chat-welcome"><img src="/workspace/assets/mark.svg" alt=""><h2>What would you like to explore?</h2><p>Ask a question about a dataset, metric, or model. Pick one below or type your own.</p><ol class="how-steps"><li><b>Ask</b> in your own words, for example "revenue by country".</li><li><b>Read</b> the answer as text or a table; hover a number to see where it came from.</li><li><b>Share</b> it: export CSV, pin it, schedule it, or save it as a tool for Claude.</li></ol><p class="muted">The chat runs the workspace too: try <button class="link-btn" data-action="choose" data-question="help">help</button>, <button class="link-btn" data-action="choose" data-question="knowledge">knowledge</button> or <button class="link-btn" data-action="choose" data-question="show approvals">show approvals</button>.</p><div class="suggestions">${starterQuestions(s).map(([glyph,label,q])=>`<button data-action="suggest" data-question="${esc(q)}">${icon(glyph,18)}<span>${esc(label)}</span>${icon("diagonal",14)}</button>`).join("")}</div></div>`}</div>
     <form id="ask-form" class="composer"><label class="sr-only" for="question">Ask a question</label><textarea id="question" name="question" rows="2" maxlength="4000" placeholder="Ask about your data…" ${s.askBusy?"disabled":""}>${esc(s.draft||"")}</textarea><div class="composer-row"><div><select name="mode" aria-label="How to answer" title="Automatic picks the safest tool. Typed tools only use reviewed tools; SQL writes one read-only query."><option value="auto" ${s.mode==="auto"?"selected":""}>Automatic (recommended)</option><option value="typed" ${s.mode==="typed"?"selected":""}>Reviewed tools only</option><option value="sql" ${s.mode==="sql"?"selected":""}>Read-only SQL</option></select><div class="segmented" role="radiogroup" aria-label="Answer as">${[["text","Text"],["table","Table"]].map(([v,l])=>`<button type="button" role="radio" aria-checked="${(s.answerStyle||"text")===v}" data-action="answer-style" data-style="${v}">${l}</button>`).join("")}</div><label class="opt-in"><input name="contribute" type="checkbox" ${s.optIn?"checked":""}> <span title="If an answer is wrong, the Curator can learn from this conversation. Off by default.">Help improve answers</span></label></div><div class="send-group">${(window.SpeechRecognition||window.webkitSpeechRecognition)?`<button type="button" class="mic${s.listening?" listening":""}" data-action="voice" aria-label="${s.listening?"Stop listening":"Ask by voice"}" aria-pressed="${s.listening?"true":"false"}" ${s.askBusy?"disabled":""}>${icon("mic",20)}</button>`:""}<button class="send" aria-label="Send question" ${s.askBusy?"disabled":""}>${icon("send",20)}</button></div></div><p class="composer-hint">Enter to send · Shift+Enter for a new line · Text answers keep the full table and CSV export one click away.</p></form></section></div>`;
 }
 
@@ -448,4 +475,4 @@ function evaluationView(s) {
     + panel("One composed tool vs four small ones","The same free-tier models given either one Synapse-built tool or the same functions as separate tools.",`<div class="dialog-body">${ovm(e.one_vs_many,"Real models")||'<p class="muted">Not run yet.</p>'}${ovm(e.one_vs_many_scripted,"Scripted, no model")}</div>`)
     + panel("Release safety","Protected metric views are rehearsed before a second reviewer approves them.",`<div class="dialog-body">${rel||'<p class="muted">No receipt.</p>'}</div>`);
 }
-export const viewBuilders={evaluation:evaluationView,overview,ask:askView,catalog,models:modelView,jobs,approvals,curator,activity:activityView,data:dataTeam,integrations};
+export const viewBuilders={knowledge:knowledgeView,evaluation:evaluationView,overview,ask:askView,catalog,models:modelView,jobs,approvals,curator,activity:activityView,data:dataTeam,integrations};

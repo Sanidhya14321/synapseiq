@@ -3,6 +3,16 @@
 Notable changes. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 
+## Unreleased: the dashboard from the chat, and a workspace knowledge page
+
+- Chat commands (`ui/web/commands.js`, explicit phrasings only, so data questions still go to the planner):
+  - Find out: `help`, `knowledge`, `what can I see`, `what's protected`, `show approvals` (with Approve and Decline for approvers), `show jobs`, `who has access`, `show my conversations`.
+  - Act on the latest answer: `export as csv`, `save as a tool`, `pin this`, `schedule this weekly`, `answer as table` or `answer as text`.
+  - Conversation: `summarize`, `download conversation`, `new conversation`.
+  - Workspace: `invite x@y as analyst|owner`, `create a token for Claude`, `go to <page>`.
+  - Changes (invite, save as a tool) show a confirmation card first. Unknown `/commands` show the help.
+- **Knowledge** page and command: the workspace's shared knowledge in one place. It lists tables, approved definitions, verified queries, saved tools, withheld personal columns and operations that need approval, all read through the caller's own access.
+
 ## Unreleased: user-friendly Ask and a real-world case
 
 - Answers default to a readable paragraph (`ui/web/narrate.js`: ranking, trend, share and total from the rows, no model call). A **Text / Table** switch in the composer is remembered per browser, and each answer has **Show as table / Show as text**. CSV export, the chart and provenance stay available.

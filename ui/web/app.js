@@ -1,6 +1,7 @@
-import {narrate, toMarkdown} from "./narrate.js";
-import {icon, esc, word, short, prettyDate, empty, button, labelWorkspace, setWorkspaceLabels, toCsv, answerSnapshot, answerChange} from "./ui.js";
-import {summaryHtml, views, viewBuilders, nav, roles, welcome, filterAssets, datasets, resultBody, approvalDetail, proposalDetail} from "./views.js";
+import {narrate, toMarkdown, summarize} from "./narrate.js";
+import {parseCommand} from "./commands.js";
+import {icon, esc, word, short, prettyDate, empty, button, badge, labelWorkspace, setWorkspaceLabels, toCsv, answerSnapshot, answerChange} from "./ui.js";
+import {summaryHtml, knowledgeHtml, commandsHtml, views, viewBuilders, nav, roles, welcome, filterAssets, datasets, resultBody, approvalDetail, proposalDetail} from "./views.js";
 import {toolForm, toolShape, schemaValues} from "./forms.js";
 
 const root=document.querySelector("#app"), modal=document.querySelector("#dialog"), toasts=document.querySelector("#toasts");
@@ -108,7 +109,7 @@ function navigate(view,{focus=true}={}) {
   const hash=view==="overview"?"":`#${view}`;
   if(location.hash!==hash)history.pushState(null,"",`/${hash}`);
   render({focus,scroll:true});
-  if(["activity","approvals","jobs","curator","catalog","overview","models","data","integrations","evaluation"].includes(view)) refresh(false);
+  if(["activity","approvals","jobs","curator","catalog","overview","models","data","integrations","evaluation","knowledge"].includes(view)) refresh(false);
 }
 async function chooseWorkspace(route) {
   const selected=state.session.workspaces.find(w=>w.route_id===route)||state.session.workspaces[0];
@@ -122,6 +123,79 @@ async function chooseWorkspace(route) {
   try{state.answerStyle=localStorage.getItem(storageKey("answerStyle"))||localStorage.getItem("synapseiq:answerStyle")||"text";}catch{state.answerStyle="text";}
   state.conversations=[];state.conversationQuery="";
   render();await Promise.all([refresh(true),loadHistory(current),loadConversations(current)]);
+}
+// The workspace's shared knowledge, gathered from the governed endpoints the caller can already read.
+async function loadKnowledge(){
+  const workspace=state.workspace;
+  const [glossary,access,sources]=await Promise.allSettled([get("glossary",workspace),get("access",workspace),
+    state.session?.accounts||state.accountsMode?api("/sources"):Promise.resolve(null)]);
+  const mine=(sources.value?.sources||[]).find(x=>x.workspace===workspace.id||x.workspace===workspace.route_id);
+  state.knowledge={glossary:glossary.value?.entries||[],examples:glossary.value?.examples||[],access:access.value||null,saved:mine?.saved_tools||[]};
+  return state.knowledge;
+}
+const lastAnswer=()=>[...state.turns].reverse().find(e=>e.turn?.status==="success"&&e.turn.tool);
+function reply(question,local){state.turns.push({question,local,id:uid()});render({scroll:true});return state.turns.at(-1);}
+function fill(entry,local){Object.assign(entry.local,local);render({scroll:true});}
+async function runCommand(cmd,question){
+  state.draft="";
+  const entry=reply(question,{html:'<p class="muted">Working…</p>'});
+  const need=(ok,why)=>{if(!ok)fill(entry,{html:`<p>${esc(why)}</p>`,tone:"clarification"});return ok;};
+  const onAnswer=(name,done)=>{
+    const last=lastAnswer();
+    if(!need(last,"Ask a question first: this acts on the latest answer."))return;
+    actions[name]({dataset:{id:last.turn.question_id}});
+    fill(entry,{html:`<p>${esc(done)} <small class="muted">(for “${esc(last.question)}”)</small></p>`,tone:"success"});
+  };
+  try{
+    switch(cmd.kind){
+      case "help": return fill(entry,{title:"What you can do from the chat",html:commandsHtml()});
+      case "knowledge": return fill(entry,{title:"What this workspace knows",html:knowledgeHtml(await loadKnowledge(),state)+button("Open the Knowledge page","nav","arrow","text-btn",'data-view="knowledge"')});
+      case "access": case "protected":{
+        const a=await get("access",state.workspace);const w=Object.entries(a.withheld_personal_columns||{});
+        return fill(entry,{title:cmd.kind==="access"?"Your access":"What's protected",html:(cmd.kind==="access"?`<p>${esc(a.summary||"")}</p><dl class="detail-list"><div><dt>Roles</dt><dd>${esc((a.roles||[]).join(", "))}</dd></div><div><dt>Rows</dt><dd>${esc(a.row_scope?Object.entries(a.row_scope).map(([k,v])=>`${k} = ${[].concat(v).join(", ")}`).join("; "):"All rows")}</dd></div><div><dt>Max rows per answer</dt><dd>${esc(a.limits?.max_rows??"–")}</dd></div></dl>`:"")
+          +(w.length?`<p>${cmd.kind==="access"?"Withheld from every answer:":"These personal columns are never returned to anyone, the owner included:"}</p><ul class="kb-list">${w.map(([t,c])=>`<li><code>${esc(t)}</code>: ${c.map(esc).join(", ")}</li>`).join("")}</ul>`:"<p>No personal columns detected.</p>")});
+      }
+      case "approvals":{
+        const data=await get("approvals",state.workspace);const list=(data.approvals||[]).filter(a=>a.status==="pending");
+        const can=roles(state,"approver");
+        return fill(entry,{title:`${list.length} waiting for a decision`,html:list.length?`<ul class="kb-list cmd-approvals">${list.map(a=>`<li><b>${esc(word(a.operation||a.tool||"request"))}</b> <small class="muted">${esc(a.actor===state.session.actor?"you":short(a.actor||""))}${a.estimate?.cost_usd!=null?` · $${esc(a.estimate.cost_usd)}`:""}</small><span class="button-row">${button("Review","inspect-approval","approvals","text-btn",`data-id="${esc(a.approval_id)}"`)}${can&&a.actor!==state.session.actor?button("Approve","queue-decision","check","text-btn",`data-id="${esc(a.approval_id)}" data-decision="approved"`)+button("Decline","queue-decision","x","text-btn",`data-id="${esc(a.approval_id)}" data-decision="declined"`):""}</span></li>`).join("")}</ul>`:"<p>Nothing is waiting. Jobs, table unlocks and column releases appear here before they run.</p>"});
+      }
+      case "members":{
+        if(!need(roles(state,"reviewer"),"Only workspace owners can see the member list."))return;
+        const m=await get("members",state.workspace);
+        return fill(entry,{title:"Who has access",html:`<ul class="kb-list">${(m.members||[]).map(x=>`<li>${esc(x.email)} ${badge(x.role)}${x.id===state.session.actor?' <small class="muted">you</small>':""}</li>`).join("")}</ul>${(m.invites||[]).length?`<p class="muted">Invited, not signed up yet: ${(m.invites||[]).map(i=>esc(i.email)).join(", ")}</p>`:""}`});
+      }
+      case "invite":{
+        if(!need(roles(state,"reviewer"),"Only workspace owners can invite people. Ask an owner to invite them."))return;
+        return fill(entry,{title:"Invite a teammate?",tone:"confirm",html:`<p>Give <b>${esc(cmd.email)}</b> the <b>${esc(cmd.role)}</b> role in ${esc(labelWorkspace(state.workspace.id))}. ${cmd.role==="owner"?"Owners can also invite people, approve requests and connect data.":"Analysts can ask and explore; personal columns stay withheld."}</p><div class="button-row">${button("Send invite","cmd-invite","check","primary",`data-email="${esc(cmd.email)}" data-role="${esc(cmd.role)}" data-entry="${entry.id}"`)}${button("Cancel","cmd-cancel","x","secondary",`data-entry="${entry.id}"`)}</div>`});
+      }
+      case "export": return onAnswer("export-csv","CSV downloaded.");
+      case "pin": return onAnswer("pin","Pinned to the overview.");
+      case "schedule": return onAnswer("schedule-report",`Choose the schedule in the dialog (suggested: ${cmd.cadence}).`);
+      case "save-tool":{
+        const last=lastAnswer();
+        if(!need(last,"Ask a question first: this saves the latest answer as a tool."))return;
+        if(!need(roles(state,"reviewer"),"Only workspace owners can add tools to the MCP server."))return;
+        return fill(entry,{title:"Save as a tool?",tone:"confirm",html:`<p>Adds “${esc(last.question)}” as a named tool on this database's Synapse MCP server, so Claude or Cursor can call it.</p><div class="button-row">${button("Save as a tool","save-tool","plus","primary",`data-id="${esc(last.turn.question_id)}"`)}${button("Cancel","cmd-cancel","x","secondary",`data-entry="${entry.id}"`)}</div>`});
+      }
+      case "style": actions["answer-style"]({dataset:{style:cmd.style}}); return fill(entry,{html:`<p>Answers will show as ${cmd.style==="table"?"tables":"text, with the table one click away"}.</p>`,tone:"success"});
+      case "summarize": return fill(entry,{title:"Conversation summary",html:summaryHtml(state)});
+      case "download-conversation": actions["download-conversation"](); return fill(entry,{html:"<p>Downloaded as Markdown.</p>",tone:"success"});
+      case "new": return actions.new();
+      case "conversations":{
+        await loadConversations();const list=state.conversations||[];
+        return fill(entry,{title:"Your conversations",html:list.length?`<ul class="kb-list">${list.slice(0,15).map(c=>`<li><button class="link-btn" data-action="open-conversation" data-thread="${esc(c.thread_id)}">${esc(c.title)}</button> <small class="muted">${esc(c.turns)} question${c.turns===1?"":"s"}</small></li>`).join("")}</ul>`:"<p>No saved conversations yet.</p>"});
+      }
+      case "jobs":{
+        if(!need(roles(state,"operator","auditor"),"Your role can't see job history. Operators and auditors can."))return;
+        const j=await get("jobs",state.workspace);const rows=(j.jobs||j.records||[]).slice(-10).reverse();
+        return fill(entry,{title:"Recent jobs",html:rows.length?`<ul class="kb-list">${rows.map(r=>{const d=r.data||r;return `<li>${esc(word(d.operation||"job"))} ${badge(d.status)} <small class="muted">${esc(prettyDate(r.created_at))}</small></li>`;}).join("")}</ul>`:"<p>No jobs yet.</p>"});
+      }
+      case "token": return fill(entry,{title:"Use this workspace from Claude or Cursor",html:`<p>Create a read-only personal token on the Integrations page; it comes with a ready-to-paste MCP configuration. Tokens can't approve or run jobs.</p>${button("Go to Integrations","nav","arrow","primary",'data-view="integrations"')}`});
+      case "go": fill(entry,{html:`<p>Opening ${esc(views[cmd.page]?.[0]||cmd.page)}…</p>`}); return navigate(cmd.page);
+      default: return fill(entry,{tone:"clarification",html:`<p>I don't know the command <code>${esc(cmd.text||question)}</code>.</p>`+commandsHtml()});
+    }
+  }catch(error){fill(entry,{tone:"error",html:`<p>${esc(error.message)}</p>`});}
 }
 let conversationTimer=null;
 async function loadConversations(current=epoch) {
@@ -173,6 +247,7 @@ async function refresh(full=true) {
   if(accounts&&(view==="data"||(view==="overview"&&roles(state,"reviewer"))))requests.sources=api("/sources");
   if(roles(state,"reviewer")&&["data","overview","activity"].includes(view))requests.members=get("members",workspace);
   if(["data","overview"].includes(view))requests.access=get("access",workspace);
+  if(view==="knowledge")loadKnowledge().then(()=>state.view==="knowledge"&&keepTyping(()=>render()));
   if(roles(state,"reviewer","approver","curator")&&view==="curator"){
     requests.proposals=get("curator/proposals",workspace);requests.evaluations=get("curator/evaluations",workspace);
   }
@@ -208,6 +283,7 @@ function integrateTurn(turn,question) {
   rememberApproval(turn);
 }
 async function submit(question,mode=state.mode,existing=null) {
+  if(!existing){const cmd=parseCommand(question);if(cmd){if(state.askBusy){notify("Wait for the current query to finish.","error");return;}return runCommand(cmd,question.trim());}}
   if(state.askBusy||!question.trim())return;
   const workspace=state.workspace,current=epoch;
   const request=existing||{question:question.trim(),thread_id:state.thread,request_id:uid(),mode,curator_opt_in:state.optIn};
@@ -414,6 +490,13 @@ const actions={
     state.subscriptions=state.subscriptions.filter(s=>s.id!==el.dataset.id);render();notify("Scheduled report removed.");
   },
   "close-dialog"(){closeDialog();},
+  "cmd-cancel"(el){const e=state.turns.find(t=>t.id===el.dataset.entry);if(e)fill(e.local&&e,{html:"<p>Cancelled. Nothing was changed.</p>",tone:null,title:null});},
+  async "cmd-invite"(el){
+    await api(`/${encode(state.workspace.route_id)}/members`,{email:el.dataset.email,role:el.dataset.role});
+    const e=state.turns.find(t=>t.id===el.dataset.entry);
+    if(e)fill(e,{title:"Invite sent",tone:"success",html:`<p><b>${esc(el.dataset.email)}</b> can sign up at <code>${esc(location.origin)}/</code> and lands here as ${esc(el.dataset.role)}.</p>`});
+    notify("Invitation added.");
+  },
   "answer-style"(el){state.answerStyle=el.dataset.style;try{localStorage.setItem(storageKey("answerStyle"),state.answerStyle);localStorage.setItem("synapseiq:answerStyle",state.answerStyle);}catch{}state.turns.forEach(e=>delete e.style);keepTyping(()=>render());},
   "toggle-style"(el){const entry=getEntry(el.dataset.id);if(!entry)return;entry.style=(entry.style||state.answerStyle||"text")==="text"?"table":"text";keepTyping(()=>render());},
   async "copy-answer"(el){

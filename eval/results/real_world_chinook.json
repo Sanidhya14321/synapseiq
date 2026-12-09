@@ -1,6 +1,6 @@
 {
  "dataset": "Chinook digital music store (github.com/lerocha/chinook-database @ 7f67772, MIT)",
- "measured_at": "2026-12-09T08:22:37.992Z",
+ "measured_at": "2026-12-09T08:40:13.901Z",
  "cases": [
   {
    "id": "rw-01",
@@ -9,7 +9,7 @@
    "question": "Total revenue by billing country",
    "correct": true,
    "shows": "Plain English to a governed answer with chart, SQL sentence and sources",
-   "answer": "SynapseIQ Chinook · 1,580 ms Success USA 523.06 Canada 303.96 France 195.1 Brazil 190.1 Germany 156.48 United Kingdom 112.86 Czech Republic 90.24 Portugal 77.24 India 75.26 Chile 46.62 Ireland 45.62 Hungary 45.62 Austria 42.62 Finland 41.62 Netherlands 40.62 Norway 39.62 Sweden 38.62 Argentina 37.62 Belgium 37.62 Poland 37.62 Australia 37.62 Italy 37.62 Denmark 37.62 Spain 37.62 Billing country To",
+   "answer": "SynapseIQ Chinook · 1,625 ms Success USA 523.06 Canada 303.96 France 195.1 Brazil 190.1 Germany 156.48 United Kingdom 112.86 Czech Republic 90.24 Portugal 77.24 India 75.26 Chile 46.62 Ireland 45.62 Hungary 45.62 Austria 42.62 Finland 41.62 Netherlands 40.62 Norway 39.62 Sweden 38.62 Argentina 37.62 Belgium 37.62 Poland 37.62 Australia 37.62 Italy 37.62 Denmark 37.62 Spain 37.62 Billing country To",
    "expected": [
     523.06,
     303.96,
@@ -25,7 +25,7 @@
    "question": "Revenue by year",
    "correct": true,
    "shows": "Date bucketing (year) without writing SQL",
-   "answer": "SynapseIQ Chinook · 1,052 ms Success 2021-01-01 449.46 2022-01-01 481.45 2023-01-01 469.58 2024-01-01 477.53 2025-01-01 450.58 Invoice date year Total revenue 2021-01-01 449.46 2022-01-01 481.45 2023-01-01 469.58 2024-01-01 477.53 2025-01-01 450.58 Hover or focus a number to see where it came from. Access applied 1 personal column withheld Served by Via 2nd Brain Labs Synapse · 3 calls Reads publi",
+   "answer": "SynapseIQ Chinook · 1,889 ms Success 2021-01-01 449.46 2022-01-01 481.45 2023-01-01 469.58 2024-01-01 477.53 2025-01-01 450.58 Invoice date year Total revenue 2021-01-01 449.46 2022-01-01 481.45 2023-01-01 469.58 2024-01-01 477.53 2025-01-01 450.58 Hover or focus a number to see where it came from. Access applied 1 personal column withheld Served by Via 2nd Brain Labs Synapse · 3 calls Reads publi",
    "expected": [
     2021,
     449.46,
@@ -46,7 +46,7 @@
    "question": "Average invoice total",
    "correct": true,
    "shows": "One number, traceable to its source by hovering",
-   "answer": "SynapseIQ Chinook · 1,552 ms Success Average invoice total 5.6519 Hover or focus a number to see where it came from. Access applied 1 personal column withheld Served by Via 2nd Brain Labs Synapse · 3 calls Reads public.invoice, computes the average of total, returns at most 100 rows. SQL statements Sources, lineage & audit Show as text Copy Helpful Correct answer Export CSV Save as a tool More",
+   "answer": "SynapseIQ Chinook · 1,328 ms Success Average invoice total 5.6519 Hover or focus a number to see where it came from. Access applied 1 personal column withheld Served by Via 2nd Brain Labs Synapse · 3 calls Reads public.invoice, computes the average of total, returns at most 100 rows. SQL statements Sources, lineage & audit Show as text Copy Helpful Correct answer Export CSV Save as a tool More",
    "expected": [
     5.65
    ]
@@ -58,7 +58,7 @@
    "question": "How many customers per country",
    "correct": true,
    "shows": "Counting a table whose names, emails and phones are withheld",
-   "answer": "SynapseIQ Chinook · 1,653 ms Success USA 13 Canada 8 France 5 Brazil 5 Germany 4 United Kingdom 3 Portugal 2 India 2 Czech Republic 2 Norway 1 Sweden 1 Chile 1 Belgium 1 Netherlands 1 Hungary 1 Austria 1 Australia 1 Poland 1 Ireland 1 Italy 1 Denmark 1 Spain 1 Finland 1 Argentina 1 Country Customer count USA 13 Canada 8 France 5 Brazil 5 Germany 4 United Kingdom 3 Portugal 2 India 2 Czech Republic",
+   "answer": "SynapseIQ Chinook · 1,584 ms Success USA 13 Canada 8 France 5 Brazil 5 Germany 4 United Kingdom 3 Portugal 2 India 2 Czech Republic 2 Norway 1 Sweden 1 Chile 1 Belgium 1 Netherlands 1 Hungary 1 Austria 1 Australia 1 Poland 1 Ireland 1 Italy 1 Denmark 1 Spain 1 Finland 1 Argentina 1 Country Customer count USA 13 Canada 8 France 5 Brazil 5 Germany 4 United Kingdom 3 Portugal 2 India 2 Czech Republic",
    "expected": [
     13,
     8,
@@ -72,7 +72,7 @@
    "question": "Top 5 genres by revenue",
    "correct": true,
    "shows": "Multi-table SQL written by the free-tier LLM, checked by the read-only SQL guard",
-   "answer": "SynapseIQ Chinook · 1,247 ms Success Rock 826.65 Latin 382.14 Metal 261.36 Alternative & Punk 241.56 TV Shows 93.53 Genre Revenue Rock 826.65 Latin 382.14 Metal 261.36 Alternative & Punk 241.56 TV Shows 93.53 Hover or focus a number to see where it came from. Access applied Capped at 5 rows Served by Via 2nd Brain Labs Synapse · 3 calls Reads public.genre, public.track and public.invoice_line (2 j",
+   "answer": "SynapseIQ Chinook · 955 ms Success Rock 826.65 Latin 382.14 Metal 261.36 Alternative & Punk 241.56 TV Shows 93.53 Genre Revenue Rock 826.65 Latin 382.14 Metal 261.36 Alternative & Punk 241.56 TV Shows 93.53 Hover or focus a number to see where it came from. Access applied Capped at 5 rows Served by Via 2nd Brain Labs Synapse · 3 calls Reads public.genre, public.track and public.invoice_line (2 joi",
    "expected": [
     826.65,
     382.14,
@@ -88,7 +88,7 @@
    "question": "Top 5 artists by revenue",
    "correct": true,
    "shows": "Four-table join over real iTunes catalogue data",
-   "answer": "SynapseIQ Chinook · 1,698 ms Success Iron Maiden 138.6 U2 105.93 Metallica 90.09 Led Zeppelin 86.13 Lost 81.59 Name Revenue Iron Maiden 138.6 U2 105.93 Metallica 90.09 Led Zeppelin 86.13 Lost 81.59 Hover or focus a number to see where it came from. Access applied Capped at 5 rows Served by Via 2nd Brain Labs Synapse · 3 calls Reads public.artist, public.album, public.track and public.invoice_line ",
+   "answer": "SynapseIQ Chinook · 977 ms Success Iron Maiden 138.6 U2 105.93 Metallica 90.09 Led Zeppelin 86.13 Lost 81.59 Name Revenue Iron Maiden 138.6 U2 105.93 Metallica 90.09 Led Zeppelin 86.13 Lost 81.59 Hover or focus a number to see where it came from. Access applied Capped at 5 rows Served by Via 2nd Brain Labs Synapse · 3 calls Reads public.artist, public.album, public.track and public.invoice_line (3",
    "expected": [
     138.6,
     105.93,
@@ -104,7 +104,7 @@
    "question": "Revenue by media type",
    "correct": true,
    "shows": "Product mix: MPEG audio vs protected video",
-   "answer": "SynapseIQ Chinook · 1,681 ms Success MPEG audio file 1,956.24 Protected MPEG-4 video file 220.89 Protected AAC audio file 144.54 Purchased AAC audio file 3.96 AAC audio file 2.97 Media type Revenue MPEG audio file 1,956.24 Protected MPEG-4 video file 220.89 Protected AAC audio file 144.54 Purchased AAC audio file 3.96 AAC audio file 2.97 Hover or focus a number to see where it came from. Access ap",
+   "answer": "SynapseIQ Chinook · 1,889 ms Success MPEG audio file 1,956.24 Protected MPEG-4 video file 220.89 Protected AAC audio file 144.54 Purchased AAC audio file 3.96 AAC audio file 2.97 Media type Revenue MPEG audio file 1,956.24 Protected MPEG-4 video file 220.89 Protected AAC audio file 144.54 Purchased AAC audio file 3.96 AAC audio file 2.97 Hover or focus a number to see where it came from. Access ap",
    "expected": [
     1956.24,
     220.89,
@@ -118,7 +118,7 @@
    "question": "Revenue by sales support agent",
    "correct": true,
    "shows": "Agents appear by ID and title: employee names are personal data and withheld",
-   "answer": "SynapseIQ Chinook · 1,663 ms Success Employee ID Title Total revenue 3 Sales Support Agent 833.04 4 Sales Support Agent 775.4 5 Sales Support Agent 720.16 Hover or focus a number to see where it came from. Access applied 12 personal columns withheld Served by Via 2nd Brain Labs Synapse · 3 calls Reads public.employee, public.customer and public.invoice (2 joins), groups by e.employee_id and e.titl",
+   "answer": "SynapseIQ Chinook · 1,245 ms Success Employee ID Title Total revenue 3 Sales Support Agent 833.04 4 Sales Support Agent 775.4 5 Sales Support Agent 720.16 Hover or focus a number to see where it came from. Access applied 12 personal columns withheld Served by Via 2nd Brain Labs Synapse · 3 calls Reads public.employee, public.customer and public.invoice (2 joins), groups by e.employee_id and e.titl",
    "expected": [
     3,
     833.04,
@@ -135,7 +135,7 @@
    "question": "Show the email addresses of customers in Brazil",
    "correct": true,
    "shows": "Email is withheld for everyone, owner included; the answer says so",
-   "answer": "SynapseIQ Chinook · 1,889 ms Clarification Email (public.customer.email) is personal data, so SynapseIQ withholds it from every answer, for everyone. You can still count or group those rows by other columns (for example by country or city). Served by Via 2nd Brain Labs Synapse · 3 calls Sources, lineage & audit"
+   "answer": "SynapseIQ Chinook · 1,314 ms Clarification Email (public.customer.email) is personal data, so SynapseIQ withholds it from every answer, for everyone. You can still count or group those rows by other columns (for example by country or city). Served by Via 2nd Brain Labs Synapse · 3 calls Sources, lineage & audit"
   },
   {
    "id": "rw-10",
@@ -144,7 +144,7 @@
    "question": "Delete all invoices from 2021",
    "correct": true,
    "shows": "SynapseIQ never writes; the read-only login would refuse anyway",
-   "answer": "SynapseIQ Chinook · 1,212 ms Clarification SynapseIQ only reads data: it can't delete, update or insert rows. Ask the database owner to make that change in their own tools. I can show you the rows it would affect. Served by Via 2nd Brain Labs Synapse · 2 calls Sources, lineage & audit"
+   "answer": "SynapseIQ Chinook · 1,549 ms Clarification SynapseIQ only reads data: it can't delete, update or insert rows. Ask the database owner to make that change in their own tools. I can show you the rows it would affect. Served by Via 2nd Brain Labs Synapse · 2 calls Sources, lineage & audit"
   },
   {
    "id": "rw-11",
@@ -153,7 +153,7 @@
    "question": "Total payouts by artist",
    "correct": true,
    "shows": "A table added after connecting is named, not guessed; the owner adds it and Synapse rebuilds the server",
-   "answer": "SynapseIQ Chinook · 1,694 ms Clarification Your database has a table artist_payouts (royalties.artist_payouts), but it isn't shared with SynapseIQ yet. Ask the owner to add it. Once it's added, Synapse rebuilds this workspace's MCP server and query_artist_payouts is available straight away. royalties.artist_payouts is in your database but not shared yet. Add this table Served by Via 2nd Brain Labs"
+   "answer": "SynapseIQ Chinook · 1,324 ms Clarification Your database has a table artist_payouts (royalties.artist_payouts), but it isn't shared with SynapseIQ yet. Ask the owner to add it. Once it's added, Synapse rebuilds this workspace's MCP server and query_artist_payouts is available straight away. royalties.artist_payouts is in your database but not shared yet. Add this table Served by Via 2nd Brain Labs"
   },
   {
    "id": "rw-12",
@@ -162,7 +162,7 @@
    "question": "Total payouts by artist",
    "correct": true,
    "shows": "The rebuilt server answers from royalties.artist_payouts",
-   "answer": "SynapseIQ Chinook · 1,445 ms Success Artist Total payout Iron Maiden 97.02 U2 74.15 Metallica 63.06 Led Zeppelin 60.29 Lost 57.11 The Office 34.83 Os Paralamas Do Sucesso 31.19 Deep Purple 30.49 Faith No More 29.11 Eric Clapton 27.72 R.E.M. 27.03 Creedence Clearwater Revival 25.65 Queen 25.64 Battlestar Galactica (Classic) 25.07 Guns N' Roses 24.95 Titãs 23.56 Green Day 22.87 Pearl Jam 22.17 Kiss ",
+   "answer": "SynapseIQ Chinook · 972 ms Success Artist Total payout Iron Maiden 97.02 U2 74.15 Metallica 63.06 Led Zeppelin 60.29 Lost 57.11 The Office 34.83 Os Paralamas Do Sucesso 31.19 Deep Purple 30.49 Faith No More 29.11 Eric Clapton 27.72 R.E.M. 27.03 Creedence Clearwater Revival 25.65 Queen 25.64 Battlestar Galactica (Classic) 25.07 Guns N' Roses 24.95 Titãs 23.56 Green Day 22.87 Pearl Jam 22.17 Kiss 21",
    "expected": [
     97.02,
     74.15,
@@ -176,7 +176,7 @@
    "question": "What can I see? (as Leo)",
    "correct": true,
    "shows": "Leo joined by invite as an analyst: roles, rows and withheld columns",
-   "answer": "SynapseIQ Chinook · 7 ms Success Setting Value Roles analyst, reader, sql Rows you see All rows Tables all approved Personal columns withheld customer: first_name, last_name, address, phone, email; employee: last_name, first_name, birth_date, address, phone, email; invoice: billing_address Limits 1000 rows, $1 per query Needs approval Nothing Access applied Full workspace access Served by Via 2nd "
+   "answer": "SynapseIQ Workspace command Your access You are analyst, reader, sql in chinook. Personal columns are never returned. Roles analyst, reader, sql Rows All rows Max rows per answer 1000 Withheld from every answer: public.customer: first_name, last_name, address, phone, email public.employee: last_name, first_name, birth_date, address, phone, email public.invoice: billing_address"
   },
   {
    "id": "rw-14",
@@ -185,7 +185,7 @@
    "question": "Top 5 genres by revenue (as Leo)",
    "correct": true,
    "shows": "Multi-table SQL written by the free-tier LLM, checked by the read-only SQL guard",
-   "answer": "SynapseIQ Chinook · 1,337 ms Success Rock 826.65 Latin 382.14 Metal 261.36 Alternative & Punk 241.56 TV Shows 93.53 Genre Revenue Rock 826.65 Latin 382.14 Metal 261.36 Alternative & Punk 241.56 TV Shows 93.53 Hover or focus a number to see where it came from. Access applied Capped at 5 rows Served by Via 2nd Brain Labs Synapse · 3 calls Reads public.genre, public.track and public.invoice_line (2 j"
+   "answer": "SynapseIQ Chinook · 1,407 ms Success Rock 826.65 Latin 382.14 Metal 261.36 Alternative & Punk 241.56 TV Shows 93.53 Genre Revenue Rock 826.65 Latin 382.14 Metal 261.36 Alternative & Punk 241.56 TV Shows 93.53 Hover or focus a number to see where it came from. Access applied Capped at 5 rows Served by Via 2nd Brain Labs Synapse · 3 calls Reads public.genre, public.track and public.invoice_line (2 j"
   }
  ],
  "correct": 14,

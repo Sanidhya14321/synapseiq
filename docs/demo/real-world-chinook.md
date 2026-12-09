@@ -34,6 +34,8 @@ make real-world-demo                  # runs the whole story in Chrome, writes s
 | 15a | Composer: **Text / Table** switch | "Answers read as a sentence by default: the top value, runners-up, lowest, share and total, computed from the rows, with no extra model call. The table, chart and CSV export are one click away, and any answer can switch." | `ux-2-text-answers.png` |
 | 15b | Left sidebar: search, rename, pin, delete a conversation | "Past conversations are kept per user and workspace on the server, searchable by any question asked in them." | `ux-2-text-answers.png` |
 | 15c | **Summarize** → **Download** | "One click gives a summary of the whole chat; download it as Markdown with the tables for a report." | `ux-3-summary.png` |
+| 15d | Type **help**, then **knowledge** | "The whole dashboard is one sentence away. Knowledge is the workspace's shared memory in one place: its tables, approved definitions, verified queries, saved tools and protected columns. The planner reads the same definitions." | `cmd-help.png`, `cmd-knowledge.png`, `knowledge-page.png` |
+| 15e | Type **invite sam@chinook.example as analyst** | "Anything that changes something asks first: nothing happens until you click Send invite." | `cmd-invite.png` |
 | 15 | Evaluation page | "Golden set 96/96, attacks blocked 20/20, approval gates 8/8, and this real-world case 14/14." | `14-evaluation.png` |
 
 ## Ground truth

@@ -218,6 +218,17 @@ async function main() {
     await page.getByRole("button",{name:"Revoke Smoke test client"}).click();
     await page.getByText("Access token revoked.",{exact:true}).waitFor();
 
+    // Workspace commands in chat: answered locally, data questions still go to the planner.
+    await route(page,"Ask Synapse");
+    const help=await ask(page,"help");
+    await help.getByText("What you can do from the chat",{exact:true}).waitFor();
+    const knows=await ask(page,"knowledge");
+    await knows.getByText("What this workspace knows",{exact:true}).waitFor();
+    assert.match(await knows.innerText(),/Tables/);
+    const invite=await ask(page,"invite nobody@example.com as analyst");
+    await invite.getByRole("button",{name:"Cancel"}).click();
+    await page.getByText("Cancelled. Nothing was changed.",{exact:true}).waitFor();
+
     const federation=await browser.newPage();
     await signIn(federation,"federated");
     await route(federation,"Ask Synapse");
