@@ -1,11 +1,12 @@
 import {narrate, summarize} from "./narrate.js";
+import {docsView} from "./docs.js";
 import {COMMANDS} from "./commands.js";
 import {icon, esc, word, fmt, num, pct, short, prettyDate, badge, empty, button, dataTable, chartFor, toolMeta, recordData, labelWorkspace, formatCell} from "./ui.js";
 
 export const views = {
   overview:["Overview","overview"], ask:["Ask Synapse","ask"], catalog:["Data catalog","catalog"],
   models:["Models","models"], jobs:["Pipelines & jobs","jobs"], approvals:["Approvals","approvals"],
-  knowledge:["Knowledge","catalog"], datasets:["Datasets","table"], guide:["How it works","help"], curator:["Curator","curator"], activity:["Activity","activity"], evaluation:["Evaluation","check"], data:["Data & team","catalog"], integrations:["Integrations","integrations"],
+  knowledge:["Knowledge","catalog"], datasets:["Datasets","table"], guide:["Docs","help"], docs:["Docs","help"], curator:["Curator","curator"], activity:["Activity","activity"], evaluation:["Evaluation","check"], data:["Data & team","catalog"], integrations:["Integrations","integrations"],
 };
 export const roles = (s, ...wanted) => wanted.some(role=>s.workspace?.roles?.includes(role));
 const packNames=["retail","bfsi"];
@@ -28,7 +29,7 @@ export function dbOnly(s) {
   return !models(s).length&&!(s.jobs||[]).length&&!pending(s).length&&!(s.tools||[]).some(t=>/submit|retrain|score|drift|pipeline/i.test(t.name));
 }
 export function nav(s) {
-  const groups = [["Explore",["overview","ask","catalog","knowledge","datasets","models"]],["Operations",["jobs","approvals","curator","activity","evaluation"]],["Settings",["data","integrations","guide"]]];
+  const groups = [["Explore",["overview","ask","catalog","knowledge","datasets","models"]],["Operations",["jobs","approvals","curator","activity","evaluation"]],["Settings",["data","integrations","docs"]]];
   return groups.map(([title,keys])=>`<section class="nav-section"><div>${title}</div>${keys.filter(key=>(key!=="curator"||canCurate(s))&&!(dbOnly(s)&&["models","jobs"].includes(key)&&s.view!==key)).map(key=>{
     const [label,glyph]=views[key];
     return `<button type="button" class="nav-link ${s.view===key?"selected":""}" data-action="nav" data-view="${key}" ${s.view===key?'aria-current="page"':""}>${icon(glyph)}<span>${label}</span>${key==="approvals"&&pending(s).length?`<b aria-hidden="true">${pending(s).length}</b>`:""}</button>`;
@@ -600,4 +601,4 @@ function evaluationView(s) {
     + panel("One composed tool vs four small ones","The same free-tier models given either one Synapse-built tool or the same functions as separate tools.",`<div class="dialog-body">${ovm(e.one_vs_many,"Real models")||'<p class="muted">Not run yet.</p>'}${ovm(e.one_vs_many_scripted,"Scripted, no model")}</div>`)
     + panel("Release safety","Protected metric views are rehearsed before a second reviewer approves them.",`<div class="dialog-body">${rel||'<p class="muted">No receipt.</p>'}</div>`);
 }
-export const viewBuilders={guide:guideView,datasets:datasetsView,knowledge:knowledgeView,evaluation:evaluationView,overview,ask:askView,catalog,models:modelView,jobs,approvals,curator,activity:activityView,data:dataTeam,integrations};
+export const viewBuilders={guide:docsView,docs:docsView,datasets:datasetsView,knowledge:knowledgeView,evaluation:evaluationView,overview,ask:askView,catalog,models:modelView,jobs,approvals,curator,activity:activityView,data:dataTeam,integrations};
