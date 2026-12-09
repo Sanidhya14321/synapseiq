@@ -38,9 +38,37 @@ class Provider:
     model: str
 
 
+# With SYNAPSEIQ_DOTENV=1 (make app, the benchmark, Synapse model builds), keys are also read from the repo's ignored
+# .env when the shell doesn't set them; nothing else in .env is touched. Tests, make dev and make evaluate don't set
+# it, so they keep the deterministic planner and spend no quota.
+DOTENV_NAMES = {f"{v}{suffix}" for v in ("GEMINI_API_KEY", "GEMINI_API_KEY_2", "GROQ_API_KEY", "GROQ_API_KEY_2")
+                for suffix in ("", "_FILE")} | {"SYNAPSEIQ_GEMINI_MODEL", "SYNAPSEIQ_GROQ_MODEL"}
+DOTENV = Path(__file__).resolve().parents[1] / ".env"
+
+
+def _dotenv() -> dict[str, str]:
+    if os.environ.get("SYNAPSEIQ_DOTENV") != "1":
+        return {}
+    try:
+        lines = DOTENV.read_text().splitlines()
+    except OSError:
+        return {}
+    found = {}
+    for line in lines:
+        name, sep, value = line.strip().removeprefix("export ").partition("=")
+        value = value.split(" #", 1)[0].strip().strip("'\"")
+        if sep and name.strip() in DOTENV_NAMES and value:
+            found[name.strip()] = value
+    return found
+
+
+def _env(variable: str, default: str = "") -> str:
+    return os.environ.get(variable) or _dotenv().get(variable, default)
+
+
 def _secret(variable: str) -> str:
-    path = os.environ.get(f"{variable}_FILE")
-    return (Path(path).expanduser().read_text().strip() if path else os.environ.get(variable, "")).strip()
+    path = _env(f"{variable}_FILE")
+    return (Path(path).expanduser().read_text().strip() if path else _env(variable)).strip()
 
 
 def providers() -> list[Provider]:
@@ -49,7 +77,7 @@ def providers() -> list[Provider]:
         key = _secret(variable)
         if key:
             found.append(Provider(name, kind, key, GEMINI_URL if kind == "gemini" else GROQ_URL,
-                                  os.environ.get(f"SYNAPSEIQ_{kind.upper()}_MODEL",
+                                  _env(f"SYNAPSEIQ_{kind.upper()}_MODEL",
                                                  "gemini-2.5-flash" if kind == "gemini" else "llama-3.3-70b-versatile")))
     return found
 

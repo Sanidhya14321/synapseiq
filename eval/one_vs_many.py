@@ -174,6 +174,7 @@ def main(argv=None):
     parser.add_argument("--scripted", action="store_true", help="no LLM: measure calls and context per surface")
     args = parser.parse_args(argv)
     os.environ.setdefault("SYNAPSEIQ_TOKEN", "dev-analyst")
+    os.environ.setdefault("SYNAPSEIQ_DOTENV", "1")
     from agent.llm_chain import ChainClient, configured, providers
     if args.scripted:
         client, model = ScriptedClient(), "scripted (no LLM)"

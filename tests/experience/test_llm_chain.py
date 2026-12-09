@@ -79,3 +79,19 @@ async def test_planner_falls_back_to_deterministic_when_every_key_fails(keys, mo
         "metrics": {"type": "array"}, "group_by": {"type": "array", "items": {"enum": ["team"]}}}}}]
     plan = await ChainPlanner().plan("How many tickets per team", tools, {}, [], None)
     assert plan.tool == "query_tickets"
+
+
+def test_dotenv_keys_only_when_enabled(tmp_path, monkeypatch):
+    from agent import llm_chain
+    for name in llm_chain.DOTENV_NAMES:
+        monkeypatch.delenv(name, raising=False)
+    env = tmp_path / ".env"
+    env.write_text("GROQ_API_KEY='gsk-test'  # comment\nOTHER_SECRET=nope\nexport GEMINI_API_KEY=g1\n")
+    monkeypatch.setattr(llm_chain, "DOTENV", env)
+    monkeypatch.delenv("SYNAPSEIQ_DOTENV", raising=False)
+    assert llm_chain.providers() == []  # tests and make dev never pick up .env
+    monkeypatch.setenv("SYNAPSEIQ_DOTENV", "1")
+    assert [(p.name, p.key) for p in llm_chain.providers()] == [("gemini-1", "g1"), ("groq-1", "gsk-test")]
+    assert "OTHER_SECRET" not in llm_chain._dotenv()
+    monkeypatch.setenv("GROQ_API_KEY", "from-shell")
+    assert llm_chain.providers()[1].key == "from-shell"

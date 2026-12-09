@@ -39,6 +39,7 @@ Keep secrets in your platform's secret store or a secure file mount, never in th
 | `SYNAPSEIQ_ACCOUNTS=1` | Enable self-serve accounts even with no sign-up workspaces (`make app` sets it) |
 | `SYNAPSEIQ_DATA_KEY` | Fernet key that encrypts connected database URLs; default a 0600 `data.key` beside the SQLite store (set it explicitly with a Postgres store) |
 | `GEMINI_API_KEY`, `GEMINI_API_KEY_2`, `GROQ_API_KEY`, `GROQ_API_KEY_2` (or `<NAME>_FILE`) | Free-tier LLM key chain, tried in this order (`agent/llm_chain.py`). Any key set makes the planner use the chain (`SYNAPSEIQ_PLANNER=demo` keeps the deterministic one). Rate-limited keys rest for their Retry-After; if every key fails, the planner falls back to the deterministic one. The same chain drives `eval/one_vs_many.py` and Synapse model builds (`automation/synapse_chain.py`) |
+| `SYNAPSEIQ_DOTENV` | `1` also reads the key and model variables above from the repo's ignored `.env` (shell values win). Set by `make app`, `eval/one_vs_many.py` and `automation/synapse_chain.py`; unset for tests, `make dev` and `make evaluate`. Template: `.env.example` |
 | `SYNAPSEIQ_GEMINI_MODEL`, `SYNAPSEIQ_GROQ_MODEL` | Free-tier models for the chain (defaults `gemini-2.5-flash`, `llama-3.3-70b-versatile`) |
 | `SYNAPSEIQ_SYNAPSE_BUILD` | `1` (default) builds a Synapse MCP server for each connected database when Node.js is available; `0` turns it off |
 | `SYNAPSEIQ_SYNAPSE_CLI` | npm package spec for those builds (default `@2ndbrainlabs-ai/synapse-cli@0.1.9`) |

@@ -24,7 +24,7 @@ test: test-curator
 # SynapseIQ as a product: sign up, explore the shared sample, connect your own database from the browser.
 # State (accounts, connected databases, encrypted URLs) persists in .synapseiq/app.
 app:
-	SYNAPSEIQ_UI_AUTH=local SYNAPSEIQ_ACCOUNTS=1 \
+	SYNAPSEIQ_UI_AUTH=local SYNAPSEIQ_ACCOUNTS=1 SYNAPSEIQ_DOTENV=1 \
 	SYNAPSEIQ_SIGNUP_WORKSPACES='{"retail":{"roles":["reader","sql","analyst"],"owner":false}}' \
 	.venv/curator/bin/python -m automation.dev --state $(or $(STATE),.synapseiq/app) --port-base $(or $(PORT_BASE),8000)
 

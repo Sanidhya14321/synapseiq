@@ -16,6 +16,7 @@ CLI = os.environ.get("SYNAPSEIQ_SYNAPSE_CLI", "@2ndbrainlabs-ai/synapse-cli@0.1.
 
 
 def main(argv=None):
+    os.environ.setdefault("SYNAPSEIQ_DOTENV", "1")  # keys may come from the repo's .env
     parser = argparse.ArgumentParser()
     parser.add_argument("--cwd", default=".")
     parser.add_argument("args", nargs=argparse.REMAINDER)

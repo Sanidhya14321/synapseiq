@@ -6,6 +6,13 @@
 #   SYNAPSE_API_KEY=... PUBLIC_BACKEND_URL=https://... automation/hosted_build.sh
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Fall back to the repo's ignored .env for these two values only.
+for name in SYNAPSE_API_KEY PUBLIC_BACKEND_URL; do
+  if [ -z "${!name:-}" ] && [ -f "$root/.env" ]; then
+    value=$(grep -E "^(export )?$name=" "$root/.env" | tail -1 | cut -d= -f2- | sed -e 's/ #.*//' -e "s/^[\"']//" -e "s/[\"']\$//")
+    [ -n "$value" ] && export "$name=$value"
+  fi
+done
 : "${PUBLIC_BACKEND_URL:?Set PUBLIC_BACKEND_URL to a URL that reaches the SynapseIQ backend}"
 synapse() { npm exec --yes --package=@2ndbrainlabs-ai/synapse-cli@0.1.9 -- synapse "$@"; }
 endpoints=$(grep -o "\-\-endpoints '[^']*'" "$root/automation/build_synapse_connector.sh" | cut -d"'" -f2)
