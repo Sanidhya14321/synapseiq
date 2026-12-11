@@ -1,5 +1,5 @@
 {
-  "run": "035b9",
+  "run": "11znc",
   "passed": 32,
   "total": 32,
   "results": [
@@ -49,7 +49,7 @@
       "id": "D8",
       "what": "No personal columns in the export",
       "ok": true,
-      "detail": "orders_035b9_id,customer_id,company,city,state,country,support_rep_id,invoice_total"
+      "detail": "orders_11znc_id,customer_id,company,city,state,country,support_rep_id,invoice_total"
     },
     {
       "id": "D9",
@@ -61,7 +61,7 @@
       "id": "D10",
       "what": "Model plan joins on country name: 44 of 59 match",
       "ok": true,
-      "detail": "Combine 3 inputs into a new dataset. Your databases stay untouched: SynapseIQ only reads them, and personal columns are never copied.\n\nDataset name\nChinook · public.customer as customer\n6 columns\nChinook · public.invoice as invoice_summary\nsum of total as total_invoice_amount, count of invoice_id as invoice_count per customer_id; left join on customer.customer_id = invoice_summary.customer_id\nWorld Bank · public.population as population\n2 columns; where year = 2024; left join on customer.country = population.country_name\n\nColumns customer_360_035b9_id · new primary key customer_id company city"
+      "detail": "Combine 3 inputs into a new dataset. Your databases stay untouched: SynapseIQ only reads them, and personal columns are never copied.\n\nDataset name\nChinook · public.customer as customer\n6 columns\nChinook · public.invoice as invoices\nsum of total as total_invoice_amount, count of invoice_id as invoice_count per customer_id; left join on customer.customer_id = invoices.customer_id\nWorld Bank · public.population as population\n2 columns; where year = 2024; left join on customer.country = population.country_name\n\nColumns customer_360_11znc_id · new primary key customer_id company city state country"
     },
     {
       "id": "D11",
@@ -73,7 +73,7 @@
       "id": "D12",
       "what": "Prepare card lets you choose what to predict",
       "ok": true,
-      "detail": "prepare this dataset for ML\n\nSynapseIQ\nWorkspace command\nConfirm\nPrepare for machine learning\n\n59 rows in ds_customer_360_035b9.customer_360_035b9. No target set: say “predicting <column>” to keep one aside. Nothing changes until you apply it; the original table stays as it is.\n\nWhat should the mode"
+      "detail": "prepare this dataset for ML\n\nSynapseIQ\nWorkspace command\nConfirm\nPrepare for machine learning\n\n59 rows in ds_customer_360_11znc.customer_360_11znc. No target set: say “predicting <column>” to keep one aside. Nothing changes until you apply it; the original table stays as it is.\n\nWhat should the mode"
     },
     {
       "id": "D13",
@@ -121,13 +121,13 @@
       "id": "D20",
       "what": "Dataset answers: Chile has the highest average (46.62)",
       "ok": true,
-      "detail": "Average total invoice amount by country\n\nSynapseIQ\nCustomer 360 035b9 · 1,314 ms\nSuccess\n\nChile has the highest average total invoice amount at 46.62, followed by Ireland (45.62) and Hungary (45.62). The lowest is Italy at 37.62.\n\nShow the table and chart (24 rows)\nFollow up\nTop 5\nOnly Chile\nBy year"
+      "detail": "Average total invoice amount by country\n\nSynapseIQ\nCustomer 360 11znc · 1,444 ms\nSuccess\n\nChile has the highest average total invoice amount at 46.62, followed by Ireland (45.62) and Hungary (45.62). The lowest is Italy at 37.62.\n\nShow the table and chart (24 rows)\nFollow up\nTop 5\nOnly Chile\nBy year"
     },
     {
       "id": "D21",
       "what": "CSV types: measurements numeric, year a number, NA loaded as empty",
       "ok": true,
-      "detail": "{\"penguins_035b9_id\":\"bigint\",\"species\":\"text\",\"island\":\"text\",\"bill_length_mm\":\"numeric\",\"bill_depth_mm\":\"numeric\",\"flipper_length_mm\":\"bigint\",\"body_mass_g\":\"bigint\",\"sex\":\"text\",\"year\":\"bigint\"}"
+      "detail": "{\"penguins_11znc_id\":\"bigint\",\"species\":\"text\",\"island\":\"text\",\"bill_length_mm\":\"numeric\",\"bill_depth_mm\":\"numeric\",\"flipper_length_mm\":\"bigint\",\"body_mass_g\":\"bigint\",\"sex\":\"text\",\"year\":\"bigint\"}"
     },
     {
       "id": "D22",
@@ -145,25 +145,25 @@
       "id": "D24",
       "what": "Penguins answer: Gentoo heaviest at 5076.02 g",
       "ok": true,
-      "detail": "Average body mass by species\n\nSynapseIQ\nPenguins 035b9 · 1,982 ms\nSuccess\n\nGentoo has the highest avg body mass g at 5,076.02, followed by Chinstrap (3,733.09) and Adelie (3,700.66).\n\nShow the table and chart (3 rows)\nFollow up\nOnly Adelie\nBy year instead\nBy month instead\nAccess applied\nFull workspa"
+      "detail": "Average body mass by species\n\nSynapseIQ\nPenguins 11znc · 1,078 ms\nSuccess\n\nGentoo has the highest avg body mass at 5,076.02, followed by Chinstrap (3,733.09) and Adelie (3,700.66).\n\nShow the table and chart (3 rows)\nFollow up\nOnly Chinstrap\nBy year instead\nBy month instead\nACCESS APPLIED\nFull worksp"
     },
     {
       "id": "D25",
       "what": "Follow-up 'only Gentoo' keeps the question and filters",
       "ok": true,
-      "detail": "only Gentoo\n\nSynapseIQ\nPenguins 035b9 · 1,909 ms\nSuccess\n\nFor Gentoo, the avg body mass is 5,076.02.\n\nShow the table (1 row)\n\n Understood as: \nAverage body mass by species for Gentoo\n\nAccess applied\nFull workspace access\nServed by\nVia 2nd Brain Labs Synapse · 3 calls\n\n Reads ds_penguins_035b9.pengui"
+      "detail": "only Gentoo\n\nSynapseIQ\nPenguins 11znc · 1,094 ms\nSuccess\n\nFor Gentoo, the avg body mass g is 5,076.02.\n\nShow the table (1 row)\n\n Understood as: \nAverage body mass by species for Gentoo\n\nACCESS APPLIED\nFull workspace access\nSERVED BY\nVia 2nd Brain Labs Synapse · 3 calls\n\n Reads ds_penguins_11znc.peng"
     },
     {
       "id": "D26",
       "what": "Target species kept; sex filled with its own 'missing' category",
       "ok": true,
-      "detail": "Prepare this dataset for ML predicting species\n\nSynapseIQ\nWorkspace command\nConfirm\nPrepare for machine learning\n\n344 rows in ds_penguins_035b9.penguins_035b9. Predicting species. Nothing changes until you apply it; the original table stays as it is.\n\nColumn\tTreatment\tWhy\npenguins_035b9_id\t\nKey\tPrimary key: kept to trace rows, not a feature.\nspecies\t\nTarget\tWhat you want to predict: kept as is; ro"
+      "detail": "Prepare this dataset for ML predicting species\n\nSynapseIQ\nWorkspace command\nConfirm\nPrepare for machine learning\n\n344 rows in ds_penguins_11znc.penguins_11znc. Predicting species. Nothing changes until you apply it; the original table stays as it is.\n\nCOLUMN\tTREATMENT\tWHY\npenguins_11znc_id\t\nKey\tPrimary key: kept to trace rows, not a feature.\nspecies\t\nTarget\tWhat you want to predict: kept as is; ro"
     },
     {
       "id": "D27",
       "what": "Penguins ML CSV keeps every penguin and the species labels",
       "ok": true,
-      "detail": "344 rows {\"Adelie\":152,\"Chinstrap\":68,\"Gentoo\":124} vs {\"Adelie\":152,\"Gentoo\":124,\"Chinstrap\":68}"
+      "detail": "344 rows {\"Adelie\":152,\"Chinstrap\":68,\"Gentoo\":124} vs {\"Chinstrap\":68,\"Gentoo\":124,\"Adelie\":152}"
     },
     {
       "id": "D28",
@@ -175,19 +175,19 @@
       "id": "D29",
       "what": "Missing body masses flagged",
       "ok": true,
-      "detail": "penguins_035b9_id,species,island__biscoe,island__dream,island__torgersen,island__other,bill_length_mm,bill_length_mm_was_missing,bill_depth_mm,bill_depth_mm_was_missing,flipper_length_mm,flipper_length_mm_was_missing,body_mass_g,body_mass_g_was_missing,sex__male,sex__female,sex__other,year,split"
+      "detail": "penguins_11znc_id,species,island__biscoe,island__dream,island__torgersen,island__other,bill_length_mm,bill_length_mm_was_missing,bill_depth_mm,bill_depth_mm_was_missing,flipper_length_mm,flipper_length_mm_was_missing,body_mass_g,body_mass_g_was_missing,sex__male,sex__female,sex__other,year,split"
     },
     {
       "id": "D30",
       "what": "Conversation summary lists what was found",
       "ok": true,
-      "detail": "Conversation summary\n\n2 questions asked, 2 answered.\n\nWhat we found\nAverage body mass by species: Gentoo has the highest avg body mass g at 5,076.02, followed by Chinstrap (3,733.09) and Adelie (3,700.66).\nonly Gentoo: For Gentoo, the avg body mass is 5,076.02.\n\nSources: ds_penguins_035b9.penguins_0"
+      "detail": "Conversation summary\n\n2 questions asked, 2 answered.\n\nWhat we found\nAverage body mass by species: Gentoo has the highest avg body mass at 5,076.02, followed by Chinstrap (3,733.09) and Adelie (3,700.66).\nonly Gentoo: For Gentoo, the avg body mass g is 5,076.02.\n\nSources: ds_penguins_11znc.penguins_1"
     },
     {
       "id": "D31",
       "what": "Overview shows this dataset and recent conversations",
       "ok": true,
-      "detail": "Workspace overview\n\nWhat this workspace holds, and where to go next.\n\nRefresh\nGet started\n\n2 of 4 done\n\nHide\nConnect your data\nAsk your first question\nInvite a teammate\nInvite\nUse it from Claude or Cursor\nCreate a token\nThis dataset\n\nBuilt by you from other databases; only you can see it until you s"
+      "detail": "Workspace overview\n\nWhat this workspace holds, and where to go next.\n\nRefresh\nGet started\n\n2 of 4 done\n\nHide\nConnect your data\nAsk your first question\nInvite a teammate\nInvite\nUse it from Claude or Cursor\nCreate a token\nAsk your data.\n\nPlain-language questions, answered from approved datasets with t"
     },
     {
       "id": "D32",
